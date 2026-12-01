@@ -132,4 +132,4 @@ The calculations are textbook formulas for quick estimates. They do not replace 
 
 ## License
 
-[ … ]
+The project is published under the MIT License (see [LICENSE](LICENSE)).
