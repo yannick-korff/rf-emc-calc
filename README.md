@@ -23,65 +23,95 @@ All results can be copied with a click. A decimal comma is accepted as well as a
 
 ## Formulas
 
-All voltages, currents and field strengths are RMS values. Field quantities refer to the far field in free space with the free-space impedance Z₀ = 120π Ω ≈ 377 Ω.
+All voltages, currents and field strengths are RMS values. Field quantities refer to the far field in free space with the free-space impedance $`Z_0 = 120\pi\,\Omega \approx 377\,\Omega`$.
 
 ### Levels
 
-Voltage, current and power are linked via the impedance R. Thus:
+Voltage, current and power are linked via the impedance $`R`$. Thus:
 
-- `P = U² / R` and `I = U / R`
-- `dBµV = dBm + 10·lg(R / Ω) + 90`, at 50 Ω: `dBµV = dBm + 106.99`
-- `dBµA = dBµV − 20·lg(R / Ω)`, at 50 Ω: `dBµA = dBµV − 33.98`
+```math
+P = \frac{U^2}{R}, \qquad I = \frac{U}{R}
+```
 
-Amplitude quantities like voltage, current and field strength are converted into dB with 20·lg, power quantities with 10·lg.
+For the logarithmic units, it follows that:
+
+```math
+U\,[\text{dBµV}] = P\,[\text{dBm}] + 10 \lg \frac{R}{\Omega} + 90
+```
+
+```math
+I\,[\text{dBµA}] = U\,[\text{dBµV}] - 20 \lg \frac{R}{\Omega}
+```
+
+At 50 Ω, this gives the well-known offsets of 106.99 dB and 33.98 dB. Amplitude quantities like voltage, current and field strength are converted into dB with $`20 \lg`$, power quantities with $`10 \lg`$.
 
 ### Peak values and amplitude modulation
 
-The peak values assume a sinusoidal carrier, so the peak value is √2 times the RMS value. With amplitude modulation of the depth m, the levels of the unmodulated carrier change as follows:
+The peak values assume a sinusoidal carrier, so the peak value is $`\sqrt{2}`$ times the RMS value. With amplitude modulation of the depth $`m`$, the peak voltage, the peak envelope power (PEP) and the average power follow from the values $`U`$ and $`P`$ of the unmodulated carrier:
 
-- Peak amplitude: factor `1 + m`
-- Peak envelope power (PEP): factor `(1 + m)²`
-- Average power: factor `1 + m² / 2`
+```math
+\hat{U} = \sqrt{2}\,U\,(1 + m), \qquad
+P_\mathrm{PEP} = P\,(1 + m)^2, \qquad
+\bar{P} = P \left(1 + \frac{m^2}{2}\right)
+```
 
 For 80 % AM according to IEC 61000-4-3, this gives the factors 1.8, 3.24 and 1.32.
 
 ### Wavelength
 
-In a cable, the wave is slower than in free space by the velocity factor VF, which depends on the permittivity εr of the dielectric. It follows that:
+In a cable, the wave is slower than in free space by the velocity factor $`\mathrm{VF}`$, which depends on the permittivity $`\varepsilon_r`$ of the dielectric. It follows that:
 
-- `λ = VF · c₀ / f`
-- `VF = 1 / √εr`
+```math
+\lambda = \frac{\mathrm{VF} \cdot c_0}{f}, \qquad \mathrm{VF} = \frac{1}{\sqrt{\varepsilon_r}}
+```
 
 ### Field strength
 
-The power of an isotropic antenna spreads evenly over a sphere with the area 4π·d². The antenna gain G concentrates this power in the main direction. Thus:
+The power of an isotropic antenna spreads evenly over a sphere with the area $`4\pi d^2`$. The antenna gain $`G`$ concentrates this power in the main direction. Thus:
 
-- `S = P · G / (4π · d²)`
-- `E = √(30 · P · G) / d`
-- `H = E / Z₀`, so `dBµA/m = dBµV/m − 51.53`
+```math
+S = \frac{P \cdot G}{4\pi d^2}, \qquad
+E = \sqrt{S \cdot Z_0} = \frac{\sqrt{30 \cdot P \cdot G}}{d}, \qquad
+H = \frac{E}{Z_0}
+```
 
-The power P is the power at the antenna input, so the cable loss is subtracted from the transmit power first.
+In dB, the magnetic field level is therefore 51.53 dB below the electric field level, because $`20 \lg (120\pi) = 51.53`$. The power $`P`$ is the power at the antenna input, so the cable loss is subtracted from the transmit power first.
 
 ### Radiated emission
 
 The field strength at the antenna follows from the receiver reading and everything between the antenna and the receiver:
 
-`E [dBµV/m] = U [dBµV] + AF [dB/m] + cable loss [dB] + attenuator [dB] − preamplifier gain [dB]`
+```math
+E\,[\text{dBµV/m}] = U\,[\text{dBµV}] + \mathrm{AF}\,[\text{dB/m}] + a_\mathrm{cable} + a_\mathrm{att} - g_\mathrm{preamp}
+```
+
+Here, $`a_\mathrm{cable}`$ and $`a_\mathrm{att}`$ are the losses of the cable and the attenuator and $`g_\mathrm{preamp}`$ is the gain of the preamplifier, all in dB.
 
 ### Antenna factor
 
 The antenna factor follows from the effective aperture of the antenna:
 
-- `AF = (1 / λ) · √(4π · Z₀ / (Z · G))`
-- at 50 Ω: `AF [dB/m] = 20·lg(f / MHz) − G [dBi] − 29.77`
+```math
+\mathrm{AF} = \frac{1}{\lambda} \sqrt{\frac{4\pi \cdot Z_0}{Z \cdot G}}
+```
+
+At 50 Ω, this becomes the well-known rule in dB:
+
+```math
+\mathrm{AF}\,[\mathrm{dB/m}] = 20 \lg \frac{f}{\mathrm{MHz}} - G\,[\mathrm{dBi}] - 29.77
+```
 
 ### Mismatch
 
-VSWR, return loss and the magnitude of the reflection coefficient |Γ| describe the same mismatch. Thus:
+VSWR, return loss and the magnitude of the reflection coefficient $`|\Gamma|`$ describe the same mismatch. Thus:
 
-- `|Γ| = (VSWR − 1) / (VSWR + 1)`
-- `Return loss = −20·lg|Γ|`
-- `Mismatch loss = −10·lg(1 − |Γ|²)`
+```math
+|\Gamma| = \frac{\mathrm{VSWR} - 1}{\mathrm{VSWR} + 1}, \qquad
+\mathrm{RL} = -20 \lg |\Gamma|, \qquad
+\mathrm{ML} = -10 \lg \left(1 - |\Gamma|^2\right)
+```
+
+Here, RL is the return loss and ML is the mismatch loss, both in dB.
 
 ## Project structure
 
@@ -125,7 +155,7 @@ The workflow is defined in `.github/workflows/pages.yml`. For the first deployme
 The calculations are textbook formulas for quick estimates. They do not replace calibrated measurements.
 
 - **Free space:** Reflections, for example from the ground or the walls of a chamber, are not taken into account.
-- **Near field:** The warning below λ/2π and λ is a rule of thumb for small antennas. For electrically large antennas, the far field only starts at about 2D²/λ, which is not checked.
+- **Near field:** The warning below λ/2π and λ is a rule of thumb for small antennas. For electrically large antennas, the far field only starts at about $`2D^2/\lambda`$, which is not checked.
 - **Cable presets:** The velocity factors are typical values. The exact value is given in the data sheet of the cable and can differ between manufacturers, especially for foam dielectrics.
 - **Antenna factors:** For accredited measurements, the calibrated antenna factor and cable loss tables of the actual equipment are used instead of calculated values.
 - **Free-space impedance:** In line with EMC practice, Z₀ = 120π Ω is used. The difference to the measured value of 376.73 Ω is below 0.01 dB.
