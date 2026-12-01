@@ -1,0 +1,314 @@
+<section class="card">
+    <h2>Wavelength and frequency</h2>
+    <p class="hint">
+        Converts between frequency and wavelength in free space or in a cable.
+        In a cable, the wave is slower by the velocity factor, so the wavelength is shorter.
+    </p>
+
+    <div class="input-row">
+        <label>
+            Direction
+            <select @bind="direction" @bind:after="Calculate">
+                <option value="@Direction.FrequencyToWavelength">Frequency → wavelength</option>
+                <option value="@Direction.WavelengthToFrequency">Wavelength → frequency</option>
+            </select>
+        </label>
+        <label>
+            Medium
+            <select @bind="medium" @bind:after="Calculate">
+                <option value="@Medium.FreeSpace">Free space</option>
+                <option value="@Medium.Cable">Cable</option>
+            </select>
+        </label>
+    </div>
+
+    @if (direction == Direction.FrequencyToWavelength)
+    {
+        <div class="input-row">
+            <label>
+                Frequency
+                <input inputmode="decimal" @bind="frequencyText" @bind:event="oninput" @bind:after="Calculate" />
+            </label>
+            <label>
+                Unit
+                <select @bind="frequencyUnit" @bind:after="Calculate">
+                    @foreach ((string symbol, double _) in FrequencyUnits)
+                    {
+                        <option value="@symbol">@symbol</option>
+                    }
+                </select>
+            </label>
+        </div>
+    }
+    else
+    {
+        <div class="input-row">
+            <label>
+                Length
+                <input inputmode="decimal" @bind="lengthText" @bind:event="oninput" @bind:after="Calculate" />
+            </label>
+            <label>
+                Unit
+                <select @bind="lengthUnit" @bind:after="Calculate">
+                    @foreach ((string symbol, double _) in LengthUnits)
+                    {
+                        <option value="@symbol">@symbol</option>
+                    }
+                </select>
+            </label>
+        </div>
+    }
+
+    @if (medium == Medium.Cable)
+    {
+        <div class="input-row">
+            <label class="wide">
+                Cable
+                <select @bind="selectedCableName" @bind:after="ApplyCablePreset">
+                    @foreach (CablePreset preset in CablePreset.All)
+                    {
+                        <option value="@preset.Name">@preset.Name</option>
+                    }
+                    <option value="@CustomCableName">@CustomCableName</option>
+                </select>
+            </label>
+            <label>
+                Velocity factor
+                <input inputmode="decimal" @bind="velocityFactorText" @bind:event="oninput" @bind:after="OnVelocityFactorChanged" />
+            </label>
+            <label>
+                Permittivity εr
+                <input inputmode="decimal" @bind="permittivityText" @bind:event="oninput" @bind:after="OnPermittivityChanged" />
+            </label>
+        </div>
+    }
+
+    <p class="message">@errorMessage</p>
+
+    @if (errorMessage is null)
+    {
+        @if (direction == Direction.WavelengthToFrequency)
+        {
+            <p class="hint">Frequency at which the length equals λ, λ/2 or λ/4.</p>
+        }
+
+        <div class="result-groups">
+            <ResultGroup Title="Free space" Rows="freeSpaceRows" />
+
+            @if (medium == Medium.Cable)
+            {
+                <ResultGroup Title="@cableTitle" Rows="cableRows" />
+            }
+        </div>
+    }
+</section>
+
+@code {
+    private enum Direction
+    {
+        FrequencyToWavelength,
+        WavelengthToFrequency,
+    }
+
+    /// <summary>
+    /// Free space is the default. With a cable, the results for free space are shown next to
+    /// the results in the cable, so both can be compared.
+    /// </summary>
+    private enum Medium
+    {
+        FreeSpace,
+        Cable,
+    }
+
+    private const string CustomCableName = "Custom";
+
+    private static readonly (string Symbol, double Factor)[] FrequencyUnits =
+    [
+        ("Hz", 1), ("kHz", 1e3), ("MHz", 1e6), ("GHz", 1e9),
+    ];
+
+    private static readonly (string Symbol, double Factor)[] LengthUnits =
+    [
+        ("m", 1), ("cm", 1e-2), ("mm", 1e-3),
+    ];
+
+    /// <summary>
+    /// The fractions of the wavelength that are shown in the results.
+    /// λ/2 and λ/4 are common lengths for antennas, stubs and matching lines.
+    /// </summary>
+    private static readonly (string Label, double Divisor)[] WavelengthFractions =
+    [
+        ("λ", 1), ("λ/2", 2), ("λ/4", 4),
+    ];
+
+    private Direction direction = Direction.FrequencyToWavelength;
+    private Medium medium = Medium.FreeSpace;
+    private string frequencyText = "100";
+    private string frequencyUnit = "MHz";
+    private string lengthText = "1";
+    private string lengthUnit = "m";
+
+    private string selectedCableName = CablePreset.Rg58.Name;
+    private string velocityFactorText = "";
+    private string permittivityText = "";
+
+    private List<ResultRow> freeSpaceRows = [];
+    private List<ResultRow> cableRows = [];
+    private string cableTitle = "";
+    private string? errorMessage;
+
+    protected override void OnInitialized()
+    {
+        ApplyCablePreset();
+    }
+
+    /// <summary>
+    /// Fills the velocity factor and the permittivity with the values of the selected preset.
+    /// </summary>
+    private void ApplyCablePreset()
+    {
+        if (selectedCableName != CustomCableName)
+        {
+            CablePreset preset = CablePreset.FromName(selectedCableName);
+            velocityFactorText = NumberFormatting.FormatInput(preset.VelocityFactor);
+            permittivityText = NumberFormatting.FormatInput(VelocityFactor.ToRelativePermittivity(preset.VelocityFactor));
+        }
+
+        Calculate();
+    }
+
+    /// <summary>
+    /// The velocity factor was edited by hand, so the permittivity is updated to match it.
+    /// </summary>
+    private void OnVelocityFactorChanged()
+    {
+        selectedCableName = CustomCableName;
+
+        if (NumberFormatting.TryParse(velocityFactorText, out double velocityFactor)
+            && VelocityFactor.IsValid(velocityFactor))
+        {
+            permittivityText = NumberFormatting.FormatInput(VelocityFactor.ToRelativePermittivity(velocityFactor));
+        }
+
+        Calculate();
+    }
+
+    /// <summary>
+    /// The permittivity was edited by hand, so the velocity factor is updated to match it.
+    /// </summary>
+    private void OnPermittivityChanged()
+    {
+        selectedCableName = CustomCableName;
+
+        if (NumberFormatting.TryParse(permittivityText, out double permittivity)
+            && VelocityFactor.IsValidRelativePermittivity(permittivity))
+        {
+            velocityFactorText = NumberFormatting.FormatInput(VelocityFactor.FromRelativePermittivity(permittivity));
+        }
+
+        Calculate();
+    }
+
+    private void Calculate()
+    {
+        freeSpaceRows = [];
+        cableRows = [];
+        errorMessage = null;
+
+        // In free space, the cable inputs are hidden and not checked. The cable results
+        // are calculated with VF = 1 then, but they are not shown.
+        double velocityFactor = 1;
+
+        if (medium == Medium.Cable && !TryReadVelocityFactor(out velocityFactor))
+        {
+            return;
+        }
+
+        cableTitle = $"In cable (VF {NumberFormatting.FormatInput(velocityFactor)})";
+
+        if (direction == Direction.FrequencyToWavelength)
+        {
+            CalculateWavelengths(velocityFactor);
+        }
+        else
+        {
+            CalculateFrequencies(velocityFactor);
+        }
+    }
+
+    private bool TryReadVelocityFactor(out double velocityFactor)
+    {
+        velocityFactor = 0;
+
+        if (!NumberFormatting.TryParse(permittivityText, out double permittivity)
+            || !VelocityFactor.IsValidRelativePermittivity(permittivity))
+        {
+            errorMessage = "The permittivity εr must be a number of at least 1.";
+            return false;
+        }
+
+        if (!NumberFormatting.TryParse(velocityFactorText, out velocityFactor)
+            || !VelocityFactor.IsValid(velocityFactor))
+        {
+            errorMessage = "The velocity factor must be greater than 0 and at most 1.";
+            return false;
+        }
+
+        return true;
+    }
+
+    private void CalculateWavelengths(double velocityFactor)
+    {
+        if (!NumberFormatting.TryParse(frequencyText, out double frequency) || frequency <= 0)
+        {
+            errorMessage = "The frequency must be a number greater than zero.";
+            return;
+        }
+
+        double frequencyHz = frequency * FactorOf(frequencyUnit, FrequencyUnits);
+        double freeSpaceWavelength = Wavelength.InFreeSpace(frequencyHz);
+        double cableWavelength = Wavelength.InCable(frequencyHz, velocityFactor);
+
+        foreach ((string label, double divisor) in WavelengthFractions)
+        {
+            freeSpaceRows.Add(ResultRow.WithPrefix(freeSpaceWavelength / divisor, "m", label));
+            cableRows.Add(ResultRow.WithPrefix(cableWavelength / divisor, "m", label));
+        }
+    }
+
+    private void CalculateFrequencies(double velocityFactor)
+    {
+        if (!NumberFormatting.TryParse(lengthText, out double length) || length <= 0)
+        {
+            errorMessage = "The length must be a number greater than zero.";
+            return;
+        }
+
+        double lengthMeter = length * FactorOf(lengthUnit, LengthUnits);
+
+        foreach ((string label, double divisor) in WavelengthFractions)
+        {
+            // If the length is λ/4, the full wavelength is four times the length.
+            double wavelengthMeter = lengthMeter * divisor;
+
+            double freeSpaceFrequency = Wavelength.FrequencyForFreeSpaceWavelength(wavelengthMeter);
+            double cableFrequency = Wavelength.FrequencyForCableWavelength(wavelengthMeter, velocityFactor);
+
+            freeSpaceRows.Add(ResultRow.WithPrefix(freeSpaceFrequency, "Hz", label));
+            cableRows.Add(ResultRow.WithPrefix(cableFrequency, "Hz", label));
+        }
+    }
+
+    private static double FactorOf(string symbol, (string Symbol, double Factor)[] units)
+    {
+        foreach ((string unitSymbol, double factor) in units)
+        {
+            if (unitSymbol == symbol)
+            {
+                return factor;
+            }
+        }
+
+        throw new ArgumentException($"Unknown unit \"{symbol}\".", nameof(symbol));
+    }
+}

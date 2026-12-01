@@ -1,0 +1,295 @@
+/* Colors are defined once and switched for dark mode, so every rule below works in both themes. */
+:root {
+    color-scheme: light dark;
+    --background: #f5f6f8;
+    --card: #ffffff;
+    --text: #1b1f24;
+    --muted: #5f6873;
+    --line: #e1e4e8;
+    --accent: #0b63c1;
+    --highlight: #e7f0fb;
+    --error: #b3261e;
+    --warning: #9a5700;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --background: #101317;
+        --card: #181c22;
+        --text: #e4e7eb;
+        --muted: #96a0ab;
+        --line: #2a3038;
+        --accent: #5ea8ff;
+        --highlight: #1b2939;
+        --error: #ff8a80;
+        --warning: #f0b04a;
+    }
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: var(--background);
+    color: var(--text);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* ---------- Page layout ---------- */
+
+.page-header,
+.calculators,
+.page-footer {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding-left: 16px;
+    padding-right: 16px;
+}
+
+.page-header {
+    padding-top: 28px;
+}
+
+.page-header h1 {
+    margin: 0;
+    font-size: 1.6rem;
+}
+
+.subtitle {
+    margin: 4px 0 0;
+    color: var(--muted);
+}
+
+.calculators {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
+    gap: 16px;
+    padding-top: 18px;
+    padding-bottom: 18px;
+    align-items: start;
+}
+
+.page-footer {
+    padding-bottom: 36px;
+    color: var(--muted);
+    font-size: 0.86rem;
+}
+
+/* ---------- Calculator cards ---------- */
+
+.card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px 18px 18px;
+}
+
+.card h2 {
+    margin: 0 0 2px;
+    font-size: 1.08rem;
+}
+
+.hint {
+    margin: 0 0 12px;
+    color: var(--muted);
+    font-size: 0.88rem;
+}
+
+.input-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.input-row label {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 96px;
+    gap: 3px;
+    font-size: 0.78rem;
+    color: var(--muted);
+}
+
+input,
+select {
+    width: 100%;
+    min-width: 0;
+    padding: 6px 8px;
+    font: inherit;
+    font-size: 0.95rem;
+    color: var(--text);
+    background: var(--background);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+}
+
+input {
+    font-family: var(--mono);
+}
+
+input:disabled {
+    opacity: 0.5;
+}
+
+/* For select boxes with long entries like "RG-58 (solid PE)". */
+.input-row label.wide {
+    flex-basis: 170px;
+}
+
+.input-row label.checkbox {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.88rem;
+    color: var(--text);
+}
+
+input[type="checkbox"] {
+    width: auto;
+}
+
+input:focus,
+select:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: -1px;
+}
+
+.message {
+    min-height: 1.2em;
+    margin: 4px 0 6px;
+    font-size: 0.84rem;
+    color: var(--error);
+}
+
+.message.warning {
+    color: var(--warning);
+}
+
+/* Shows a calculation as a sum, so it can be checked by hand. */
+.formula {
+    margin: 10px 0 0;
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+}
+
+/* ---------- Result tables ---------- */
+
+.result-groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 6px 18px;
+}
+
+.result-group h3 {
+    margin: 2px 0 4px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.result-group table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.result-group td {
+    padding: 3px 6px;
+    border-top: 1px solid var(--line);
+    font-family: var(--mono);
+    font-size: 0.92rem;
+}
+
+td.value {
+    text-align: right;
+    white-space: nowrap;
+    cursor: copy;
+}
+
+td.value:hover,
+td.value.copied {
+    color: var(--accent);
+}
+
+td.value.copied {
+    font-weight: 600;
+}
+
+td.label,
+td.unit {
+    width: 1%;
+    white-space: nowrap;
+    color: var(--muted);
+}
+
+/* Long labels like "Antenna input" may wrap, so the table never gets wider than its column. */
+td.label {
+    white-space: normal;
+}
+
+tr.highlighted td {
+    background: var(--highlight);
+}
+
+/* ---------- Blazor loading screen and error bar (from the project template) ---------- */
+
+#blazor-error-ui {
+    color-scheme: light only;
+    background: lightyellow;
+    bottom: 0;
+    box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.2);
+    display: none;
+    left: 0;
+    padding: 0.6rem 1.25rem 0.7rem 1.25rem;
+    position: fixed;
+    width: 100%;
+    z-index: 1000;
+}
+
+#blazor-error-ui .dismiss {
+    cursor: pointer;
+    position: absolute;
+    right: 0.75rem;
+    top: 0.5rem;
+}
+
+.loading-progress {
+    position: absolute;
+    display: block;
+    width: 8rem;
+    height: 8rem;
+    inset: 20vh 0 auto 0;
+    margin: 0 auto;
+}
+
+.loading-progress circle {
+    fill: none;
+    stroke: var(--line);
+    stroke-width: 0.6rem;
+    transform-origin: 50% 50%;
+    transform: rotate(-90deg);
+}
+
+.loading-progress circle:last-child {
+    stroke: var(--accent);
+    stroke-dasharray: calc(3.141 * var(--blazor-load-percentage, 0%) * 0.8), 500%;
+    transition: stroke-dasharray 0.05s ease-in-out;
+}
+
+.loading-progress-text {
+    position: absolute;
+    text-align: center;
+    font-weight: bold;
+    inset: calc(20vh + 3.25rem) 0 auto 0.2rem;
+}
+
+.loading-progress-text:after {
+    content: var(--blazor-load-percentage-text, "Loading");
+}

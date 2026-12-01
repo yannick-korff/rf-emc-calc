@@ -1,0 +1,329 @@
+<section class="card">
+    <h2>Field strength and transmit power</h2>
+    <p class="hint">
+        Free-space far-field estimate: E = √(30 · P · G) / d.
+        The gain includes the antenna efficiency, so the directivity alone would give a too high field.
+    </p>
+
+    <div class="input-row">
+        <label>
+            Direction
+            <select @bind="direction" @bind:after="Calculate">
+                <option value="@Direction.PowerToField">Transmit power → field strength</option>
+                <option value="@Direction.FieldToPower">Field strength → required power</option>
+            </select>
+        </label>
+    </div>
+
+    <div class="input-row">
+        @if (direction == Direction.PowerToField)
+        {
+            <label>
+                Transmit power
+                <input inputmode="decimal" @bind="powerText" @bind:event="oninput" @bind:after="Calculate" />
+            </label>
+            <label>
+                Unit
+                <select @bind="powerSymbol" @bind:after="Calculate">
+                    @foreach (LevelUnit unit in PowerUnits)
+                    {
+                        <option value="@unit.Symbol">@unit.Symbol</option>
+                    }
+                </select>
+            </label>
+        }
+        else
+        {
+            <label>
+                Target field strength
+                <input inputmode="decimal" @bind="fieldText" @bind:event="oninput" @bind:after="Calculate" />
+            </label>
+            <label>
+                Unit
+                <select @bind="fieldUnit" @bind:after="Calculate">
+                    <option value="@VoltPerMeter">@VoltPerMeter</option>
+                    <option value="@DecibelMicrovoltPerMeter">@DecibelMicrovoltPerMeter</option>
+                </select>
+            </label>
+        }
+        <label>
+            Cable loss (dB)
+            <input inputmode="decimal" @bind="cableLossText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+    </div>
+
+    <div class="input-row">
+        <label>
+            Antenna gain
+            <input inputmode="decimal" @bind="gainText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            Unit
+            <select @bind="gainUnit" @bind:after="Calculate">
+                <option value="@Dbi">@Dbi</option>
+                <option value="@Dbd">@Dbd</option>
+            </select>
+        </label>
+        <label>
+            Distance (m)
+            <input inputmode="decimal" @bind="distanceText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+    </div>
+
+    <div class="input-row">
+        <label>
+            Frequency (MHz, optional, for the near-field check)
+            <input inputmode="decimal" @bind="frequencyText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+    </div>
+
+    <p class="message @(warningMessage is not null ? "warning" : null)">@(errorMessage ?? warningMessage)</p>
+
+    @if (errorMessage is null)
+    {
+        <div class="result-groups">
+            <ResultGroup Title="Electric field" Rows="electricFieldRows" />
+            <ResultGroup Title="Magnetic field" Rows="magneticFieldRows" />
+            <ResultGroup Title="Power density" Rows="powerDensityRows" />
+            <ResultGroup Title="Power" Rows="powerRows" />
+        </div>
+    }
+</section>
+
+@code {
+    private enum Direction
+    {
+        PowerToField,
+        FieldToPower,
+    }
+
+    private const string VoltPerMeter = "V/m";
+    private const string DecibelMicrovoltPerMeter = "dBµV/m";
+    private const string Dbi = "dBi";
+    private const string Dbd = "dBd";
+
+    private static readonly LevelUnit[] PowerUnits =
+        LevelUnit.All.Where(unit => unit.Quantity == Quantity.Power).ToArray();
+
+    // ---------- Inputs ----------
+
+    private Direction direction = Direction.PowerToField;
+    private string powerText = "10";
+    private string powerSymbol = LevelUnit.Watt.Symbol;
+    private string fieldText = "10";
+    private string fieldUnit = VoltPerMeter;
+    private string cableLossText = "0";
+    private string gainText = "6";
+    private string gainUnit = Dbi;
+    private string distanceText = "3";
+    private string frequencyText = "";
+
+    // ---------- Results ----------
+
+    private List<ResultRow> electricFieldRows = [];
+    private List<ResultRow> magneticFieldRows = [];
+    private List<ResultRow> powerDensityRows = [];
+    private List<ResultRow> powerRows = [];
+    private string? errorMessage;
+    private string? warningMessage;
+
+    protected override void OnInitialized()
+    {
+        Calculate();
+    }
+
+    private void Calculate()
+    {
+        ClearResults();
+
+        if (!TryReadAntennaInputs(out double cableLossDb, out double gainDbi, out double distanceMeter))
+        {
+            return;
+        }
+
+        try
+        {
+            TransmitChain chain;
+
+            if (direction == Direction.PowerToField)
+            {
+                if (!TryReadTransmitPower(out double transmitPowerWatt))
+                {
+                    return;
+                }
+
+                chain = TransmitChain.FromTransmitPower(transmitPowerWatt, cableLossDb, gainDbi, distanceMeter);
+            }
+            else
+            {
+                if (!TryReadTargetField(out double targetFieldVoltPerMeter))
+                {
+                    return;
+                }
+
+                chain = TransmitChain.ForTargetField(targetFieldVoltPerMeter, cableLossDb, gainDbi, distanceMeter);
+            }
+
+            ShowResults(chain);
+            CheckFieldRegion(distanceMeter);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            // Happens for extreme inputs like a cable loss of 1000 dB, where the power drops to zero.
+            ClearResults();
+            errorMessage = "The inputs are outside the range that can be calculated.";
+        }
+    }
+
+    // ---------- Reading the inputs ----------
+
+    /// <summary>
+    /// Reads the inputs that both directions need. If an input is not valid,
+    /// an error message is set and false is returned.
+    /// </summary>
+    private bool TryReadAntennaInputs(out double cableLossDb, out double gainDbi, out double distanceMeter)
+    {
+        gainDbi = 0;
+        distanceMeter = 0;
+
+        if (!NumberFormatting.TryParse(cableLossText, out cableLossDb))
+        {
+            errorMessage = "The cable loss must be a number. Use 0 if there is no cable.";
+            return false;
+        }
+
+        if (!NumberFormatting.TryParse(gainText, out double gain))
+        {
+            errorMessage = "The antenna gain must be a number.";
+            return false;
+        }
+
+        if (!NumberFormatting.TryParse(distanceText, out distanceMeter) || distanceMeter <= 0)
+        {
+            errorMessage = "The distance must be a number greater than zero.";
+            return false;
+        }
+
+        gainDbi = gainUnit == Dbd ? AntennaGain.DbdToDbi(gain) : gain;
+        return true;
+    }
+
+    private bool TryReadTransmitPower(out double transmitPowerWatt)
+    {
+        transmitPowerWatt = 0;
+        LevelUnit powerUnit = LevelUnit.FromSymbol(powerSymbol);
+
+        if (!NumberFormatting.TryParse(powerText, out double power)
+            || !LevelConverter.IsValidValue(power, powerUnit))
+        {
+            errorMessage = $"Please enter a valid power. Values in {powerUnit.Symbol} must be numbers, linear values greater than zero.";
+            return false;
+        }
+
+        transmitPowerWatt = LevelConverter.ToWatts(power, powerUnit);
+        return true;
+    }
+
+    private bool TryReadTargetField(out double fieldVoltPerMeter)
+    {
+        fieldVoltPerMeter = 0;
+
+        if (!NumberFormatting.TryParse(fieldText, out double field))
+        {
+            errorMessage = "Please enter a number for the target field strength.";
+            return false;
+        }
+
+        if (fieldUnit == DecibelMicrovoltPerMeter)
+        {
+            fieldVoltPerMeter = FieldLevel.FromDecibelMicrovoltPerMeter(field);
+            return true;
+        }
+
+        if (field <= 0)
+        {
+            errorMessage = "The target field strength in V/m must be greater than zero.";
+            return false;
+        }
+
+        fieldVoltPerMeter = field;
+        return true;
+    }
+
+    // ---------- Showing the results ----------
+
+    /// <summary>
+    /// Both directions give the same set of values, so the results are shown the same way.
+    /// The value that the user is looking for is highlighted.
+    /// </summary>
+    private void ShowResults(TransmitChain chain)
+    {
+        bool isFieldSearched = direction == Direction.PowerToField;
+        bool isPowerSearched = direction == Direction.FieldToPower;
+
+        electricFieldRows.Add(ResultRow.WithPrefix(chain.ElectricFieldVoltPerMeter, "V/m", isHighlighted: isFieldSearched));
+        electricFieldRows.Add(ResultRow.InDecibel(FieldLevel.ToDecibelMicrovoltPerMeter(chain.ElectricFieldVoltPerMeter), "dBµV/m"));
+
+        magneticFieldRows.Add(ResultRow.WithPrefix(chain.MagneticFieldAmperePerMeter, "A/m"));
+        magneticFieldRows.Add(ResultRow.InDecibel(FieldLevel.ToDecibelMicroamperePerMeter(chain.MagneticFieldAmperePerMeter), "dBµA/m"));
+
+        // 1 mW/cm² = 10 W/m²
+        powerDensityRows.Add(ResultRow.WithPrefix(chain.PowerDensityWattPerSquareMeter, "W/m²"));
+        powerDensityRows.Add(ResultRow.Linear(chain.PowerDensityWattPerSquareMeter / 10, "mW/cm²"));
+
+        powerRows.Add(ResultRow.WithPrefix(chain.TransmitPowerWatt, "W", "Transmit", isPowerSearched));
+        powerRows.Add(ResultRow.InDecibel(ToDbm(chain.TransmitPowerWatt), "dBm", "Transmit", isPowerSearched));
+        powerRows.Add(ResultRow.WithPrefix(chain.AntennaInputPowerWatt, "W", "Antenna input"));
+        powerRows.Add(ResultRow.WithPrefix(chain.EirpWatt, "W", "EIRP"));
+        powerRows.Add(ResultRow.InDecibel(ToDbm(chain.EirpWatt), "dBm", "EIRP"));
+        powerRows.Add(ResultRow.InDecibel(ToDbm(chain.ErpWatt), "dBm", "ERP"));
+    }
+
+    /// <summary>
+    /// Warns if the distance is too small for the far-field formula. The frequency is optional,
+    /// so the check is skipped if the field is empty.
+    /// </summary>
+    private void CheckFieldRegion(double distanceMeter)
+    {
+        if (string.IsNullOrWhiteSpace(frequencyText))
+        {
+            return;
+        }
+
+        if (!NumberFormatting.TryParse(frequencyText, out double frequencyMhz) || frequencyMhz <= 0)
+        {
+            warningMessage = "The frequency must be a number greater than zero, the near-field check is skipped.";
+            return;
+        }
+
+        double frequencyHz = frequencyMhz * 1e6;
+        double wavelength = Wavelength.InFreeSpace(frequencyHz);
+
+        switch (FarField.GetFieldRegion(distanceMeter, frequencyHz))
+        {
+            case FieldRegion.ReactiveNearField:
+                string limit = NumberFormatting.Format(FarField.ReactiveNearFieldLimit(wavelength), Scale.Linear);
+                warningMessage = $"The distance is below λ/2π ({limit} m). This is the reactive near field, the far-field formula does not apply.";
+                break;
+
+            case FieldRegion.Transition:
+                warningMessage = $"The distance is below λ ({NumberFormatting.Format(wavelength, Scale.Linear)} m). The far-field formula only gives a rough estimate here.";
+                break;
+        }
+    }
+
+    private static double ToDbm(double watts)
+    {
+        return LevelConverter.FromWatts(watts, LevelUnit.DecibelMilliwatt);
+    }
+
+    private void ClearResults()
+    {
+        electricFieldRows = [];
+        magneticFieldRows = [];
+        powerDensityRows = [];
+        powerRows = [];
+        errorMessage = null;
+        warningMessage = null;
+    }
+}

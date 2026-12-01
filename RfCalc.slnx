@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/RfCalc.Core/RfCalc.Core.csproj" />
+    <Project Path="src/RfCalc.Web/RfCalc.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/RfCalc.Core.Tests/RfCalc.Core.Tests.csproj" />
+  </Folder>
+</Solution>

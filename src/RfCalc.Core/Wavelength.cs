@@ -1,0 +1,35 @@
+namespace RfCalc.Core;
+
+/// <summary>
+/// Converts between frequency and wavelength in free space and in a cable.
+/// In free space, λ = c / f applies. In a cable, the wave is slower by the
+/// velocity factor, so the wavelength is shorter: λ = VF · c / f.
+/// </summary>
+public static class Wavelength
+{
+    public static double InFreeSpace(double frequencyHz)
+    {
+        return InCable(frequencyHz, velocityFactor: 1);
+    }
+
+    public static double InCable(double frequencyHz, double velocityFactor)
+    {
+        Guard.Positive(frequencyHz);
+        VelocityFactor.Check(velocityFactor);
+
+        return velocityFactor * PhysicalConstants.SpeedOfLight / frequencyHz;
+    }
+
+    public static double FrequencyForFreeSpaceWavelength(double wavelengthMeter)
+    {
+        return FrequencyForCableWavelength(wavelengthMeter, velocityFactor: 1);
+    }
+
+    public static double FrequencyForCableWavelength(double wavelengthMeter, double velocityFactor)
+    {
+        Guard.Positive(wavelengthMeter);
+        VelocityFactor.Check(velocityFactor);
+
+        return velocityFactor * PhysicalConstants.SpeedOfLight / wavelengthMeter;
+    }
+}

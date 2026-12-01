@@ -1,0 +1,223 @@
+<section class="card">
+    <h2>Level converter</h2>
+    <p class="hint">
+        Converts voltage, power and current levels between linear and logarithmic units.
+        All levels are RMS values of the unmodulated carrier. Click a result to copy it.
+    </p>
+
+    <div class="input-row">
+        <label>
+            Value
+            <input inputmode="decimal" @bind="valueText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+
+        <label>
+            Unit
+            <select @bind="selectedSymbol" @bind:after="Calculate">
+                @foreach (Quantity quantity in Enum.GetValues<Quantity>())
+                {
+                    <optgroup label="@quantity">
+                        @foreach (LevelUnit unit in LevelUnit.All.Where(unit => unit.Quantity == quantity))
+                        {
+                            <option value="@unit.Symbol">@unit.Symbol</option>
+                        }
+                    </optgroup>
+                }
+            </select>
+        </label>
+
+        <label>
+            Impedance (Ω)
+            <input inputmode="decimal" list="impedance-presets" @bind="impedanceText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+    </div>
+
+    <div class="input-row">
+        <label class="checkbox">
+            <input type="checkbox" @bind="isAmplitudeModulated" @bind:after="Calculate" />
+            Amplitude modulation
+        </label>
+        <label>
+            Modulation depth (%)
+            <input inputmode="decimal" disabled="@(!isAmplitudeModulated)"
+                   @bind="modulationDepthText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+    </div>
+
+    <p class="message">@errorMessage</p>
+
+    @if (errorMessage is null)
+    {
+        <div class="result-groups">
+            @foreach (Quantity quantity in Enum.GetValues<Quantity>())
+            {
+                <ResultGroup Title="@quantity.ToString()" Rows="rowsByQuantity[quantity]" />
+            }
+
+            <ResultGroup Title="@peakTitle" Rows="peakRows" />
+
+            @if (isAmplitudeModulated)
+            {
+                <ResultGroup Title="Average with AM" Rows="averageRows" />
+            }
+        </div>
+
+        <p class="hint">
+            Peak values assume a sinusoidal carrier, so the peak is √2 times the RMS value.
+            PEP is the peak envelope power, the power averaged over one RF period at the highest point of the envelope.
+        </p>
+    }
+</section>
+
+@code {
+    // ---------- Inputs ----------
+
+    private string valueText = "0";
+    private string selectedSymbol = LevelUnit.DecibelMilliwatt.Symbol;
+    private string impedanceText = "50";
+    private bool isAmplitudeModulated;
+    private string modulationDepthText = NumberFormatting.FormatInput(AmplitudeModulation.ImmunityTestDepth * 100);
+
+    // ---------- Results ----------
+
+    /// <summary>
+    /// One result table per quantity, so voltage, power and current are shown separately.
+    /// </summary>
+    private readonly Dictionary<Quantity, List<ResultRow>> rowsByQuantity = [];
+    private List<ResultRow> peakRows = [];
+    private List<ResultRow> averageRows = [];
+    private string peakTitle = "";
+    private string? errorMessage;
+
+    protected override void OnInitialized()
+    {
+        Calculate();
+    }
+
+    private void Calculate()
+    {
+        ClearResults();
+
+        LevelUnit inputUnit = LevelUnit.FromSymbol(selectedSymbol);
+
+        if (!TryReadInputs(inputUnit, out double value, out double impedanceOhm, out double modulationDepth))
+        {
+            return;
+        }
+
+        try
+        {
+            double carrierVolts = LevelConverter.ToVolts(value, inputUnit, impedanceOhm);
+
+            ShowLevels(carrierVolts, impedanceOhm, inputUnit);
+
+            var carrier = ModulatedCarrier.FromCarrierVoltage(carrierVolts, impedanceOhm, modulationDepth);
+            ShowPeakValues(carrier, modulationDepth);
+
+            if (isAmplitudeModulated)
+            {
+                ShowAverageValues(carrier);
+            }
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            // Happens for extreme dB values like 1000 dBm, where the linear value overflows.
+            ClearResults();
+            errorMessage = "The value is outside the range that can be calculated.";
+        }
+    }
+
+    /// <summary>
+    /// Reads and checks all inputs. If an input is not valid, an error message is set and false is returned.
+    /// </summary>
+    private bool TryReadInputs(LevelUnit inputUnit, out double value, out double impedanceOhm, out double modulationDepth)
+    {
+        impedanceOhm = 0;
+        modulationDepth = 0;
+
+        if (!NumberFormatting.TryParse(valueText, out value))
+        {
+            errorMessage = "Please enter a number.";
+            return false;
+        }
+
+        if (!LevelConverter.IsValidValue(value, inputUnit))
+        {
+            errorMessage = $"Values in {inputUnit.Symbol} must be greater than zero.";
+            return false;
+        }
+
+        if (!NumberFormatting.TryParse(impedanceText, out impedanceOhm)
+            || !LevelConverter.IsValidImpedance(impedanceOhm))
+        {
+            errorMessage = "The impedance must be a positive number.";
+            return false;
+        }
+
+        // Without modulation, the depth stays 0 and all modulation factors are 1.
+        if (isAmplitudeModulated)
+        {
+            if (!NumberFormatting.TryParse(modulationDepthText, out double depthPercent)
+                || !AmplitudeModulation.IsValidDepth(depthPercent / 100))
+            {
+                errorMessage = "The modulation depth must be a number between 0 and 100 %.";
+                return false;
+            }
+
+            modulationDepth = depthPercent / 100;
+        }
+
+        return true;
+    }
+
+    private void ShowLevels(double carrierVolts, double impedanceOhm, LevelUnit inputUnit)
+    {
+        foreach (LevelUnit unit in LevelUnit.All)
+        {
+            double convertedValue = LevelConverter.FromVolts(carrierVolts, unit, impedanceOhm);
+            bool isInputUnit = unit == inputUnit;
+
+            ResultRow row = unit.Scale == Scale.Logarithmic
+                ? ResultRow.InDecibel(convertedValue, unit.Symbol, isHighlighted: isInputUnit)
+                : ResultRow.Linear(convertedValue, unit.Symbol, isHighlighted: isInputUnit);
+
+            rowsByQuantity[unit.Quantity].Add(row);
+        }
+    }
+
+    private void ShowPeakValues(ModulatedCarrier carrier, double modulationDepth)
+    {
+        peakTitle = isAmplitudeModulated
+            ? $"Peak with {NumberFormatting.FormatInput(modulationDepth * 100)} % AM"
+            : "Peak values";
+
+        double peakEnvelopeDbm = LevelConverter.FromWatts(carrier.PeakEnvelopePowerWatt, LevelUnit.DecibelMilliwatt);
+
+        peakRows.Add(ResultRow.WithPrefix(carrier.PeakVoltageVolt, "V", "Peak"));
+        peakRows.Add(ResultRow.WithPrefix(carrier.PeakCurrentAmpere, "A", "Peak"));
+        peakRows.Add(ResultRow.WithPrefix(carrier.PeakEnvelopePowerWatt, "W", "PEP"));
+        peakRows.Add(ResultRow.InDecibel(peakEnvelopeDbm, "dBm", "PEP"));
+    }
+
+    private void ShowAverageValues(ModulatedCarrier carrier)
+    {
+        double averageDbm = LevelConverter.FromWatts(carrier.AveragePowerWatt, LevelUnit.DecibelMilliwatt);
+
+        averageRows.Add(ResultRow.WithPrefix(carrier.RmsVoltageVolt, "V", "RMS"));
+        averageRows.Add(ResultRow.WithPrefix(carrier.RmsCurrentAmpere, "A", "RMS"));
+        averageRows.Add(ResultRow.WithPrefix(carrier.AveragePowerWatt, "W", "Average"));
+        averageRows.Add(ResultRow.InDecibel(averageDbm, "dBm", "Average"));
+    }
+
+    private void ClearResults()
+    {
+        foreach (Quantity quantity in Enum.GetValues<Quantity>())
+        {
+            rowsByQuantity[quantity] = [];
+        }
+
+        peakRows = [];
+        averageRows = [];
+        errorMessage = null;
+    }
+}

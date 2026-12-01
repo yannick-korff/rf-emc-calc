@@ -1,0 +1,145 @@
+<section class="card">
+    <h2>VSWR ↔ return loss</h2>
+    <p class="hint">
+        VSWR, return loss and the reflection coefficient |Γ| describe the same mismatch.
+        One of them is enough to calculate the others.
+    </p>
+
+    <div class="input-row">
+        <label>
+            Input
+            <select @bind="inputKind" @bind:after="OnInputKindChanged">
+                <option value="@InputKind.Vswr">VSWR</option>
+                <option value="@InputKind.ReturnLoss">Return loss (dB)</option>
+                <option value="@InputKind.ReflectionCoefficient">Reflection coefficient |Γ|</option>
+            </select>
+        </label>
+        <label>
+            Value
+            <input inputmode="decimal" @bind="valueText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+    </div>
+
+    <p class="message">@errorMessage</p>
+
+    @if (errorMessage is null)
+    {
+        <div class="result-groups">
+            <ResultGroup Title="Mismatch" Rows="mismatchRows" />
+            <ResultGroup Title="Power" Rows="powerRows" />
+        </div>
+    }
+</section>
+
+@code {
+    private enum InputKind
+    {
+        Vswr,
+        ReturnLoss,
+        ReflectionCoefficient,
+    }
+
+    // ---------- Inputs ----------
+
+    private InputKind inputKind = InputKind.Vswr;
+    private string valueText = "2";
+
+    // ---------- Results ----------
+
+    /// <summary>
+    /// The last valid result. It is kept, so a change of the input kind can carry the value over.
+    /// </summary>
+    private ReflectionCoefficient? currentReflection;
+
+    private List<ResultRow> mismatchRows = [];
+    private List<ResultRow> powerRows = [];
+    private string? errorMessage;
+
+    protected override void OnInitialized()
+    {
+        Calculate();
+    }
+
+    /// <summary>
+    /// When the input kind changes, the current mismatch is written into the input field
+    /// in the new kind, so the user does not lose the value. For example, VSWR 2 becomes 9.54243 dB.
+    /// </summary>
+    private void OnInputKindChanged()
+    {
+        if (currentReflection is not null)
+        {
+            double valueInNewKind = inputKind switch
+            {
+                InputKind.Vswr => currentReflection.Vswr,
+                InputKind.ReturnLoss => currentReflection.ReturnLossDb,
+                _ => currentReflection.Magnitude,
+            };
+
+            // An infinite value, like the return loss of a perfect match, cannot be typed in.
+            // Six digits keep the rounding small, so VSWR 2 stays 2 after switching back and forth.
+            if (double.IsFinite(valueInNewKind))
+            {
+                valueText = NumberFormatting.FormatInput(valueInNewKind, significantDigits: 6);
+            }
+        }
+
+        Calculate();
+    }
+
+    private void Calculate()
+    {
+        ClearResults();
+
+        if (!NumberFormatting.TryParse(valueText, out double value))
+        {
+            errorMessage = "Please enter a number.";
+            return;
+        }
+
+        switch (inputKind)
+        {
+            case InputKind.Vswr when !ReflectionCoefficient.IsValidVswr(value):
+                errorMessage = "The VSWR must be at least 1.";
+                return;
+
+            case InputKind.ReturnLoss when !ReflectionCoefficient.IsValidReturnLoss(value):
+                errorMessage = "The return loss must be at least 0 dB.";
+                return;
+
+            case InputKind.ReflectionCoefficient when !ReflectionCoefficient.IsValidMagnitude(value):
+                errorMessage = "The reflection coefficient |Γ| must be between 0 and 1.";
+                return;
+        }
+
+        currentReflection = inputKind switch
+        {
+            InputKind.Vswr => ReflectionCoefficient.FromVswr(value),
+            InputKind.ReturnLoss => ReflectionCoefficient.FromReturnLoss(value),
+            _ => ReflectionCoefficient.FromMagnitude(value),
+        };
+
+        ShowResults(currentReflection);
+    }
+
+    /// <summary>
+    /// The row that matches the input is highlighted.
+    /// </summary>
+    private void ShowResults(ReflectionCoefficient reflection)
+    {
+        mismatchRows.Add(ResultRow.Linear(reflection.Vswr, ": 1", "VSWR", inputKind == InputKind.Vswr));
+        mismatchRows.Add(ResultRow.InDecibel(reflection.ReturnLossDb, "dB", "Return loss", inputKind == InputKind.ReturnLoss));
+        mismatchRows.Add(ResultRow.Linear(reflection.Magnitude, "", "|Γ|", inputKind == InputKind.ReflectionCoefficient));
+
+        double reflectedPercent = reflection.ReflectedPowerFraction * 100;
+        powerRows.Add(ResultRow.Linear(reflectedPercent, "%", "Reflected"));
+        powerRows.Add(ResultRow.Linear(100 - reflectedPercent, "%", "Delivered"));
+        powerRows.Add(ResultRow.InDecibel(reflection.MismatchLossDb, "dB", "Mismatch loss"));
+    }
+
+    private void ClearResults()
+    {
+        mismatchRows = [];
+        powerRows = [];
+        errorMessage = null;
+    }
+}

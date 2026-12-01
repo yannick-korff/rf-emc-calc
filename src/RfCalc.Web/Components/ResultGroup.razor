@@ -1,0 +1,51 @@
+@inject IJSRuntime JS
+
+<div class="result-group">
+    <h3>@Title</h3>
+    <table>
+        @foreach (ResultRow row in Rows)
+        {
+            <tr class="@(row.IsHighlighted ? "highlighted" : null)">
+                @if (HasLabels)
+                {
+                    <td class="label">@row.Label</td>
+                }
+                <td class="value @(row == copiedRow ? "copied" : null)"
+                    title="Click to copy"
+                    @onclick="() => CopyToClipboard(row)">@row.Value</td>
+                <td class="unit">@row.Unit</td>
+            </tr>
+        }
+    </table>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ResultRow> Rows { get; set; } = [];
+
+    private ResultRow? copiedRow;
+
+    private bool HasLabels => Rows.Any(row => row.Label is not null);
+
+    private async Task CopyToClipboard(ResultRow row)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", row.Value);
+        }
+        catch (JSException)
+        {
+            // The clipboard is not available, for example on pages without HTTPS.
+            return;
+        }
+
+        copiedRow = row;
+        StateHasChanged();
+
+        await Task.Delay(700);
+        copiedRow = null;
+    }
+}

@@ -1,0 +1,189 @@
+<section class="card">
+    <h2>Receiver reading → field strength</h2>
+    <p class="hint">
+        Radiated emission measurement: the receiver reading is corrected by the antenna factor
+        and by everything between the antenna and the receiver.
+    </p>
+
+    <div class="input-row">
+        <label>
+            Reading
+            <input inputmode="decimal" @bind="readingText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            Unit
+            <select @bind="readingSymbol" @bind:after="Calculate">
+                @foreach (LevelUnit unit in ReadingUnits)
+                {
+                    <option value="@unit.Symbol">@unit.Symbol</option>
+                }
+            </select>
+        </label>
+        <label>
+            Impedance (Ω)
+            <input inputmode="decimal" list="impedance-presets" @bind="impedanceText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+    </div>
+
+    <div class="input-row">
+        <label>
+            Antenna factor (dB/m)
+            <input inputmode="decimal" @bind="antennaFactorText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            Cable loss (dB)
+            <input inputmode="decimal" @bind="cableLossText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+    </div>
+
+    <div class="input-row">
+        <label>
+            Attenuator (dB)
+            <input inputmode="decimal" @bind="attenuatorText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            Preamplifier gain (dB)
+            <input inputmode="decimal" @bind="preampGainText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+    </div>
+
+    <p class="message">@errorMessage</p>
+
+    @if (errorMessage is null)
+    {
+        <div class="result-groups">
+            <ResultGroup Title="Electric field" Rows="electricFieldRows" />
+            <ResultGroup Title="Magnetic field (far field)" Rows="magneticFieldRows" />
+        </div>
+
+        <p class="formula">@formula</p>
+    }
+</section>
+
+@code {
+    /// <summary>
+    /// A receiver measures a voltage, but some receivers and spectrum analyzers show the reading in dBm.
+    /// </summary>
+    private static readonly LevelUnit[] ReadingUnits =
+        LevelUnit.All.Where(unit => unit.Quantity != Quantity.Current).ToArray();
+
+    // ---------- Inputs ----------
+
+    private string readingText = "40";
+    private string readingSymbol = LevelUnit.DecibelMicrovolt.Symbol;
+    private string impedanceText = "50";
+    private string antennaFactorText = "15";
+    private string cableLossText = "2";
+    private string attenuatorText = "0";
+    private string preampGainText = "0";
+
+    // ---------- Results ----------
+
+    private List<ResultRow> electricFieldRows = [];
+    private List<ResultRow> magneticFieldRows = [];
+    private string formula = "";
+    private string? errorMessage;
+
+    protected override void OnInitialized()
+    {
+        Calculate();
+    }
+
+    private void Calculate()
+    {
+        ClearResults();
+
+        try
+        {
+            if (!TryReadReading(out double readingDbuV)
+                || !TryReadDecibel(antennaFactorText, "antenna factor", out double antennaFactorDb)
+                || !TryReadDecibel(cableLossText, "cable loss", out double cableLossDb)
+                || !TryReadDecibel(attenuatorText, "attenuator", out double attenuatorDb)
+                || !TryReadDecibel(preampGainText, "preamplifier gain", out double preampGainDb))
+            {
+                return;
+            }
+
+            double fieldDbuVpm = EmissionMeasurement.FieldStrengthDbuVpm(
+                readingDbuV, antennaFactorDb, cableLossDb, attenuatorDb, preampGainDb);
+
+            ShowResults(fieldDbuVpm);
+
+            // Shows the full sum, so the result can be checked by hand.
+            formula = $"{Db(readingDbuV)} dBµV + {Db(antennaFactorDb)} dB/m + {Db(cableLossDb)} dB + {Db(attenuatorDb)} dB "
+                    + $"− {Db(preampGainDb)} dB = {Db(fieldDbuVpm)} dBµV/m";
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            // Happens for extreme values like 1e999, where a value or the linear field strength overflows.
+            ClearResults();
+            errorMessage = "The inputs are outside the range that can be calculated.";
+        }
+    }
+
+    // ---------- Reading the inputs ----------
+
+    /// <summary>
+    /// Reads the receiver reading and converts it into dBµV, because the formula works in dBµV.
+    /// </summary>
+    private bool TryReadReading(out double readingDbuV)
+    {
+        readingDbuV = 0;
+        LevelUnit readingUnit = LevelUnit.FromSymbol(readingSymbol);
+
+        if (!NumberFormatting.TryParse(readingText, out double reading)
+            || !LevelConverter.IsValidValue(reading, readingUnit))
+        {
+            errorMessage = $"Please enter a valid reading. Values in {readingUnit.Symbol} must be numbers, linear values greater than zero.";
+            return false;
+        }
+
+        if (!NumberFormatting.TryParse(impedanceText, out double impedanceOhm)
+            || !LevelConverter.IsValidImpedance(impedanceOhm))
+        {
+            errorMessage = "The impedance must be a positive number.";
+            return false;
+        }
+
+        readingDbuV = LevelConverter.Convert(reading, readingUnit, LevelUnit.DecibelMicrovolt, impedanceOhm);
+        return true;
+    }
+
+    private bool TryReadDecibel(string text, string name, out double valueDb)
+    {
+        if (NumberFormatting.TryParse(text, out valueDb))
+        {
+            return true;
+        }
+
+        errorMessage = $"The {name} must be a number in dB. Use 0 if it is not used.";
+        return false;
+    }
+
+    // ---------- Showing the results ----------
+
+    private void ShowResults(double fieldDbuVpm)
+    {
+        double electricField = FieldLevel.FromDecibelMicrovoltPerMeter(fieldDbuVpm);
+        double magneticField = FarField.MagneticFieldStrength(electricField);
+
+        electricFieldRows.Add(ResultRow.InDecibel(fieldDbuVpm, "dBµV/m", isHighlighted: true));
+        electricFieldRows.Add(ResultRow.WithPrefix(electricField, "V/m"));
+
+        magneticFieldRows.Add(ResultRow.InDecibel(FieldLevel.ToDecibelMicroamperePerMeter(magneticField), "dBµA/m"));
+        magneticFieldRows.Add(ResultRow.WithPrefix(magneticField, "A/m"));
+    }
+
+    private static string Db(double value)
+    {
+        return NumberFormatting.Format(value, Scale.Logarithmic);
+    }
+
+    private void ClearResults()
+    {
+        electricFieldRows = [];
+        magneticFieldRows = [];
+        formula = "";
+        errorMessage = null;
+    }
+}

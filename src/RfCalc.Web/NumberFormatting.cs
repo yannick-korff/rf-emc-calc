@@ -1,0 +1,106 @@
+using System.Globalization;
+using RfCalc.Core;
+
+namespace RfCalc.Web;
+
+/// <summary>
+/// Parses user input and formats results for display.
+/// The user interface is in English, so results are always shown with a decimal point.
+/// </summary>
+public static class NumberFormatting
+{
+    private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
+
+    /// <summary>
+    /// Parses a number. Both "1.5" and "1,5" are accepted, because a decimal comma
+    /// is common in many countries.
+    /// </summary>
+    public static bool TryParse(string? text, out double value)
+    {
+        value = double.NaN;
+
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return false;
+        }
+
+        string normalizedText = text.Trim().Replace(',', '.');
+        return double.TryParse(normalizedText, NumberStyles.Float, Invariant, out value);
+    }
+
+    /// <summary>
+    /// Formats a result. Logarithmic values are shown with two decimal places,
+    /// linear values with up to six significant digits. Very large or very small
+    /// linear values are shown in scientific notation, so they stay readable.
+    /// </summary>
+    public static string Format(double value, Scale scale)
+    {
+        // Some results are infinite by definition, for example the return loss of a perfect match.
+        if (double.IsPositiveInfinity(value))
+        {
+            return "∞";
+        }
+
+        if (scale == Scale.Logarithmic)
+        {
+            // Prevents "-0.00" for values that are just below zero.
+            if (Math.Abs(value) < 0.005)
+            {
+                value = 0;
+            }
+
+            return value.ToString("0.00", Invariant);
+        }
+
+        double magnitude = Math.Abs(value);
+        if (magnitude == 0)
+        {
+            return "0";
+        }
+
+        if (magnitude >= 1e-3 && magnitude < 1e6)
+        {
+            return value.ToString("G6", Invariant);
+        }
+
+        return value.ToString("0.000E+0", Invariant);
+    }
+
+    /// <summary>
+    /// Formats a linear value with a metric prefix, so the number stays between 1 and 1000.
+    /// For example, 0.1249 with the base unit "m" becomes "124.9" and "mm".
+    /// </summary>
+    public static (string Value, string Unit) FormatWithPrefix(double value, string baseUnit)
+    {
+        if (double.IsPositiveInfinity(value))
+        {
+            return ("∞", baseUnit);
+        }
+
+        (double Factor, string Prefix)[] prefixes =
+        [
+            (1e9, "G"), (1e6, "M"), (1e3, "k"), (1, ""), (1e-3, "m"), (1e-6, "µ"), (1e-9, "n"),
+        ];
+
+        foreach ((double factor, string prefix) in prefixes)
+        {
+            if (Math.Abs(value) >= factor)
+            {
+                return (Format(value / factor, Scale.Linear), prefix + baseUnit);
+            }
+        }
+
+        // Smaller than 1 nano: the smallest prefix is used, Format() switches to scientific notation.
+        return (Format(value / 1e-9, Scale.Linear), "n" + baseUnit);
+    }
+
+    /// <summary>
+    /// Formats a value that is written back into an input field, for example a velocity factor
+    /// that was calculated from the permittivity. Four significant digits are enough by default.
+    /// Values that are calculated further should use more digits, so rounding does not show up in the results.
+    /// </summary>
+    public static string FormatInput(double value, int significantDigits = 4)
+    {
+        return value.ToString("G" + significantDigits, Invariant);
+    }
+}
