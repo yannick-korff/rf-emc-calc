@@ -1,0 +1,77 @@
+# Runs the unit tests and publishes the Blazor app to GitHub Pages.
+# The app is only published if all tests pass. Pull requests are tested, but not published.
+
+name: Test and deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Run unit tests
+        run: dotnet test RfCalc.slnx --configuration Release
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: test
+    runs-on: ubuntu-latest
+
+    # Only one deployment at a time. The group is set on this job only,
+    # so test runs of pull requests do not wait for or cancel a deployment.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Publish the Blazor app
+        run: dotnet publish src/RfCalc.Web/RfCalc.Web.csproj --configuration Release --output publish
+
+      # GitHub Pages serves the app from a sub path like /rf-emc-calc/ instead of /.
+      # Blazor loads its files relative to the base path, so it has to match the repository name.
+      - name: Set the base path to the repository name
+        run: sed -i 's|<base href="/" />|<base href="/${{ github.event.repository.name }}/" />|' publish/wwwroot/index.html
+
+      # Without this file, GitHub Pages ignores folders that start with an underscore,
+      # which would hide the "_framework" folder of Blazor.
+      - name: Disable Jekyll processing
+        run: touch publish/wwwroot/.nojekyll
+
+      # GitHub Pages shows 404.html for unknown paths. A copy of index.html lets Blazor
+      # handle these paths itself, so a reload on a sub page still works.
+      - name: Add a fallback page for unknown paths
+        run: cp publish/wwwroot/index.html publish/wwwroot/404.html
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: publish/wwwroot
+
+      - id: deployment
+        uses: actions/deploy-pages@v4
