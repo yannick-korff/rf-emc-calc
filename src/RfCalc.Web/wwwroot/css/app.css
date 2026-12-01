@@ -1,29 +1,34 @@
-/* Colors are defined once and switched for dark mode, so every rule below works in both themes. */
+/*
+ * Compact terminal style: monospace everywhere, no rounded corners, small spacing
+ * and only a few colors. More calculators fit on the screen at the same time.
+ *
+ * Colors are defined once and switched for dark mode, so every rule below works in both themes.
+ */
 :root {
     color-scheme: light dark;
-    --background: #f5f6f8;
-    --card: #ffffff;
-    --text: #1b1f24;
-    --muted: #5f6873;
-    --line: #e1e4e8;
-    --accent: #0b63c1;
-    --highlight: #e7f0fb;
+    --background: #f4f4f2;
+    --card: #fbfbfa;
+    --text: #1c1c1c;
+    --muted: #6b6b6b;
+    --line: #d6d6d2;
+    --accent: #0a7d32;
+    --highlight: #e6f2e9;
     --error: #b3261e;
     --warning: #9a5700;
-    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    --mono: ui-monospace, "Cascadia Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 }
 
 @media (prefers-color-scheme: dark) {
     :root {
-        --background: #101317;
-        --card: #181c22;
-        --text: #e4e7eb;
-        --muted: #96a0ab;
-        --line: #2a3038;
-        --accent: #5ea8ff;
-        --highlight: #1b2939;
-        --error: #ff8a80;
-        --warning: #f0b04a;
+        --background: #0d0f0e;
+        --card: #121514;
+        --text: #d7dcd8;
+        --muted: #7d857f;
+        --line: #262b28;
+        --accent: #4ade80;
+        --highlight: #16241b;
+        --error: #ff7b72;
+        --warning: #e3b341;
     }
 }
 
@@ -35,7 +40,7 @@ body {
     margin: 0;
     background: var(--background);
     color: var(--text);
-    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font: 13px/1.4 var(--mono);
 }
 
 /* ---------- Page layout ---------- */
@@ -43,39 +48,47 @@ body {
 .page-header,
 .calculators,
 .page-footer {
-    max-width: 1240px;
+    max-width: 1600px;
     margin: 0 auto;
-    padding-left: 16px;
-    padding-right: 16px;
+    padding-left: 12px;
+    padding-right: 12px;
 }
 
 .page-header {
-    padding-top: 28px;
+    padding-top: 14px;
 }
 
 .page-header h1 {
     margin: 0;
-    font-size: 1.6rem;
+    font-size: 1.15rem;
+    font-weight: 700;
+    text-transform: lowercase;
+}
+
+/* A prompt sign in front of the title, as in a terminal. */
+.page-header h1::before {
+    content: "$ ";
+    color: var(--accent);
 }
 
 .subtitle {
-    margin: 4px 0 0;
+    margin: 2px 0 0;
     color: var(--muted);
 }
 
 .calculators {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
-    gap: 16px;
-    padding-top: 18px;
-    padding-bottom: 18px;
+    grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
+    gap: 8px;
+    padding-top: 10px;
+    padding-bottom: 10px;
     align-items: start;
 }
 
 .page-footer {
-    padding-bottom: 36px;
+    padding-bottom: 20px;
     color: var(--muted);
-    font-size: 0.86rem;
+    font-size: 0.85rem;
 }
 
 /* ---------- Calculator cards ---------- */
@@ -83,56 +96,45 @@ body {
 .card {
     background: var(--card);
     border: 1px solid var(--line);
-    border-radius: 10px;
-    padding: 16px 18px 18px;
+    padding: 8px 10px 10px;
 }
 
+/*
+ * Card titles look like comment headers: "# Level converter".
+ * Titles, labels and table headings keep their case, because units like Ω, MHz
+ * or dBµV would be wrong in lower case (Ω becomes ω).
+ */
 .card h2 {
     margin: 0 0 2px;
-    font-size: 1.08rem;
+    font-size: 0.95rem;
+    font-weight: 700;
+}
+
+.card h2::before {
+    content: "# ";
+    color: var(--accent);
 }
 
 .hint {
-    margin: 0 0 12px;
+    margin: 0 0 8px;
     color: var(--muted);
-    font-size: 0.88rem;
+    font-size: 0.82rem;
 }
 
 .input-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 10px;
-    margin-bottom: 10px;
+    gap: 6px;
+    margin-bottom: 6px;
 }
 
 .input-row label {
     display: flex;
     flex-direction: column;
-    flex: 1 1 96px;
-    gap: 3px;
+    flex: 1 1 90px;
+    gap: 2px;
     font-size: 0.78rem;
     color: var(--muted);
-}
-
-input,
-select {
-    width: 100%;
-    min-width: 0;
-    padding: 6px 8px;
-    font: inherit;
-    font-size: 0.95rem;
-    color: var(--text);
-    background: var(--background);
-    border: 1px solid var(--line);
-    border-radius: 6px;
-}
-
-input {
-    font-family: var(--mono);
-}
-
-input:disabled {
-    opacity: 0.5;
 }
 
 /* For select boxes with long entries like "RG-58 (solid PE)". */
@@ -144,24 +146,42 @@ input:disabled {
     flex-direction: row;
     align-items: center;
     gap: 6px;
-    font-size: 0.88rem;
+    font-size: 0.85rem;
     color: var(--text);
+}
+
+input,
+select {
+    width: 100%;
+    min-width: 0;
+    padding: 3px 6px;
+    font: inherit;
+    color: var(--text);
+    background: var(--background);
+    border: 1px solid var(--line);
+    border-radius: 0;
 }
 
 input[type="checkbox"] {
     width: auto;
+    accent-color: var(--accent);
+}
+
+input:disabled {
+    opacity: 0.5;
 }
 
 input:focus,
 select:focus {
-    outline: 2px solid var(--accent);
+    outline: 1px solid var(--accent);
     outline-offset: -1px;
+    border-color: var(--accent);
 }
 
 .message {
     min-height: 1.2em;
-    margin: 4px 0 6px;
-    font-size: 0.84rem;
+    margin: 2px 0 4px;
+    font-size: 0.82rem;
     color: var(--error);
 }
 
@@ -171,8 +191,7 @@ select:focus {
 
 /* Shows a calculation as a sum, so it can be checked by hand. */
 .formula {
-    margin: 10px 0 0;
-    font-family: var(--mono);
+    margin: 8px 0 0;
     font-size: 0.8rem;
     color: var(--muted);
     overflow-wrap: anywhere;
@@ -183,15 +202,13 @@ select:focus {
 .result-groups {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: 6px 18px;
+    gap: 4px 14px;
 }
 
 .result-group h3 {
-    margin: 2px 0 4px;
-    font-size: 0.72rem;
-    font-weight: 600;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
+    margin: 4px 0 2px;
+    font-size: 0.75rem;
+    font-weight: 400;
     color: var(--muted);
 }
 
@@ -201,10 +218,8 @@ select:focus {
 }
 
 .result-group td {
-    padding: 3px 6px;
-    border-top: 1px solid var(--line);
-    font-family: var(--mono);
-    font-size: 0.92rem;
+    padding: 1px 4px;
+    border-top: 1px dotted var(--line);
 }
 
 td.value {
@@ -219,7 +234,7 @@ td.value.copied {
 }
 
 td.value.copied {
-    font-weight: 600;
+    font-weight: 700;
 }
 
 td.label,
@@ -234,8 +249,19 @@ td.label {
     white-space: normal;
 }
 
+/* The row that matches the input, or the value that is searched for, is marked with a "*". */
 tr.highlighted td {
     background: var(--highlight);
+}
+
+tr.highlighted td.value {
+    color: var(--accent);
+    font-weight: 700;
+}
+
+tr.highlighted td.unit::after {
+    content: " *";
+    color: var(--accent);
 }
 
 /* ---------- Blazor loading screen and error bar (from the project template) ---------- */
