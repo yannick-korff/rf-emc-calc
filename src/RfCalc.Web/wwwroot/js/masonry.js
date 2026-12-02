@@ -1,6 +1,7 @@
 /*
  * Masonry layout for the calculator cards: every card moves up directly below the card above it,
- * so there are no gaps between cards of different heights.
+ * so there are no gaps between cards of different heights. Each card sits in a .card-slot,
+ * which also holds its link and pin buttons, so the slots are the items of the grid.
  *
  * The grid in app.css gets rows of 2 px, and every card spans as many rows as it is high.
  * The cards keep their order from left to right, and a card stays in its column when its
@@ -47,7 +48,7 @@
         const useMasonry = columnCount(grid) > 1;
         grid.classList.toggle("masonry", useMasonry);
 
-        for (const card of grid.querySelectorAll(":scope > .card")) {
+        for (const card of grid.querySelectorAll(":scope > .card-slot")) {
             if (useMasonry) {
                 updateRowSpan(card);
             } else {
@@ -72,7 +73,7 @@
             return;
         }
 
-        const newCards = grid.querySelectorAll(":scope > .card:not([data-masonry])");
+        const newCards = grid.querySelectorAll(":scope > .card-slot:not([data-masonry])");
 
         for (const card of newCards) {
             card.dataset.masonry = "";

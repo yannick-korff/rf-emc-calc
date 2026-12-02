@@ -124,6 +124,233 @@ body {
     font-size: 0.85rem;
 }
 
+/* ---------- Navigation ---------- */
+
+/* The bar with the path stays at the top while scrolling. */
+.nav-bar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    max-width: 1600px;
+    margin: 6px auto 0;
+    padding: 5px 12px;
+    background: var(--background);
+    border-bottom: 1px solid var(--line);
+}
+
+.nav-path {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--muted);
+}
+
+.nav-path .path-link {
+    padding: 0;
+    border: none;
+    background: none;
+    font: inherit;
+    color: var(--accent);
+    cursor: pointer;
+}
+
+.nav-path .path-link:hover {
+    text-decoration: underline;
+}
+
+.nav-actions {
+    display: flex;
+    gap: 6px;
+}
+
+.nav-button,
+.menu-item {
+    padding: 2px 8px;
+    border: 1px solid var(--line);
+    background: var(--card);
+    font: inherit;
+    font-size: 0.85rem;
+    color: var(--muted);
+    cursor: pointer;
+}
+
+.nav-button:hover,
+.menu-item:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+}
+
+/* The search and the help open as a window in the upper part of the page. */
+.overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: rgba(0, 0, 0, 0.45);
+}
+
+.overlay-panel {
+    width: min(560px, calc(100% - 24px));
+    margin: 12vh auto 0;
+    padding: 10px 12px;
+    background: var(--card);
+    border: 1px solid var(--accent);
+}
+
+.overlay-title {
+    margin: 0 0 8px;
+    font-size: 0.9rem;
+    color: var(--muted);
+}
+
+.search-field {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.search-prompt {
+    color: var(--accent);
+}
+
+.search-results {
+    max-height: 50vh;
+    margin: 8px 0 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.search-results li {
+    padding: 2px 4px;
+    cursor: pointer;
+}
+
+.search-results li.selected {
+    color: var(--accent);
+    background: var(--highlight);
+}
+
+.search-arrow {
+    display: inline-block;
+    width: 1.5ch;
+}
+
+.search-group,
+.search-empty {
+    color: var(--muted);
+}
+
+.search-group {
+    margin-left: 8px;
+    font-size: 0.8rem;
+}
+
+.shortcut-table td {
+    padding: 2px 12px 2px 0;
+    vertical-align: top;
+}
+
+.shortcut-table td:first-child {
+    color: var(--accent);
+    white-space: nowrap;
+}
+
+/* The menu button and its list are only meant for phones. */
+.menu-button,
+.menu-sheet {
+    display: none;
+}
+
+@media (max-width: 700px) {
+    .menu-button {
+        display: block;
+        position: fixed;
+        right: 14px;
+        bottom: 14px;
+        z-index: 30;
+        width: 44px;
+        height: 44px;
+        border: 1px solid var(--accent);
+        background: var(--card);
+        font: inherit;
+        font-size: 1.3rem;
+        color: var(--accent);
+    }
+
+    .menu-sheet {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        position: fixed;
+        right: 14px;
+        bottom: 66px;
+        z-index: 30;
+        padding: 8px;
+        background: var(--card);
+        border: 1px solid var(--line);
+    }
+
+    .menu-item {
+        padding: 6px 12px;
+        text-align: left;
+    }
+
+    /* The search and help buttons are in the menu on a phone, the path gets the whole bar. */
+    .nav-actions {
+        display: none;
+    }
+}
+
+/* ---------- Card slots: link, pin and jump target ---------- */
+
+.card-slot {
+    position: relative;
+
+    /* A jump to a card stops below the bar at the top, not behind it. */
+    scroll-margin-top: 44px;
+}
+
+.card-tools {
+    position: absolute;
+    top: 7px;
+    right: 9px;
+    display: flex;
+    gap: 6px;
+}
+
+.card-tool {
+    padding: 0;
+    border: none;
+    background: none;
+    font: inherit;
+    color: var(--muted);
+    cursor: pointer;
+}
+
+.card-tool:hover,
+.card-tool.pinned {
+    color: var(--accent);
+}
+
+/* Leaves room for the link and pin buttons at the right end of the title. */
+.card-slot .card h2 {
+    padding-right: 60px;
+}
+
+/* After a jump, the border of the card lights up for a moment. */
+.card-slot .card {
+    transition: border-color 0.3s;
+}
+
+.card-slot.flash .card {
+    border-color: var(--accent);
+}
+
 /* ---------- Calculator cards ---------- */
 
 .card {

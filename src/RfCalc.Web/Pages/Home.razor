@@ -1,42 +1,89 @@
 @page "/"
+@inject IJSRuntime JS
 
 <PageTitle>RF EMC Calc</PageTitle>
 
-@* The cards are grouped by topic, from the basics to the EMC tests. *@
+@*
+    Every card sits in a slot with its own ID, so it can be linked as …/#lc-filter.
+    Pinned cards come first. @key keeps each card with its inputs when it moves to the top.
+*@
+@foreach (CardEntry entry in OrderedEntries)
+{
+    bool isPinned = pinnedIds.Contains(entry.Id);
 
-@* Levels *@
-<LevelConverterCard />
-<DecibelRatioCard />
-<LevelSumCard />
+    <div class="card-slot" id="@entry.Id" data-group="@entry.Group" data-pinned="@(isPinned ? "true" : "false")" @key="entry.Id">
+        <div class="card-tools">
+            <button class="card-tool" title="Copy the link to this card" @onclick="() => CopyLink(entry)">
+                @(copiedId == entry.Id ? "copied" : "#")
+            </button>
+            <button class="@(isPinned ? "card-tool pinned" : "card-tool")"
+                    title="@(isPinned ? "Unpin this card" : "Pin this card to the top")"
+                    @onclick="() => TogglePin(entry)">
+                @(isPinned ? "★" : "☆")
+            </button>
+        </div>
 
-@* Lines and components *@
-<WavelengthCard />
-<CoaxImpedanceCard />
-<ReactanceCard />
-<DecouplingCard />
-<RiseTimeCard />
+        <DynamicComponent Type="entry.ComponentType" />
+    </div>
+}
 
-@* Filters *@
-<RcFilterCard />
-<LcFilterCard />
-<EmiFilterCard />
+@code {
+    /// <summary>
+    /// The IDs of the pinned cards. They are saved in the browser, so they stay after a reload.
+    /// </summary>
+    private HashSet<string> pinnedIds = [];
 
-@* Matching *@
-<MismatchCard />
-<LMatchingCard />
-<AttenuatorPadCard />
+    private string? copiedId;
 
-@* Fields and antennas *@
-<FieldStrengthCard />
-<FarFieldCard />
-<PathLossCard />
-<AntennaFactorCard />
+    /// <summary>
+    /// Pinned cards first, then all others, both in the order of the catalog.
+    /// </summary>
+    private IEnumerable<CardEntry> OrderedEntries =>
+        CardCatalog.All.Where(entry => pinnedIds.Contains(entry.Id))
+            .Concat(CardCatalog.All.Where(entry => !pinnedIds.Contains(entry.Id)));
 
-@* Emission *@
-<ReceiverCard />
-<NoiseFloorCard />
-<TrapezoidCard />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
 
-@* Immunity *@
-<RadiatedImmunityCard />
-<ConductedImmunityCard />
+        string[] savedIds = await JS.InvokeAsync<string[]>("rfNavigation.loadPins");
+        pinnedIds = savedIds.Where(id => CardCatalog.All.Any(entry => entry.Id == id)).ToHashSet();
+        StateHasChanged();
+
+        // The cards exist now, so a link like …/#lc-filter can scroll to its card.
+        await JS.InvokeVoidAsync("rfNavigation.cardsReady");
+    }
+
+    private async Task TogglePin(CardEntry entry)
+    {
+        if (!pinnedIds.Remove(entry.Id))
+        {
+            pinnedIds.Add(entry.Id);
+        }
+
+        // Cast to object: otherwise Blazor would pass each ID as its own argument instead of one array.
+        await JS.InvokeVoidAsync("rfNavigation.savePins", (object)pinnedIds.ToArray());
+    }
+
+    /// <summary>
+    /// Copies the link and shows "copied" for a moment instead of the "#".
+    /// </summary>
+    private async Task CopyLink(CardEntry entry)
+    {
+        bool isCopied = await JS.InvokeAsync<bool>("rfNavigation.copyLink", entry.Id);
+
+        if (!isCopied)
+        {
+            return;
+        }
+
+        copiedId = entry.Id;
+        StateHasChanged();
+
+        await Task.Delay(1200);
+        copiedId = null;
+    }
+}

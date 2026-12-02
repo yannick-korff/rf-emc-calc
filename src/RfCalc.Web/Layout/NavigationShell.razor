@@ -1,0 +1,204 @@
+@implements IDisposable
+@inject IJSRuntime JS
+
+@*
+    The navigation of the page:
+    - a bar at the top with the path of the card in view (~/rf-emc-calc/filters/lc-filter),
+    - a search window, opened with "/" or Ctrl+K,
+    - a list of the keyboard shortcuts, opened with "?",
+    - a menu button for phones at the bottom right.
+    The path itself is filled in by js/navigation.js, because it follows the scroll position.
+*@
+
+<nav class="nav-bar">
+    @* Blazor renders this span empty and never touches it again, so js/navigation.js can fill it. *@
+    <span class="nav-path" id="nav-path">~/rf-emc-calc</span>
+
+    <span class="nav-actions">
+        <button class="nav-button" title="Search the calculators (/ or Ctrl+K)" @onclick="OpenSearch">/ search</button>
+        <button class="nav-button" title="Keyboard shortcuts (?)" @onclick="OpenHelp">?</button>
+    </span>
+</nav>
+
+@if (isSearchOpen)
+{
+    <div class="overlay" @onclick="CloseAll">
+        <div class="overlay-panel" @onclick:stopPropagation="true">
+            <div class="search-field">
+                <span class="search-prompt">&gt;</span>
+                <input @ref="searchInput" placeholder="Search calculators, for example vswr or filter"
+                       @bind="query" @bind:event="oninput" @bind:after="OnQueryChanged" @onkeydown="OnSearchKeyDown" />
+            </div>
+
+            <ul class="search-results">
+                @for (int index = 0; index < matches.Count; index++)
+                {
+                    CardEntry entry = matches[index];
+                    int position = index;
+
+                    <li class="@(position == selectedIndex ? "selected" : null)"
+                        @onclick="() => JumpTo(entry.Id)" @onmouseenter="() => selectedIndex = position">
+                        <span class="search-arrow">@(position == selectedIndex ? "→" : " ")</span>
+                        @entry.Title <span class="search-group">@entry.Group</span>
+                    </li>
+                }
+
+                @if (matches.Count == 0)
+                {
+                    <li class="search-empty">No calculator found.</li>
+                }
+            </ul>
+        </div>
+    </div>
+}
+
+@if (isHelpOpen)
+{
+    <div class="overlay" @onclick="CloseAll">
+        <div class="overlay-panel" @onclick:stopPropagation="true">
+            <h3 class="overlay-title">## keyboard shortcuts</h3>
+            <table class="shortcut-table">
+                <tr><td>/</td><td>search, also Ctrl+K</td></tr>
+                <tr><td>1 … 7</td><td>jump to a group: @string.Join(", ", CardCatalog.Groups)</td></tr>
+                <tr><td>j / k</td><td>next / previous card</td></tr>
+                <tr><td>Esc</td><td>close this window</td></tr>
+                <tr><td>?</td><td>this list</td></tr>
+            </table>
+            <p class="hint">The shortcuts do not work while the cursor is in an input field.</p>
+        </div>
+    </div>
+}
+
+@* The menu for phones. The button is only shown on narrow screens. *@
+<button class="menu-button" title="Groups" @onclick="ToggleMenu">@(isMenuOpen ? "×" : "≡")</button>
+
+@if (isMenuOpen)
+{
+    <div class="menu-sheet">
+        <button class="menu-item" @onclick="OpenSearch">/ search</button>
+        @foreach (string group in CardCatalog.Groups)
+        {
+            <button class="menu-item" @onclick="() => JumpToGroup(group)">@group</button>
+        }
+    </div>
+}
+
+@code {
+    private DotNetObjectReference<NavigationShell>? reference;
+    private ElementReference searchInput;
+
+    private bool isSearchOpen;
+    private bool isHelpOpen;
+    private bool isMenuOpen;
+    private bool shouldFocusSearch;
+
+    private string query = "";
+    private IReadOnlyList<CardEntry> matches = CardCatalog.All;
+    private int selectedIndex;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            reference = DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("rfNavigation.init", reference, CardCatalog.Groups);
+        }
+
+        // The input field exists only after the window was rendered, so it is focused here.
+        if (shouldFocusSearch)
+        {
+            shouldFocusSearch = false;
+            await searchInput.FocusAsync();
+        }
+    }
+
+    // ---------- Called by js/navigation.js for the keyboard shortcuts ----------
+
+    [JSInvokable]
+    public void OpenSearch()
+    {
+        CloseAll();
+        query = "";
+        matches = CardCatalog.All;
+        selectedIndex = 0;
+        isSearchOpen = true;
+        shouldFocusSearch = true;
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public void OpenHelp()
+    {
+        CloseAll();
+        isHelpOpen = true;
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public void CloseAll()
+    {
+        isSearchOpen = false;
+        isHelpOpen = false;
+        isMenuOpen = false;
+        StateHasChanged();
+    }
+
+    // ---------- Search ----------
+
+    private void OnQueryChanged()
+    {
+        matches = CardCatalog.Search(query);
+        selectedIndex = 0;
+    }
+
+    /// <summary>
+    /// Arrow keys move the selection, Enter jumps to the selected card, Esc closes the window.
+    /// </summary>
+    private async Task OnSearchKeyDown(KeyboardEventArgs args)
+    {
+        switch (args.Key)
+        {
+            case "ArrowDown":
+                selectedIndex = Math.Min(selectedIndex + 1, matches.Count - 1);
+                break;
+
+            case "ArrowUp":
+                selectedIndex = Math.Max(selectedIndex - 1, 0);
+                break;
+
+            case "Enter" when matches.Count > 0:
+                await JumpTo(matches[selectedIndex].Id);
+                break;
+
+            case "Escape":
+                CloseAll();
+                break;
+        }
+    }
+
+    // ---------- Jumping ----------
+
+    private async Task JumpTo(string cardId)
+    {
+        CloseAll();
+        await JS.InvokeVoidAsync("rfNavigation.jumpTo", cardId);
+    }
+
+    private async Task JumpToGroup(string group)
+    {
+        CloseAll();
+        await JS.InvokeVoidAsync("rfNavigation.jumpToGroup", group);
+    }
+
+    private void ToggleMenu()
+    {
+        bool wasOpen = isMenuOpen;
+        CloseAll();
+        isMenuOpen = !wasOpen;
+    }
+
+    public void Dispose()
+    {
+        reference?.Dispose();
+    }
+}

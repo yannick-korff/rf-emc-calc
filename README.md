@@ -38,6 +38,20 @@ The following table gives an overview of the twenty-three calculators.
 
 All results can be copied with a click. A decimal comma is accepted as well as a decimal point.
 
+### Navigation
+
+The bar at the top shows the path of the card in view, for example `~/rf-emc-calc/filters/lc-filter`, and the address in the browser follows along. So every card has its own link, like `…/rf-emc-calc/#lc-filter`, which opens the page directly at that card. The `#` at a card copies its link, and the `☆` pins it to the top of the page. The pinned cards are only saved in the own browser.
+
+| Key | Action |
+|---|---|
+| `/` or Ctrl+K | Search the calculators |
+| `1` … `7` | Jump to a group: levels, lines, filters, matching, fields, emission, immunity |
+| `j` / `k` | Next / previous card |
+| `?` | List of the shortcuts |
+| Esc | Close the search or the list |
+
+On a phone, the button at the bottom right opens the search and the groups.
+
 ## Formulas
 
 All voltages, currents and field strengths are RMS values. Field quantities refer to the far field in free space with the free-space impedance $`Z_0 = 120\pi\,\Omega \approx 377\,\Omega`$.
