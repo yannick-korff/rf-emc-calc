@@ -26,16 +26,31 @@
             Margin (dB)
             <input inputmode="decimal" @bind="marginText" @bind:event="oninput" @bind:after="Calculate" />
         </label>
+        <label>
+            EUT impedance (Ω)
+            <input inputmode="decimal" list="eut-impedance-presets" @bind="eutImpedanceText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
     </div>
 
-    <p class="hint">The margin covers the cable loss and the deviation of the real CDN from the ideal 150 Ω.</p>
+    <datalist id="eut-impedance-presets">
+        <option value="150"></option>
+        <option value="50"></option>
+        <option value="300"></option>
+    </datalist>
+
+    <p class="hint">
+        The margin covers the cable loss and the deviation of the real CDN from the ideal 150 Ω.
+        The standard assumes an EUT with 150 Ω. A real EUT has its own common-mode impedance:
+        a lower one gets less voltage, but more current.
+    </p>
 
     <p class="message">@errorMessage</p>
 
     @if (errorMessage is null)
     {
         <div class="result-groups">
-            <ResultGroup Title="Voltages (carrier)" Rows="voltageRows" />
+            <ResultGroup Title="Calibration (carrier)" Rows="calibrationRows" />
+            <ResultGroup Title="@eutTitle" Rows="eutRows" />
             <ResultGroup Title="Amplifier output" Rows="powerRows" />
         </div>
     }
@@ -48,11 +63,14 @@
     private string modulationDepthText = "80";
     private string attenuatorText = NumberFormatting.FormatInput(ConductedImmunityPower.StandardAttenuatorDb);
     private string marginText = "0";
+    private string eutImpedanceText = NumberFormatting.FormatInput(ConductedImmunityPower.SourceImpedanceOhm);
 
     // ---------- Results ----------
 
-    private List<ResultRow> voltageRows = [];
+    private List<ResultRow> calibrationRows = [];
+    private List<ResultRow> eutRows = [];
     private List<ResultRow> powerRows = [];
+    private string eutTitle = "";
     private string? errorMessage;
 
     protected override void OnInitialized()
@@ -89,10 +107,18 @@
             return;
         }
 
+        // 0 Ω is allowed, it stands for a cable that is shorted to the reference ground.
+        if (!NumberFormatting.TryParse(eutImpedanceText, out double eutImpedanceOhm) || eutImpedanceOhm < 0)
+        {
+            errorMessage = "The EUT impedance must be a number of at least 0 Ω. The standard assumes 150 Ω.";
+            return;
+        }
+
         try
         {
             var power = ConductedImmunityPower.ForTestLevel(testLevelVolt, modulationDepthPercent / 100, attenuatorDb, marginDb);
             ShowResults(testLevelVolt, power);
+            ShowEut(testLevelVolt, eutImpedanceOhm);
         }
         catch (ArgumentOutOfRangeException)
         {
@@ -107,15 +133,26 @@
     /// </summary>
     private void ShowResults(double testLevelVolt, ConductedImmunityPower power)
     {
-        voltageRows.Add(ResultRow.WithPrefix(testLevelVolt, "V", "U₀ open circuit"));
-        voltageRows.Add(ResultRow.WithPrefix(power.EutVoltageVolt, "V", "EUT 150 Ω"));
-        voltageRows.Add(ResultRow.WithPrefix(power.CalibrationVoltageVolt, "V", "Calibration 50 Ω"));
-        voltageRows.Add(ResultRow.InDecibel(ToDbuV(power.CalibrationVoltageVolt), "dBµV", "Calibration 50 Ω"));
+        calibrationRows.Add(ResultRow.WithPrefix(testLevelVolt, "V", "U₀ open circuit"));
+        calibrationRows.Add(ResultRow.WithPrefix(power.CalibrationVoltageVolt, "V", "At 50 Ω receiver"));
+        calibrationRows.Add(ResultRow.InDecibel(ToDbuV(power.CalibrationVoltageVolt), "dBµV", "At 50 Ω receiver"));
 
         powerRows.Add(ResultRow.WithPrefix(power.CarrierPowerWatt, "W", "Carrier"));
         powerRows.Add(ResultRow.WithPrefix(power.PeakEnvelopePowerWatt, "W", "PEP"));
         powerRows.Add(ResultRow.WithPrefix(power.RequiredAmplifierPowerWatt, "W", "Required", isHighlighted: true));
         powerRows.Add(ResultRow.InDecibel(ToDbm(power.RequiredAmplifierPowerWatt), "dBm", "Required", isHighlighted: true));
+    }
+
+    /// <summary>
+    /// What the EUT with its own impedance gets from the source with U₀ behind 150 Ω.
+    /// </summary>
+    private void ShowEut(double testLevelVolt, double eutImpedanceOhm)
+    {
+        eutTitle = $"EUT with {NumberFormatting.Format(eutImpedanceOhm, Scale.Linear)} Ω (carrier)";
+
+        eutRows.Add(ResultRow.WithPrefix(ConductedImmunityPower.EutVoltageVolt(testLevelVolt, eutImpedanceOhm), "V", "Voltage"));
+        eutRows.Add(ResultRow.WithPrefix(ConductedImmunityPower.EutCurrentAmpere(testLevelVolt, eutImpedanceOhm), "A", "Current"));
+        eutRows.Add(ResultRow.WithPrefix(ConductedImmunityPower.EutPowerWatt(testLevelVolt, eutImpedanceOhm), "W", "Power"));
     }
 
     private static double ToDbm(double watts)
@@ -130,7 +167,8 @@
 
     private void ClearResults()
     {
-        voltageRows = [];
+        calibrationRows = [];
+        eutRows = [];
         powerRows = [];
         errorMessage = null;
     }

@@ -25,16 +25,17 @@ public sealed class ConductedImmunityPower
     /// </summary>
     public const double StandardAttenuatorDb = 6;
 
+    /// <summary>
+    /// The common-mode impedance of the source as seen by the EUT: 50 Ω of the amplifier side
+    /// and 100 Ω inside the CDN.
+    /// </summary>
+    public const double SourceImpedanceOhm = 150;
+
     private const double AmplifierImpedanceOhm = 50;
 
     private ConductedImmunityPower()
     {
     }
-
-    /// <summary>
-    /// The voltage across a 150 Ω EUT, which is half of the open-circuit voltage U₀.
-    /// </summary>
-    public double EutVoltageVolt { get; private init; }
 
     /// <summary>
     /// The voltage at the 50 Ω measuring receiver behind the 150 Ω to 50 Ω adapter, U₀ / 6.
@@ -71,11 +72,41 @@ public sealed class ConductedImmunityPower
 
         return new ConductedImmunityPower
         {
-            EutVoltageVolt = testLevelVolt / 2,
             CalibrationVoltageVolt = testLevelVolt / 6,
             CarrierPowerWatt = carrierPower,
             PeakEnvelopePowerWatt = peakEnvelopePower,
             RequiredAmplifierPowerWatt = peakEnvelopePower * Decibel.ToPowerRatio(marginDb),
         };
+    }
+
+    // ---------- The real EUT ----------
+    //
+    // The standard assumes an EUT with 150 Ω, but a real EUT has its own common-mode impedance.
+    // The generator is not readjusted, so the source with U₀ behind 150 Ω and the EUT form a
+    // voltage divider. A low impedance gets less voltage, but more current.
+
+    public static double EutVoltageVolt(double testLevelVolt, double eutImpedanceOhm)
+    {
+        return EutCurrentAmpere(testLevelVolt, eutImpedanceOhm) * eutImpedanceOhm;
+    }
+
+    /// <summary>
+    /// The current into the EUT, I = U₀ / (150 Ω + Z). It is highest for a short, U₀ / 150 Ω.
+    /// </summary>
+    public static double EutCurrentAmpere(double testLevelVolt, double eutImpedanceOhm)
+    {
+        Guard.Positive(testLevelVolt);
+        Guard.NotNegative(eutImpedanceOhm);
+
+        return testLevelVolt / (SourceImpedanceOhm + eutImpedanceOhm);
+    }
+
+    /// <summary>
+    /// The power in the EUT. It is highest for an EUT with 150 Ω, which matches the source.
+    /// </summary>
+    public static double EutPowerWatt(double testLevelVolt, double eutImpedanceOhm)
+    {
+        double current = EutCurrentAmpere(testLevelVolt, eutImpedanceOhm);
+        return current * current * eutImpedanceOhm;
     }
 }

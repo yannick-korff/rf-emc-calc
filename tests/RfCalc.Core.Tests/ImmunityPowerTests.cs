@@ -66,8 +66,27 @@ public class ImmunityPowerTests
         // (10 V / 2)² / 50 Ω = 0.5 W behind the attenuator, times 3.98 for 6 dB
         Assert.Equal(1.9905, power.CarrierPowerWatt, 1e-4);
         Assert.Equal(6.4493, power.PeakEnvelopePowerWatt, 1e-4);
-        Assert.Equal(5, power.EutVoltageVolt, 1e-12);
         Assert.Equal(10.0 / 6, power.CalibrationVoltageVolt, 1e-12);
+    }
+
+    [Theory]
+    [InlineData(150, 5, 0.033333)]
+    [InlineData(50, 2.5, 0.05)]
+    [InlineData(0, 0, 0.066667)]
+    public void ALowerEutImpedanceGetsLessVoltageButMoreCurrent(double eutImpedanceOhm, double expectedVolt, double expectedAmpere)
+    {
+        Assert.Equal(expectedVolt, ConductedImmunityPower.EutVoltageVolt(10, eutImpedanceOhm), 1e-9);
+        Assert.Equal(expectedAmpere, ConductedImmunityPower.EutCurrentAmpere(10, eutImpedanceOhm), 1e-6);
+    }
+
+    [Fact]
+    public void TheEutGetsTheMostPowerWhenItMatchesTheSource()
+    {
+        double matched = ConductedImmunityPower.EutPowerWatt(10, 150);
+
+        Assert.Equal(1.0 / 6, matched, 1e-9);
+        Assert.True(ConductedImmunityPower.EutPowerWatt(10, 50) < matched);
+        Assert.True(ConductedImmunityPower.EutPowerWatt(10, 500) < matched);
     }
 
     [Fact]
