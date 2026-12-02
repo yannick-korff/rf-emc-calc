@@ -380,7 +380,7 @@ src/
     Navigation/           catalog of the cards, jumps, links
     Sharing/              the inputs of a card in a shared link
     Layout/, Pages/       page frame, navigation bar, start page
-    wwwroot/              styles, scripts and index.html
+    wwwroot/              own styles, scripts and index.html
 tests/
   RfCalc.Core.Tests/      xUnit tests against known reference values
   RfCalc.Web.Tests/       bUnit tests that render every card
@@ -391,6 +391,8 @@ The folders of RfCalc.Core follow the groups on the page. They all share the nam
 
 The user interface only reads the inputs, calls the formulas in RfCalc.Core and formats the results.
 
+The look comes from the shared [terminal style](https://github.com/yannick-korff/terminal-style), which other apps use as well. `index.html` loads it from https://yannick-korff.github.io/terminal-style/v1/terminal.css before the own `app.css`. The shared style holds the colors of both themes, the font, the header and footer, the cards, the input fields, the messages and the touch rules. `app.css` only holds what no other app needs, like the masonry layout, the navigation bar, the result tables and the charts. It uses the shared variables, for example `var(--accent)`.
+
 ## Development
 
 The .NET 10 SDK is needed, in the version from `global.json` or a newer patch of it. The build on GitHub uses the same version. The app is started locally with:
@@ -398,6 +400,8 @@ The .NET 10 SDK is needed, in the version from `global.json` or a newer patch of
 ```bash
 dotnet run --project src/RfCalc.Web
 ```
+
+Without an internet connection, the app starts without the shared style, because it is only loaded from GitHub Pages.
 
 The unit tests are run with:
 
@@ -414,6 +418,8 @@ A second test project renders every calculator card with bUnit. It checks that t
 Every push to the branch main runs the unit tests. If all tests pass, the app is built and published to GitHub Pages. Pull requests are tested, but not published.
 
 The workflow is defined in `.github/workflows/pages.yml`. For the first deployment, GitHub Pages has to be enabled once in the repository under **Settings → Pages → Source: GitHub Actions**.
+
+A change of the shared terminal style is published in its own repository and reaches this app without a new deployment, after up to 10 minutes of caching. A change that needs both, for example a new shared class that `app.css` builds on, is published in the terminal style first.
 
 ## Limitations
 
