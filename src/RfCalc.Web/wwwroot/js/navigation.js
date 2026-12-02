@@ -113,9 +113,12 @@ window.rfNavigation = (function () {
         }
     }
 
+    const arrowKeys = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"];
+
     /**
      * Passes every key to C#, which decides what it does. Only the default action of the browser has to
-     * be stopped here, because that is not possible later: Ctrl+K and "/" open the own search of some browsers.
+     * be stopped here, because that is not possible later: Ctrl+K and "/" open the own search of some browsers,
+     * and the arrow keys would scroll the page by a few lines in addition to the jump.
      */
     function onKeyDown(event) {
         // Picking an autofill entry sends a keydown without a key. While an input method composes
@@ -137,11 +140,22 @@ window.rfNavigation = (function () {
             ? event.key.toLowerCase() === "k" && !event.shiftKey
             : event.key === "/" && !isTyping && !event.altKey;
 
-        if (isSearchKey) {
+        // The arrow keys jump between cards, but not in a field, where they move the cursor or change
+        // the selection, and not while the search is open, where they move through the results.
+        const isJumpArrow = arrowKeys.includes(event.key)
+            && !isTyping && !hasCommandKey && !event.altKey && !event.shiftKey
+            && document.querySelector(".overlay") === null;
+
+        // In the search field, up and down move through the results. Some browsers would also move
+        // the cursor to the start or the end of the text.
+        const isResultArrow = (event.key === "ArrowUp" || event.key === "ArrowDown")
+            && event.target instanceof Element && event.target.closest(".search-field") !== null;
+
+        if (isSearchKey || isJumpArrow || isResultArrow) {
             event.preventDefault();
         }
 
-        shell?.invokeMethodAsync("OnKeyDown", event.key, hasCommandKey, event.altKey, isTyping, event.repeat);
+        shell?.invokeMethodAsync("OnKeyDown", event.key, hasCommandKey, event.altKey, event.shiftKey, isTyping, event.repeat);
     }
 
     // ---------- Called by C# ----------

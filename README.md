@@ -52,7 +52,8 @@ The address in the browser only changes on a jump or a copied link, not while sc
 |---|---|
 | `/` or Ctrl+K | Search the calculators |
 | `1` … `7` | Jump to a group: levels, lines, filters, matching, fields, emission, immunity |
-| `j` / `k` | Next / previous card |
+| `j` / `l` | Previous / next card, like on YouTube |
+| ← ↑ / → ↓ | Previous / next card. In input fields and in the search, the arrow keys keep their usual function. |
 | `?` | List of the shortcuts |
 | Esc | Close the search or the list |
 

@@ -82,7 +82,8 @@
             <table class="shortcut-table">
                 <tr><td>/</td><td>search, also Ctrl+K</td></tr>
                 <tr><td>1 … 7</td><td>jump to a group: @string.Join(", ", CardCatalog.Groups)</td></tr>
-                <tr><td>j / k</td><td>next / previous card</td></tr>
+                <tr><td>j / l</td><td>previous / next card</td></tr>
+                <tr><td>← ↑ / → ↓</td><td>previous / next card</td></tr>
                 <tr><td>Esc</td><td>close this window</td></tr>
                 <tr><td>?</td><td>this list</td></tr>
             </table>
@@ -175,10 +176,10 @@
 
     /// <summary>
     /// The keyboard shortcuts. Esc and Ctrl+K also work in an input field, all other keys only outside of them.
-    /// A held key repeats, which is ignored: otherwise holding "j" would race through all cards.
+    /// A held key repeats, which is ignored: otherwise holding "l" would race through all cards.
     /// </summary>
     [JSInvokable]
-    public async Task OnKeyDown(string key, bool hasCommandKey, bool hasAltKey, bool isTyping, bool isRepeat)
+    public async Task OnKeyDown(string key, bool hasCommandKey, bool hasAltKey, bool hasShiftKey, bool isTyping, bool isRepeat)
     {
         if (key == "Escape")
         {
@@ -191,13 +192,30 @@
             return;
         }
 
-        if (hasCommandKey && key.Equals("k", StringComparison.OrdinalIgnoreCase))
+        // Ctrl+Shift+K is left to the browser, Firefox opens its console with it.
+        if (hasCommandKey && !hasShiftKey && key.Equals("k", StringComparison.OrdinalIgnoreCase))
         {
             await OpenSearch();
             return;
         }
 
         if (isTyping || hasCommandKey || hasAltKey)
+        {
+            return;
+        }
+
+        // In the search, the arrow keys move through the results, also when the focus left the input field.
+        // In the help, they do nothing, so the page does not jump behind the window.
+        bool isArrowKey = key.StartsWith("Arrow", StringComparison.Ordinal);
+
+        if (isArrowKey && isSearchOpen)
+        {
+            MoveSelection(key);
+            StateHasChanged();
+            return;
+        }
+
+        if (isArrowKey && (isHelpOpen || hasShiftKey))
         {
             return;
         }
@@ -218,12 +236,17 @@
                 await OpenHelp();
                 break;
 
+            // Like on YouTube: "j" goes back, "l" goes forward. The arrow keys do the same.
             case "j":
-                await JumpBy(1);
+            case "ArrowLeft":
+            case "ArrowUp":
+                await JumpBy(-1);
                 break;
 
-            case "k":
-                await JumpBy(-1);
+            case "l":
+            case "ArrowRight":
+            case "ArrowDown":
+                await JumpBy(1);
                 break;
         }
     }
@@ -305,11 +328,8 @@
         switch (args.Key)
         {
             case "ArrowDown":
-                selectedIndex = Math.Min(selectedIndex + 1, matches.Count - 1);
-                break;
-
             case "ArrowUp":
-                selectedIndex = Math.Max(selectedIndex - 1, 0);
+                MoveSelection(args.Key);
                 break;
 
             case "Enter" when matches.Count > 0:
@@ -319,6 +339,21 @@
             case "Escape":
                 await CloseAll();
                 break;
+        }
+    }
+
+    /// <summary>
+    /// Moves the selection in the results one step down or up, but not past the first or last result.
+    /// </summary>
+    private void MoveSelection(string arrowKey)
+    {
+        if (arrowKey == "ArrowDown")
+        {
+            selectedIndex = Math.Min(selectedIndex + 1, matches.Count - 1);
+        }
+        else if (arrowKey == "ArrowUp")
+        {
+            selectedIndex = Math.Max(selectedIndex - 1, 0);
         }
     }
 
