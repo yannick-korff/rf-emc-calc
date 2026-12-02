@@ -1,0 +1,270 @@
+@using System.Globalization
+
+@*
+    Log-log plot of a trapezoid spectrum: the harmonics as vertical lines and the envelope
+    as a green line on top. The frequency axis is logarithmic, the level axis is in dBµV.
+*@
+
+<div class="chart-legend">
+    <span class="legend-envelope">Envelope</span>
+    <span class="legend-harmonics">Harmonics</span>
+    @if (MarkerFrequencyHz is not null)
+    {
+        <span class="legend-marker">Level at</span>
+    }
+</div>
+
+<svg class="spectrum-chart" viewBox="0 0 @Width @Height" role="img" aria-label="@description">
+    <defs>
+        <clipPath id="spectrum-plot-area">
+            <rect x="@Left" y="@Top" width="@PlotWidth" height="@PlotHeight" />
+        </clipPath>
+    </defs>
+
+    @* Each grid line is wrapped in a <g>, because Razor treats a <text> tag at the start of a code block as its own keyword. *@
+    @foreach (GridLine line in levelGridLines)
+    {
+        <g>
+            <line class="grid" x1="@Left" x2="@(Left + PlotWidth)" y1="@Px(line.Position)" y2="@Px(line.Position)" />
+            <text class="axis-label" x="@(Left - 4)" y="@Px(line.Position + 3)" text-anchor="end">@line.Label</text>
+        </g>
+    }
+
+    @foreach (GridLine line in frequencyGridLines)
+    {
+        <g>
+            <line class="grid" x1="@Px(line.Position)" x2="@Px(line.Position)" y1="@Top" y2="@(Top + PlotHeight)" />
+            <text class="axis-label" x="@Px(line.Position)" y="@(Height - 6)" text-anchor="middle">@line.Label</text>
+        </g>
+    }
+
+    <text class="axis-label" x="@(Left - 4)" y="@(Top - 10)" text-anchor="end">dBµV</text>
+
+    <g clip-path="url(#spectrum-plot-area)">
+        <path class="harmonics" d="@harmonicsPath" />
+        <line class="corner" x1="@Px(firstCornerX)" x2="@Px(firstCornerX)" y1="@Top" y2="@(Top + PlotHeight)" />
+        <line class="corner" x1="@Px(secondCornerX)" x2="@Px(secondCornerX)" y1="@Top" y2="@(Top + PlotHeight)" />
+        <polyline class="envelope" points="@envelopePoints" />
+
+        @if (marker is not null)
+        {
+            <circle class="marker" cx="@Px(marker.Value.X)" cy="@Px(marker.Value.Y)" r="4" />
+        }
+    </g>
+
+    <text class="corner-label" x="@Px(firstCornerX)" y="@(Top - 4)" text-anchor="middle">f₁</text>
+    <text class="corner-label" x="@Px(secondCornerX)" y="@(Top - 4)" text-anchor="middle">f₂</text>
+</svg>
+
+@if (harmonicsAreCut)
+{
+    <p class="hint">Harmonics are drawn up to the @MaximumHarmonicCount.ToString("N0", CultureInfo.InvariantCulture)th. The envelope covers the full range.</p>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public TrapezoidSpectrum Spectrum { get; set; } = null!;
+
+    /// <summary>
+    /// An optional frequency, where a dot marks the envelope.
+    /// </summary>
+    [Parameter]
+    public double? MarkerFrequencyHz { get; set; }
+
+    private readonly record struct GridLine(double Position, string Label);
+
+    // ---------- Geometry in SVG units, the SVG scales with the width of the card ----------
+
+    private const double Width = 480;
+    private const double Height = 230;
+    private const double Left = 42;
+    private const double Right = 26;
+    private const double Top = 22;
+    private const double Bottom = 22;
+    private const double PlotWidth = Width - Left - Right;
+    private const double PlotHeight = Height - Top - Bottom;
+
+    /// <summary>
+    /// A slow signal with a fast edge has a huge number of harmonics. Above this number, they
+    /// would only fill the plot area and slow down the page, so they are cut off.
+    /// </summary>
+    private const int MaximumHarmonicCount = 2000;
+
+    private const double LevelGridStepDb = 20;
+
+    // ---------- Scales ----------
+
+    private double lowestDecade;
+    private double highestDecade;
+    private double topLevelDb;
+    private double bottomLevelDb;
+
+    // ---------- Drawing ----------
+
+    private List<GridLine> levelGridLines = [];
+    private List<GridLine> frequencyGridLines = [];
+    private string harmonicsPath = "";
+    private string envelopePoints = "";
+    private double firstCornerX;
+    private double secondCornerX;
+    private (double X, double Y)? marker;
+    private bool harmonicsAreCut;
+    private string description = "";
+
+    protected override void OnParametersSet()
+    {
+        ChooseScales();
+        DrawGrid();
+        DrawHarmonics();
+        DrawEnvelope();
+        DrawMarker();
+
+        description = $"Spectrum with the corner frequencies f₁ = {FormatFrequency(Spectrum.FirstCornerFrequencyHz)} and f₂ = {FormatFrequency(Spectrum.SecondCornerFrequencyHz)}.";
+    }
+
+    /// <summary>
+    /// The frequency axis starts at the decade of the first harmonic or of f₁, whichever is lower,
+    /// so the flat part of the envelope is visible. It ends one decade above f₂, where the envelope
+    /// already falls with 40 dB per decade. The level axis is rounded to 20 dB.
+    /// </summary>
+    private void ChooseScales()
+    {
+        double lowestFrequencyHz = Math.Min(Spectrum.FrequencyHz, Spectrum.FirstCornerFrequencyHz);
+        lowestDecade = Math.Floor(Math.Log10(lowestFrequencyHz));
+        highestDecade = Math.Ceiling(Math.Log10(10 * Spectrum.SecondCornerFrequencyHz));
+        highestDecade = Math.Max(highestDecade, lowestDecade + 2);
+
+        // More than 20 decades cannot be read anyway, for example a 1 Hz signal with a 1 ps edge.
+        highestDecade = Math.Min(highestDecade, lowestDecade + 20);
+
+        double highestLevelDb = LevelDbuV(Spectrum.LowFrequencyEnvelopeVolt);
+        double lowestLevelDb = LevelDbuV(Spectrum.EnvelopeVolt(Math.Pow(10, highestDecade)));
+
+        topLevelDb = Math.Ceiling((highestLevelDb + 1) / LevelGridStepDb) * LevelGridStepDb;
+        bottomLevelDb = Math.Floor(lowestLevelDb / LevelGridStepDb) * LevelGridStepDb;
+
+        // At least 60 dB, so a flat spectrum is not stretched. At most 160 dB, so the top stays readable.
+        bottomLevelDb = Math.Min(bottomLevelDb, topLevelDb - 60);
+        bottomLevelDb = Math.Max(bottomLevelDb, topLevelDb - 160);
+    }
+
+    private void DrawGrid()
+    {
+        levelGridLines = [];
+        frequencyGridLines = [];
+
+        for (double levelDb = bottomLevelDb; levelDb <= topLevelDb; levelDb += LevelGridStepDb)
+        {
+            levelGridLines.Add(new GridLine(Y(levelDb), levelDb.ToString(CultureInfo.InvariantCulture)));
+        }
+
+        // With many decades, every second label is left out, so the labels do not overlap.
+        int labelStep = highestDecade - lowestDecade > 7 ? 2 : 1;
+
+        for (double decade = lowestDecade; decade <= highestDecade; decade++)
+        {
+            bool hasLabel = (decade - lowestDecade) % labelStep == 0;
+            string label = hasLabel ? FormatFrequency(Math.Pow(10, decade)) : "";
+            frequencyGridLines.Add(new GridLine(X(Math.Pow(10, decade)), label));
+        }
+    }
+
+    /// <summary>
+    /// All harmonics are drawn as one path, a vertical line from the bottom to the level of each harmonic.
+    /// One path is much faster for the browser than thousands of single lines.
+    /// </summary>
+    private void DrawHarmonics()
+    {
+        var path = new System.Text.StringBuilder();
+        double highestFrequencyHz = Math.Pow(10, highestDecade);
+        double bottomY = Y(bottomLevelDb);
+
+        int harmonicCount = (int)Math.Min(highestFrequencyHz / Spectrum.FrequencyHz, MaximumHarmonicCount + 1);
+        harmonicsAreCut = harmonicCount > MaximumHarmonicCount;
+
+        for (int harmonicNumber = 1; harmonicNumber <= Math.Min(harmonicCount, MaximumHarmonicCount); harmonicNumber++)
+        {
+            double amplitudeVolt = Spectrum.HarmonicAmplitudeVolt(harmonicNumber);
+
+            // At 50 % duty cycle, the even harmonics are zero. Rounding leaves tiny values, which are below the plot.
+            if (amplitudeVolt <= 0 || LevelDbuV(amplitudeVolt) < bottomLevelDb)
+            {
+                continue;
+            }
+
+            double x = X(harmonicNumber * Spectrum.FrequencyHz);
+            double y = Y(LevelDbuV(amplitudeVolt));
+            path.Append($"M{Px(x)} {Px(bottomY)}V{Px(y)}");
+        }
+
+        harmonicsPath = path.ToString();
+    }
+
+    /// <summary>
+    /// The envelope is made of straight lines in the log-log plot, so the points at the
+    /// ends of the axis and at the two corner frequencies are enough.
+    /// </summary>
+    private void DrawEnvelope()
+    {
+        double lowestFrequencyHz = Math.Pow(10, lowestDecade);
+        double highestFrequencyHz = Math.Pow(10, highestDecade);
+
+        IEnumerable<double> frequencies = new[]
+            {
+                lowestFrequencyHz,
+                Spectrum.FirstCornerFrequencyHz,
+                Spectrum.SecondCornerFrequencyHz,
+                highestFrequencyHz,
+            }
+            .Where(frequencyHz => frequencyHz >= lowestFrequencyHz && frequencyHz <= highestFrequencyHz)
+            .Order();
+
+        envelopePoints = string.Join(" ", frequencies.Select(
+            frequencyHz => $"{Px(X(frequencyHz))},{Px(Y(LevelDbuV(Spectrum.EnvelopeVolt(frequencyHz))))}"));
+
+        firstCornerX = X(Spectrum.FirstCornerFrequencyHz);
+        secondCornerX = X(Spectrum.SecondCornerFrequencyHz);
+    }
+
+    private void DrawMarker()
+    {
+        marker = null;
+
+        if (MarkerFrequencyHz is double frequencyHz && frequencyHz > 0)
+        {
+            marker = (X(frequencyHz), Y(LevelDbuV(Spectrum.EnvelopeVolt(frequencyHz))));
+        }
+    }
+
+    // ---------- Helpers ----------
+
+    private double X(double frequencyHz)
+    {
+        double decade = Math.Log10(frequencyHz);
+        return Left + (decade - lowestDecade) / (highestDecade - lowestDecade) * PlotWidth;
+    }
+
+    private double Y(double levelDb)
+    {
+        return Top + (topLevelDb - levelDb) / (topLevelDb - bottomLevelDb) * PlotHeight;
+    }
+
+    private static double LevelDbuV(double peakVolt)
+    {
+        return TrapezoidSpectrum.ToAnalyzerLevelDbuV(peakVolt);
+    }
+
+    /// <summary>
+    /// SVG needs a decimal point, independent of the language of the browser.
+    /// </summary>
+    private static string Px(double value)
+    {
+        return value.ToString("0.#", CultureInfo.InvariantCulture);
+    }
+
+    private static string FormatFrequency(double frequencyHz)
+    {
+        (string value, string unit) = NumberFormatting.FormatWithPrefix(frequencyHz, "Hz");
+        return $"{value} {unit}";
+    }
+}

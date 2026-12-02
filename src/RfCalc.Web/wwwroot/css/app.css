@@ -264,6 +264,83 @@ tr.highlighted td.unit::after {
     color: var(--accent);
 }
 
+/* ---------- Spectrum chart ---------- */
+
+.chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    margin: 10px 0 2px;
+    font-size: 0.75rem;
+    color: var(--muted);
+}
+
+/* A short line in front of each legend entry, in the color of its series. */
+.chart-legend span::before {
+    content: "";
+    display: inline-block;
+    width: 14px;
+    margin-right: 5px;
+    vertical-align: middle;
+    border-top: 2px solid var(--muted);
+}
+
+.chart-legend .legend-envelope::before {
+    border-color: var(--accent);
+}
+
+.chart-legend .legend-marker::before {
+    width: 8px;
+    height: 8px;
+    border: none;
+    border-radius: 50%;
+    background: var(--accent);
+}
+
+.spectrum-chart {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.spectrum-chart .grid {
+    stroke: var(--line);
+    stroke-width: 1;
+}
+
+.spectrum-chart .axis-label,
+.spectrum-chart .corner-label {
+    fill: var(--muted);
+    font: 10px var(--mono);
+}
+
+.spectrum-chart .harmonics {
+    stroke: var(--muted);
+    stroke-width: 1;
+    opacity: 0.6;
+}
+
+.spectrum-chart .envelope {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2;
+    stroke-linejoin: round;
+}
+
+.spectrum-chart .corner {
+    stroke: var(--accent);
+    stroke-width: 1;
+    stroke-dasharray: 3 3;
+    opacity: 0.5;
+}
+
+/* The ring in the card color separates the dot from the lines below it. */
+.spectrum-chart .marker {
+    fill: var(--accent);
+    stroke: var(--card);
+    stroke-width: 2;
+}
+
 /* ---------- Blazor loading screen and error bar (from the project template) ---------- */
 
 #blazor-error-ui {

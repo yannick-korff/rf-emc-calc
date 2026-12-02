@@ -1,0 +1,276 @@
+<section class="card">
+    <h2>Trapezoid spectrum</h2>
+    <p class="hint">
+        Spectrum of a clock or PWM signal. The envelope falls with 20 dB per decade above f₁ = 1/(π·τ)
+        and with 40 dB per decade above f₂ = 1/(π·t_r), so a slower edge reduces the emission at high frequencies.
+        Levels are RMS values, as a spectrum analyzer shows them.
+    </p>
+
+    <div class="input-row">
+        <label>
+            Amplitude (V)
+            <input inputmode="decimal" @bind="amplitudeText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            Frequency
+            <input inputmode="decimal" @bind="frequencyText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            Unit
+            <select @bind="frequencyUnit" @bind:after="Calculate">
+                @foreach ((string symbol, double _) in FrequencyUnits)
+                {
+                    <option value="@symbol">@symbol</option>
+                }
+            </select>
+        </label>
+    </div>
+
+    <div class="input-row">
+        <label>
+            Duty cycle (%)
+            <input inputmode="decimal" @bind="dutyCycleText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            Rise time
+            <input inputmode="decimal" @bind="riseTimeText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            Unit
+            <select @bind="riseTimeUnit" @bind:after="Calculate">
+                @foreach ((string symbol, double _) in TimeUnits)
+                {
+                    <option value="@symbol">@symbol</option>
+                }
+            </select>
+        </label>
+        <label>
+            Level at (MHz)
+            <input inputmode="decimal" @bind="checkFrequencyText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+    </div>
+
+    <p class="message @(warningMessage is not null ? "warning" : null)">@(errorMessage ?? warningMessage)</p>
+
+    @if (errorMessage is null && spectrum is not null)
+    {
+        <div class="result-groups">
+            <ResultGroup Title="Corner frequencies" Rows="cornerRows" />
+            <ResultGroup Title="Level (RMS)" Rows="levelRows" />
+        </div>
+
+        <SpectrumChart Spectrum="spectrum" MarkerFrequencyHz="checkFrequencyHz" />
+    }
+</section>
+
+@code {
+    private static readonly (string Symbol, double Factor)[] FrequencyUnits =
+    [
+        ("Hz", 1), ("kHz", 1e3), ("MHz", 1e6),
+    ];
+
+    private static readonly (string Symbol, double Factor)[] TimeUnits =
+    [
+        ("ps", 1e-12), ("ns", 1e-9), ("µs", 1e-6),
+    ];
+
+    // ---------- Inputs ----------
+
+    private string amplitudeText = "3.3";
+    private string frequencyText = "10";
+    private string frequencyUnit = "MHz";
+    private string dutyCycleText = "50";
+    private string riseTimeText = "1";
+    private string riseTimeUnit = "ns";
+    private string checkFrequencyText = "100";
+
+    // ---------- Results ----------
+
+    private TrapezoidSpectrum? spectrum;
+    private double? checkFrequencyHz;
+    private List<ResultRow> cornerRows = [];
+    private List<ResultRow> levelRows = [];
+    private string? errorMessage;
+    private string? warningMessage;
+
+    protected override void OnInitialized()
+    {
+        Calculate();
+    }
+
+    private void Calculate()
+    {
+        ClearResults();
+
+        if (!TryReadSignal(out double amplitudeVolt, out double frequencyHz, out double dutyCycle, out double riseTimeSecond))
+        {
+            return;
+        }
+
+        try
+        {
+            spectrum = TrapezoidSpectrum.Create(amplitudeVolt, frequencyHz, dutyCycle, riseTimeSecond);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            // Happens for inputs like 1e400, which are read as infinity.
+            spectrum = null;
+        }
+
+        // Extreme inputs like a rise time of 1e-320 s give an infinite corner frequency,
+        // which cannot be plotted. The chart reaches up to 10 · f₂.
+        if (spectrum is null || !double.IsFinite(10 * spectrum.SecondCornerFrequencyHz))
+        {
+            ClearResults();
+            errorMessage = "The inputs are outside the range that can be calculated.";
+            return;
+        }
+
+        checkFrequencyHz = TryReadCheckFrequency();
+        ShowResults(spectrum);
+    }
+
+    // ---------- Reading the inputs ----------
+
+    /// <summary>
+    /// Reads the signal. If an input is not valid, an error message is set and false is returned.
+    /// </summary>
+    private bool TryReadSignal(out double amplitudeVolt, out double frequencyHz, out double dutyCycle, out double riseTimeSecond)
+    {
+        frequencyHz = 0;
+        dutyCycle = 0;
+        riseTimeSecond = 0;
+
+        if (!NumberFormatting.TryParse(amplitudeText, out amplitudeVolt) || amplitudeVolt <= 0)
+        {
+            errorMessage = "The amplitude must be a number greater than zero.";
+            return false;
+        }
+
+        if (!NumberFormatting.TryParse(frequencyText, out double frequency) || frequency <= 0)
+        {
+            errorMessage = "The frequency must be a number greater than zero.";
+            return false;
+        }
+
+        if (!NumberFormatting.TryParse(dutyCycleText, out double dutyCyclePercent)
+            || !TrapezoidSpectrum.IsValidDutyCycle(dutyCyclePercent / 100))
+        {
+            errorMessage = "The duty cycle must be greater than 0 % and less than 100 %.";
+            return false;
+        }
+
+        if (!NumberFormatting.TryParse(riseTimeText, out double riseTime) || riseTime <= 0)
+        {
+            errorMessage = "The rise time must be a number greater than zero.";
+            return false;
+        }
+
+        frequencyHz = frequency * FactorOf(frequencyUnit, FrequencyUnits);
+        dutyCycle = dutyCyclePercent / 100;
+        riseTimeSecond = riseTime * FactorOf(riseTimeUnit, TimeUnits);
+
+        // The edges must fit into the pulse and into the pause, otherwise the signal is no trapezoid.
+        double maximumRiseTimeSecond = TrapezoidSpectrum.MaximumRiseTimeSecond(frequencyHz, dutyCycle);
+
+        if (riseTimeSecond > maximumRiseTimeSecond)
+        {
+            (string value, string unit) = NumberFormatting.FormatWithPrefix(maximumRiseTimeSecond, "s");
+            errorMessage = $"The rise time is too long for this frequency and duty cycle. It can be at most {value} {unit}.";
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// The check frequency is optional, so an empty field is fine. An invalid value only gives a warning.
+    /// </summary>
+    private double? TryReadCheckFrequency()
+    {
+        if (string.IsNullOrWhiteSpace(checkFrequencyText))
+        {
+            return null;
+        }
+
+        if (!NumberFormatting.TryParse(checkFrequencyText, out double frequencyMhz) || frequencyMhz <= 0 || double.IsInfinity(frequencyMhz))
+        {
+            warningMessage = "The frequency for the level must be a number greater than zero.";
+            return null;
+        }
+
+        return frequencyMhz * 1e6;
+    }
+
+    // ---------- Showing the results ----------
+
+    private void ShowResults(TrapezoidSpectrum spectrum)
+    {
+        cornerRows.Add(ResultRow.WithPrefix(spectrum.FirstCornerFrequencyHz, "Hz", "f₁ (pulse)"));
+        cornerRows.Add(ResultRow.WithPrefix(spectrum.SecondCornerFrequencyHz, "Hz", "f₂ (edge)"));
+        cornerRows.Add(ResultRow.WithPrefix(spectrum.PulseWidthSecond, "s", "Pulse τ"));
+
+        levelRows.Add(ResultRow.InDecibel(LevelDbuV(spectrum.LowFrequencyEnvelopeVolt), "dBµV", "Below f₁"));
+
+        if (checkFrequencyHz is double frequencyHz)
+        {
+            (string value, string unit) = NumberFormatting.FormatWithPrefix(frequencyHz, "Hz");
+            levelRows.Add(ResultRow.InDecibel(LevelDbuV(spectrum.EnvelopeVolt(frequencyHz)), "dBµV", $"Envelope at {value} {unit}", isHighlighted: true));
+            AddNearestHarmonic(spectrum, frequencyHz);
+        }
+    }
+
+    /// <summary>
+    /// The envelope is an upper limit. The harmonic next to the check frequency shows the
+    /// actual level, which can be much lower, for example zero for even harmonics at 50 %.
+    /// </summary>
+    private void AddNearestHarmonic(TrapezoidSpectrum spectrum, double frequencyHz)
+    {
+        double harmonicNumber = Math.Max(1, Math.Round(frequencyHz / spectrum.FrequencyHz));
+
+        if (harmonicNumber > int.MaxValue)
+        {
+            return;
+        }
+
+        double amplitudeVolt = spectrum.HarmonicAmplitudeVolt((int)harmonicNumber);
+        string label = $"Harmonic {harmonicNumber}";
+
+        // A harmonic with practically zero amplitude has no meaningful level in dB.
+        if (amplitudeVolt <= spectrum.LowFrequencyEnvelopeVolt * 1e-12)
+        {
+            levelRows.Add(ResultRow.Linear(0, "V", label));
+            return;
+        }
+
+        levelRows.Add(ResultRow.InDecibel(LevelDbuV(amplitudeVolt), "dBµV", label));
+    }
+
+    private static double LevelDbuV(double peakVolt)
+    {
+        return TrapezoidSpectrum.ToAnalyzerLevelDbuV(peakVolt);
+    }
+
+    private static double FactorOf(string symbol, (string Symbol, double Factor)[] units)
+    {
+        foreach ((string unitSymbol, double factor) in units)
+        {
+            if (unitSymbol == symbol)
+            {
+                return factor;
+            }
+        }
+
+        throw new ArgumentException($"Unknown unit \"{symbol}\".", nameof(symbol));
+    }
+
+    private void ClearResults()
+    {
+        spectrum = null;
+        checkFrequencyHz = null;
+        cornerRows = [];
+        levelRows = [];
+        errorMessage = null;
+        warningMessage = null;
+    }
+}

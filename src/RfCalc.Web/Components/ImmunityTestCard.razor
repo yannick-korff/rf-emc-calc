@@ -1,0 +1,197 @@
+<section class="card">
+    <h2>Immunity test power</h2>
+    <p class="hint">
+        Amplifier power for a radiated immunity test according to IEC 61000-4-3.
+        The test level is the field of the unmodulated carrier. With 80 % AM, the amplifier has to deliver 3.24 times the carrier power at the peak.
+    </p>
+
+    <div class="input-row">
+        <label>
+            Test level (V/m)
+            <input inputmode="decimal" @bind="testLevelText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            AM depth (%)
+            <input inputmode="decimal" @bind="modulationDepthText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            Distance (m)
+            <input inputmode="decimal" @bind="distanceText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+    </div>
+
+    <div class="input-row">
+        <label>
+            Antenna gain
+            <input inputmode="decimal" @bind="gainText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            Unit
+            <select @bind="gainUnit" @bind:after="Calculate">
+                <option value="@Dbi">@Dbi</option>
+                <option value="@Dbd">@Dbd</option>
+            </select>
+        </label>
+        <label>
+            Cable loss (dB)
+            <input inputmode="decimal" @bind="cableLossText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            Margin (dB)
+            <input inputmode="decimal" @bind="marginText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+    </div>
+
+    <p class="hint">
+        The margin covers what the free-space formula does not know: the field uniformity (0 to +6 dB),
+        the compression of the amplifier and the difference to the calibrated field.
+    </p>
+
+    <p class="message">@errorMessage</p>
+
+    @if (errorMessage is null)
+    {
+        <div class="result-groups">
+            <ResultGroup Title="Field" Rows="fieldRows" />
+            <ResultGroup Title="Amplifier output" Rows="powerRows" />
+        </div>
+    }
+</section>
+
+@code {
+    private const string Dbi = "dBi";
+    private const string Dbd = "dBd";
+
+    // ---------- Inputs ----------
+
+    private string testLevelText = "10";
+    private string modulationDepthText = "80";
+    private string distanceText = "3";
+    private string gainText = "6";
+    private string gainUnit = Dbi;
+    private string cableLossText = "0";
+    private string marginText = "0";
+
+    // ---------- Results ----------
+
+    private List<ResultRow> fieldRows = [];
+    private List<ResultRow> powerRows = [];
+    private string? errorMessage;
+
+    protected override void OnInitialized()
+    {
+        Calculate();
+    }
+
+    private void Calculate()
+    {
+        ClearResults();
+
+        if (!TryReadInputs(out double testLevelVoltPerMeter, out double modulationDepth, out double distanceMeter,
+                out double gainDbi, out double cableLossDb, out double marginDb))
+        {
+            return;
+        }
+
+        try
+        {
+            var power = ImmunityTestPower.ForTestLevel(
+                testLevelVoltPerMeter, modulationDepth, cableLossDb, gainDbi, distanceMeter, marginDb);
+
+            ShowResults(testLevelVoltPerMeter, power);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            // Happens for extreme inputs like a cable loss of 1000 dB, where the power gets infinite.
+            ClearResults();
+            errorMessage = "The inputs are outside the range that can be calculated.";
+        }
+    }
+
+    // ---------- Reading the inputs ----------
+
+    /// <summary>
+    /// Reads all inputs. If one of them is not valid, an error message is set and false is returned.
+    /// </summary>
+    private bool TryReadInputs(out double testLevelVoltPerMeter, out double modulationDepth, out double distanceMeter,
+        out double gainDbi, out double cableLossDb, out double marginDb)
+    {
+        modulationDepth = 0;
+        distanceMeter = 0;
+        gainDbi = 0;
+        cableLossDb = 0;
+        marginDb = 0;
+
+        if (!NumberFormatting.TryParse(testLevelText, out testLevelVoltPerMeter) || testLevelVoltPerMeter <= 0)
+        {
+            errorMessage = "The test level must be a number greater than zero.";
+            return false;
+        }
+
+        if (!NumberFormatting.TryParse(modulationDepthText, out double modulationDepthPercent)
+            || !AmplitudeModulation.IsValidDepth(modulationDepthPercent / 100))
+        {
+            errorMessage = "The AM depth must be between 0 and 100 %. IEC 61000-4-3 uses 80 %.";
+            return false;
+        }
+
+        if (!NumberFormatting.TryParse(distanceText, out distanceMeter) || distanceMeter <= 0)
+        {
+            errorMessage = "The distance must be a number greater than zero.";
+            return false;
+        }
+
+        if (!NumberFormatting.TryParse(gainText, out double gain))
+        {
+            errorMessage = "The antenna gain must be a number.";
+            return false;
+        }
+
+        if (!NumberFormatting.TryParse(cableLossText, out cableLossDb))
+        {
+            errorMessage = "The cable loss must be a number. Use 0 if there is no cable.";
+            return false;
+        }
+
+        if (!NumberFormatting.TryParse(marginText, out marginDb))
+        {
+            errorMessage = "The margin must be a number. Use 0 for no margin.";
+            return false;
+        }
+
+        modulationDepth = modulationDepthPercent / 100;
+        gainDbi = gainUnit == Dbd ? AntennaGain.DbdToDbi(gain) : gain;
+        return true;
+    }
+
+    // ---------- Showing the results ----------
+
+    /// <summary>
+    /// The power the amplifier should be rated for is highlighted, because it is what the user is looking for.
+    /// </summary>
+    private void ShowResults(double testLevelVoltPerMeter, ImmunityTestPower power)
+    {
+        fieldRows.Add(ResultRow.WithPrefix(testLevelVoltPerMeter, "V/m", "Carrier"));
+        fieldRows.Add(ResultRow.WithPrefix(power.PeakFieldVoltPerMeter, "V/m", "Peak"));
+        fieldRows.Add(ResultRow.InDecibel(FieldLevel.ToDecibelMicrovoltPerMeter(power.PeakFieldVoltPerMeter), "dBµV/m", "Peak"));
+
+        powerRows.Add(ResultRow.WithPrefix(power.CarrierPowerWatt, "W", "Carrier"));
+        powerRows.Add(ResultRow.WithPrefix(power.AveragePowerWatt, "W", "Average"));
+        powerRows.Add(ResultRow.WithPrefix(power.PeakEnvelopePowerWatt, "W", "PEP"));
+        powerRows.Add(ResultRow.InDecibel(ToDbm(power.PeakEnvelopePowerWatt), "dBm", "PEP"));
+        powerRows.Add(ResultRow.WithPrefix(power.RequiredAmplifierPowerWatt, "W", "Required", isHighlighted: true));
+        powerRows.Add(ResultRow.InDecibel(ToDbm(power.RequiredAmplifierPowerWatt), "dBm", "Required", isHighlighted: true));
+    }
+
+    private static double ToDbm(double watts)
+    {
+        return LevelConverter.FromWatts(watts, LevelUnit.DecibelMilliwatt);
+    }
+
+    private void ClearResults()
+    {
+        fieldRows = [];
+        powerRows = [];
+        errorMessage = null;
+    }
+}

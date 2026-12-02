@@ -8,16 +8,18 @@ In the following, the available calculators, the formulas used and the structure
 
 ## Calculators
 
-The following table gives an overview of the six calculators.
+The following table gives an overview of the eight calculators.
 
 | Calculator | Description |
 |---|---|
 | Level converter | Converts voltage, power and current levels between linear and logarithmic units (V, dBµV, W, dBm, A, dBµA and others) across a given impedance. Peak values and amplitude modulation are included. |
 | Wavelength and frequency | Converts between frequency and wavelength in free space or in a cable. λ, λ/2 and λ/4 are shown. |
 | Field strength and transmit power | Calculates the field strength from the transmit power, the cable loss, the antenna gain and the distance. The reverse direction gives the power that is needed for a target field strength. |
+| Immunity test power | Estimates the amplifier power for a radiated immunity test according to IEC 61000-4-3, including the peak envelope power of the 80 % AM and a margin. |
 | Receiver reading → field strength | Corrects the reading of an EMI receiver by the antenna factor, the cable loss, an attenuator and a preamplifier, as it is done for radiated emission measurements. |
 | Antenna factor ↔ gain | Converts between the antenna factor and the antenna gain at a given frequency and impedance. |
 | VSWR ↔ return loss | Calculates VSWR, return loss, reflection coefficient and mismatch loss from one of these values or from the complex load impedance. |
+| Trapezoid spectrum | Shows the spectrum of a clock or PWM signal with its envelope and harmonics, calculated from amplitude, frequency, duty cycle and rise time. |
 
 All results can be copied with a click. A decimal comma is accepted as well as a decimal point.
 
@@ -77,6 +79,17 @@ H = \frac{E}{Z_0}
 
 In dB, the magnetic field level is therefore 51.53 dB below the electric field level, because $`20 \lg (120\pi) = 51.53`$. The power $`P`$ is the power at the antenna input, so the cable loss is subtracted from the transmit power first.
 
+### Immunity test power
+
+In IEC 61000-4-3, the test level is the field strength $`E`$ of the unmodulated carrier. The carrier power at the amplifier output follows from the field strength formula above and the cable loss $`a_\mathrm{cable}`$. During the test, the carrier is modulated with 80 % AM, so the amplifier has to deliver the peak envelope power without saturation. Thus:
+
+```math
+P_\mathrm{carrier} = \frac{(E \cdot d)^2}{30 \cdot G} \cdot 10^{a_\mathrm{cable}/10}, \qquad
+P_\mathrm{PEP} = P_\mathrm{carrier}\,(1 + m)^2
+```
+
+For 10 V/m at 3 m with an antenna gain of 6 dBi, this gives a carrier power of 7.5 W and a peak envelope power of 24.4 W. In a real test, the field is calibrated instead of calculated. The margin therefore covers the field uniformity of 0 to +6 dB, the compression of the amplifier and the difference to the calculation.
+
 ### Radiated emission
 
 The field strength at the antenna follows from the receiver reading and everything between the antenna and the receiver:
@@ -120,6 +133,22 @@ The reflection coefficient itself follows from the load impedance $`Z = R + jX`$
 ```
 
 For a purely resistive load, the VSWR is simply the greater of the two resistances divided by the smaller one, so 25 Ω and 100 Ω on a 50 Ω line both give a VSWR of 2. A reactance always adds to the mismatch, so even 50 + j25 Ω on 50 Ω gives a VSWR of about 1.64.
+
+### Trapezoid spectrum
+
+A clock or PWM signal is described as a periodic trapezoid with the amplitude $`A`$, the period $`T`$, the pulse width $`\tau`$ between the 50 % points and the rise and fall time $`t_r`$. The amplitude of the $`n`$-th harmonic is:
+
+```math
+c_n = 2A\,\frac{\tau}{T} \left|\frac{\sin(n\pi\tau/T)}{n\pi\tau/T}\right| \left|\frac{\sin(n\pi t_r/T)}{n\pi t_r/T}\right|
+```
+
+The harmonics stay below an envelope with two corner frequencies:
+
+```math
+f_1 = \frac{1}{\pi\tau}, \qquad f_2 = \frac{1}{\pi t_r}
+```
+
+Below $`f_1`$, the envelope is flat at $`2A\tau/T`$. Between $`f_1`$ and $`f_2`$, it falls with 20 dB per decade, and above $`f_2`$ with 40 dB per decade. So the rise time decides how far the spectrum reaches into the high frequencies. The amplitudes $`c_n`$ are peak values, while the calculator shows RMS values as a spectrum analyzer does, which are lower by 3.01 dB.
 
 ## Project structure
 
