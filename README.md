@@ -380,6 +380,8 @@ dotnet test RfCalc.slnx
 
 The tests check the formulas against textbook values, for example 0 dBm at 50 Ω = 106.99 dBµV or VSWR 2 = 9.54 dB return loss.
 
+A second test project renders every calculator card with bUnit. It checks that the heading matches the title in the catalog, that changed inputs come back from a shared link, and that hostile values in a link, like `1e308` or `abc`, break no card. A new card is tested this way without writing a new test.
+
 ## Deployment
 
 Every push to the branch main runs the unit tests. If all tests pass, the app is built and published to GitHub Pages. Pull requests are tested, but not published.

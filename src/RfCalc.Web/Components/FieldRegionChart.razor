@@ -4,42 +4,46 @@
     and the far field beyond it. An optional distance is marked, so its region can be seen at a glance.
 *@
 
-<svg class="chart region-chart" viewBox="0 0 @Width @Height" role="img" aria-label="@description">
-    @foreach (Zone zone in zones)
-    {
-        <g>
-            <rect class="@zone.CssClass" x="@Px(zone.StartX)" y="@BarTop" width="@Px(zone.EndX - zone.StartX)" height="@BarHeight" />
-            @* The name is only shown if it fits into the zone. *@
-            <text class="region-label" x="@Px((zone.StartX + zone.EndX) / 2)" y="@(BarTop + BarHeight / 2 + 4)" text-anchor="middle">@(NameFits(zone) ? zone.Name : "")</text>
-        </g>
-    }
+@* Extreme inputs like a distance of 1e308 m give an axis without end, which cannot be drawn. *@
+@if (isDrawable)
+{
+    <svg class="chart region-chart" viewBox="0 0 @Width @Height" role="img" aria-label="@description">
+        @foreach (Zone zone in zones)
+        {
+            <g>
+                <rect class="@zone.CssClass" x="@Px(zone.StartX)" y="@BarTop" width="@Px(zone.EndX - zone.StartX)" height="@BarHeight" />
+                @* The name is only shown if it fits into the zone. *@
+                <text class="region-label" x="@Px((zone.StartX + zone.EndX) / 2)" y="@(BarTop + BarHeight / 2 + 4)" text-anchor="middle">@(NameFits(zone) ? zone.Name : "")</text>
+            </g>
+        }
 
-    @foreach (Limit limit in limits)
-    {
-        <g>
-            <line class="region-limit" x1="@Px(limit.X)" x2="@Px(limit.X)" y1="@(BarTop - 4)" y2="@(BarTop + BarHeight)" />
-            <text class="axis-label" x="@Px(limit.X)" y="@(BarTop - 7)" text-anchor="middle">@limit.Label</text>
-        </g>
-    }
+        @foreach (Limit limit in limits)
+        {
+            <g>
+                <line class="region-limit" x1="@Px(limit.X)" x2="@Px(limit.X)" y1="@(BarTop - 4)" y2="@(BarTop + BarHeight)" />
+                <text class="axis-label" x="@Px(limit.X)" y="@(BarTop - 7)" text-anchor="middle">@limit.Label</text>
+            </g>
+        }
 
-    @for (double decade = lowestDecade; decade <= highestDecade; decade++)
-    {
-        double decadeX = X(Math.Pow(10, decade));
-        <g>
-            <line class="grid" x1="@Px(decadeX)" x2="@Px(decadeX)" y1="@(BarTop + BarHeight)" y2="@(BarTop + BarHeight + 4)" />
-            <text class="axis-label" x="@Px(decadeX)" y="@(BarTop + BarHeight + 15)" text-anchor="middle">@FormatMeter(Math.Pow(10, decade))</text>
-        </g>
-    }
+        @for (double decade = lowestDecade; decade <= highestDecade; decade++)
+        {
+            double decadeX = X(Math.Pow(10, decade));
+            <g>
+                <line class="grid" x1="@Px(decadeX)" x2="@Px(decadeX)" y1="@(BarTop + BarHeight)" y2="@(BarTop + BarHeight + 4)" />
+                <text class="axis-label" x="@Px(decadeX)" y="@(BarTop + BarHeight + 15)" text-anchor="middle">@FormatMeter(Math.Pow(10, decade))</text>
+            </g>
+        }
 
-    @if (DistanceMeter is double distance && distanceX is double markerX)
-    {
-        <g>
-            <line class="region-distance" x1="@Px(markerX)" x2="@Px(markerX)" y1="@(BarTop - 2)" y2="@(BarTop + BarHeight + 2)" />
-            <circle class="dot" cx="@Px(markerX)" cy="@(BarTop + BarHeight / 2)" r="4" />
-            <text class="region-distance-label" x="@Px(markerX)" y="@(Height - 3)" text-anchor="middle">@FormatMeter(distance)</text>
-        </g>
-    }
-</svg>
+        @if (DistanceMeter is double distance && distanceX is double markerX)
+        {
+            <g>
+                <line class="region-distance" x1="@Px(markerX)" x2="@Px(markerX)" y1="@(BarTop - 2)" y2="@(BarTop + BarHeight + 2)" />
+                <circle class="dot" cx="@Px(markerX)" cy="@(BarTop + BarHeight / 2)" r="4" />
+                <text class="region-distance-label" x="@Px(markerX)" y="@(Height - 3)" text-anchor="middle">@FormatMeter(distance)</text>
+            </g>
+        }
+    </svg>
+}
 
 @code {
     [Parameter, EditorRequired]
@@ -77,6 +81,7 @@
 
     private double lowestDecade;
     private double highestDecade;
+    private bool isDrawable;
     private List<Zone> zones = [];
     private List<Limit> limits = [];
     private double? distanceX;
@@ -87,6 +92,12 @@
         double reactiveLimit = FarField.ReactiveNearFieldLimit(WavelengthMeter);
 
         ChooseAxis(reactiveLimit);
+        isDrawable = double.IsFinite(lowestDecade) && double.IsFinite(highestDecade);
+
+        if (!isDrawable)
+        {
+            return;
+        }
 
         zones =
         [

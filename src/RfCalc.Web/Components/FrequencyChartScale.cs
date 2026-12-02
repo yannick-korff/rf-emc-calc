@@ -81,6 +81,12 @@ public sealed class FrequencyChartScale
     public IReadOnlyList<ChartGridLine> FrequencyGridLines()
     {
         var lines = new List<ChartGridLine>();
+
+        if (!CanBeDivided(LowestDecade, HighestDecade, 1))
+        {
+            return lines;
+        }
+
         double span = HighestDecade - LowestDecade;
         bool labelsEveryLine = span < 1.5;
         int decadeLabelStep = span > 7 ? 2 : 1;
@@ -114,6 +120,11 @@ public sealed class FrequencyChartScale
     {
         var lines = new List<ChartGridLine>();
 
+        if (!CanBeDivided(BottomValue, TopValue, stepDb))
+        {
+            return lines;
+        }
+
         for (double levelDb = BottomValue; levelDb <= TopValue; levelDb += stepDb)
         {
             lines.Add(new ChartGridLine(Y(levelDb), levelDb.ToString(CultureInfo.InvariantCulture)));
@@ -130,6 +141,12 @@ public sealed class FrequencyChartScale
     public IReadOnlyList<ChartGridLine> DecadeGridLines(string baseUnit)
     {
         var lines = new List<ChartGridLine>();
+
+        if (!CanBeDivided(BottomValue, TopValue, 1))
+        {
+            return lines;
+        }
+
         int labelStep = TopValue - BottomValue > 8 ? 2 : 1;
 
         for (double decade = BottomValue; decade <= TopValue; decade++)
@@ -154,5 +171,21 @@ public sealed class FrequencyChartScale
     {
         (string value, string unit) = NumberFormatting.FormatWithPrefix(frequencyHz, "Hz");
         return $"{value} {unit}";
+    }
+
+    /// <summary>
+    /// The most grid lines on one axis. A chart needs far fewer.
+    /// </summary>
+    private const int MaximumLineCount = 1000;
+
+    /// <summary>
+    /// Whether an axis can be divided into grid lines with this step. Extreme inputs like 1e308 can give
+    /// an infinite axis, or one so long that adding the step no longer changes the number.
+    /// A loop over such an axis would never end and freeze the page.
+    /// </summary>
+    private static bool CanBeDivided(double from, double to, double step)
+    {
+        return double.IsFinite(from) && double.IsFinite(to) && step > 0
+            && (to - from) / step <= MaximumLineCount;
     }
 }

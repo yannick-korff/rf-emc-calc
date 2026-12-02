@@ -307,17 +307,27 @@
 
     // ---------- Sharing ----------
 
-    public ShareValues SaveInputs() => new()
+    public ShareValues SaveInputs()
     {
-        ["direction"] = direction.ToString(),
-        ["medium"] = medium.ToString(),
-        ["frequency"] = frequencyText,
-        ["frequencyUnit"] = frequencyUnit,
-        ["length"] = lengthText,
-        ["lengthUnit"] = lengthUnit,
-        ["cable"] = selectedCableName,
-        ["velocityFactor"] = velocityFactorText,
-    };
+        var values = new ShareValues
+        {
+            ["direction"] = direction.ToString(),
+            ["medium"] = medium.ToString(),
+            ["frequency"] = frequencyText,
+            ["frequencyUnit"] = frequencyUnit,
+            ["length"] = lengthText,
+            ["lengthUnit"] = lengthUnit,
+            ["cable"] = selectedCableName,
+        };
+
+        // A preset brings its own velocity factor, so only a custom cable needs it in the link.
+        if (selectedCableName == CustomCableName)
+        {
+            values["velocityFactor"] = velocityFactorText;
+        }
+
+        return values;
+    }
 
     public void LoadInputs(ShareValues values)
     {

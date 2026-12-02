@@ -123,7 +123,16 @@
         }
 
         checkFrequencyHz = TryReadCheckFrequency();
-        ShowResults(spectrum);
+
+        try
+        {
+            ShowResults(spectrum);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            // Happens for an amplitude like 1e308 V, where the level in dBµV becomes infinite.
+            ShowRangeError();
+        }
     }
 
     private void ShowRangeError()
