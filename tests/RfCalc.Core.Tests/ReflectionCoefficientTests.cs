@@ -115,6 +115,27 @@ public class ReflectionCoefficientTests
         Assert.Equal(12.3045, reflection.ReturnLossDb, 1e-4);
     }
 
+    [Fact]
+    public void AnInductiveLoadLiesInTheUpperHalfOfTheSmithChart()
+    {
+        // Γ = j25 / (100 + j25) = (625 + j2500) / 10625
+        var inductive = ReflectionCoefficient.ComplexFromLoadImpedance(50, 25, 50);
+        var capacitive = ReflectionCoefficient.ComplexFromLoadImpedance(50, -25, 50);
+
+        Assert.Equal(0.05882, inductive.Real, 1e-5);
+        Assert.Equal(0.23529, inductive.Imaginary, 1e-5);
+        Assert.Equal(-0.23529, capacitive.Imaginary, 1e-5);
+    }
+
+    [Fact]
+    public void AShortLiesAtTheLeftEndOfTheSmithChart()
+    {
+        var shortCircuit = ReflectionCoefficient.ComplexFromLoadImpedance(0, 0, 50);
+
+        Assert.Equal(-1, shortCircuit.Real, 1e-12);
+        Assert.Equal(0, shortCircuit.Imaginary, 1e-12);
+    }
+
     [Theory]
     [InlineData(0, 0)]
     [InlineData(0, 30)]

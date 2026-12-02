@@ -12,7 +12,7 @@ The following table gives an overview of the thirteen calculators.
 
 | Calculator | Description |
 |---|---|
-| Level converter | Converts voltage, power and current levels between linear and logarithmic units (V, dBµV, W, dBm, A, dBµA and others) across a given impedance. Peak values and amplitude modulation are included. |
+| Level converter | Converts voltage, power and current levels between linear and logarithmic units (V, dBµV, W, dBm, A, dBµA and others) across a given impedance. Peak values and amplitude modulation are included, and a time waveform shows the peak, the carrier peak and the RMS value. |
 | dB ↔ ratio | Converts between dB and the linear ratio for power and for voltage, also in percent. |
 | Wavelength and frequency | Converts between frequency and wavelength in free space or in a cable. λ, λ/2 and λ/4 are shown. For a given length, the propagation delay is shown as well. |
 | Reactance and resonance | Calculates the reactance of an inductor and a capacitor, of both in series and their resonance frequency, for example for a decoupling capacitor with its ESL. A chart shows the impedance over the frequency. |
@@ -20,10 +20,10 @@ The following table gives an overview of the thirteen calculators.
 | Field strength and transmit power | Calculates the field strength from the transmit power, the cable loss, the antenna gain and the distance. The reverse direction gives the power that is needed for a target field strength. |
 | Immunity test power | Estimates the amplifier power for a radiated immunity test according to IEC 61000-4-3, including the peak envelope power of the 80 % AM and a margin. |
 | Free-space path loss | Calculates the loss between two antennas and the received power with the Friis equation. |
-| Near field and far field | Shows the limits λ/2π, λ and 2D²/λ and where the far field of an antenna with the size D starts. |
-| Receiver reading → field strength | Corrects the reading of an EMI receiver by the antenna factor, the cable loss, an attenuator and a preamplifier, as it is done for radiated emission measurements. |
+| Near field and far field | Shows the limits λ/2π, λ and 2D²/λ and where the far field of an antenna with the size D starts. A distance axis shows the three field regions. |
+| Receiver reading → field strength | Corrects the reading of an EMI receiver by the antenna factor, the cable loss, an attenuator and a preamplifier, as it is done for radiated emission measurements. A waterfall chart shows how much each term adds. |
 | Antenna factor ↔ gain | Converts between the antenna factor and the antenna gain at a given frequency and impedance. |
-| VSWR ↔ return loss | Calculates VSWR, return loss, reflection coefficient and mismatch loss from one of these values or from the complex load impedance. |
+| VSWR ↔ return loss | Calculates VSWR, return loss, reflection coefficient and mismatch loss from one of these values or from the complex load impedance. A Smith chart shows the VSWR circle and the load. |
 | Trapezoid spectrum | Shows the spectrum of a clock or PWM signal with its envelope and harmonics, calculated from amplitude, frequency, duty cycle and rise time. |
 
 All results can be copied with a click. A decimal comma is accepted as well as a decimal point.

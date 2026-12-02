@@ -50,6 +50,8 @@
             <ResultGroup Title="Limits" Rows="limitRows" />
         </div>
 
+        <FieldRegionChart WavelengthMeter="chartWavelengthMeter" FarFieldStartMeter="chartFarFieldStartMeter" DistanceMeter="chartDistanceMeter" />
+
         @if (regionText is not null)
         {
             <p class="formula">@regionText</p>
@@ -72,6 +74,11 @@
     private string? regionText;
     private string? errorMessage;
     private string? warningMessage;
+
+    // The last valid limits and the optional distance, for the chart of the field regions.
+    private double chartWavelengthMeter;
+    private double chartFarFieldStartMeter;
+    private double? chartDistanceMeter;
 
     protected override void OnInitialized()
     {
@@ -109,6 +116,9 @@
             limitRows.Add(ResultRow.WithPrefix(fraunhoferDistance, "m", "2·D²/λ"));
             limitRows.Add(ResultRow.WithPrefix(farFieldStart, "m", "Far field from", isHighlighted: true));
 
+            chartWavelengthMeter = wavelengthMeter;
+            chartFarFieldStartMeter = farFieldStart;
+
             DescribeDistance(reactiveLimit, farFieldStart);
         }
         catch (ArgumentOutOfRangeException)
@@ -135,6 +145,7 @@
             return;
         }
 
+        chartDistanceMeter = distanceMeter;
         string distance = NumberFormatting.Format(distanceMeter, Scale.Linear);
 
         if (distanceMeter < reactiveLimitMeter)
@@ -155,6 +166,7 @@
     {
         limitRows = [];
         regionText = null;
+        chartDistanceMeter = null;
         errorMessage = null;
         warningMessage = null;
     }

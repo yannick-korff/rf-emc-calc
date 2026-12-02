@@ -1,0 +1,154 @@
+@*
+    Waterfall chart of a level budget: the first bar is the start value, each following bar adds
+    or subtracts one term, and the last bar is the result. So it can be seen at a glance which
+    term decides the result. Terms of 0 dB are left out, because they change nothing.
+*@
+
+<div class="chart-legend">
+    <span class="legend-total">Level</span>
+    <span class="legend-step">Correction</span>
+</div>
+
+<svg class="chart waterfall-chart" viewBox="0 0 @Width @Height" role="img" aria-label="@description">
+    @foreach (double levelDb in gridLevels)
+    {
+        <g>
+            <line class="grid" x1="@Left" x2="@(Width - Right)" y1="@Px(Y(levelDb))" y2="@Px(Y(levelDb))" />
+            <text class="axis-label" x="@(Left - 4)" y="@Px(Y(levelDb) + 3)" text-anchor="end">@levelDb.ToString(System.Globalization.CultureInfo.InvariantCulture)</text>
+        </g>
+    }
+
+    <text class="axis-label" x="@(Left - 4)" y="9" text-anchor="end">dB</text>
+
+    @foreach (Bar bar in bars)
+    {
+        <g>
+            <rect class="@(bar.IsTotal ? "waterfall-total" : "waterfall-step")"
+                  x="@Px(bar.X)" y="@Px(Math.Min(Y(bar.FromDb), Y(bar.ToDb)))"
+                  width="@Px(barWidth)" height="@Px(Math.Max(Math.Abs(Y(bar.FromDb) - Y(bar.ToDb)), 1))" />
+            <text class="waterfall-value" x="@Px(bar.X + barWidth / 2)" y="@Px(Math.Min(Y(bar.FromDb), Y(bar.ToDb)) - 4)" text-anchor="middle">@bar.ValueText</text>
+            <text class="axis-label" x="@Px(bar.X + barWidth / 2)" y="@(Height - 6)" text-anchor="middle">@bar.Label</text>
+        </g>
+    }
+
+    @* Thin dashed lines lead from the end of one bar to the start of the next. *@
+    @for (int index = 0; index < bars.Count - 1; index++)
+    {
+        Bar current = bars[index];
+        Bar next = bars[index + 1];
+        <line class="waterfall-connector" x1="@Px(current.X + barWidth)" x2="@Px(next.X)" y1="@Px(Y(current.ToDb))" y2="@Px(Y(current.ToDb))" />
+    }
+</svg>
+
+@code {
+    /// <summary>
+    /// One term of the level budget. The first and the last step are totals, for example the
+    /// receiver reading and the field strength. The steps in between are corrections in dB.
+    /// </summary>
+    public readonly record struct Step(string Label, double ValueDb, bool IsTotal);
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Step> Steps { get; set; } = [];
+
+    private readonly record struct Bar(double X, double FromDb, double ToDb, string Label, string ValueText, bool IsTotal);
+
+    // ---------- Geometry in SVG units, the SVG scales with the width of the card ----------
+
+    private const double Width = 480;
+    private const double Height = 190;
+    private const double Left = 40;
+    private const double Right = 8;
+    private const double Top = 22;
+    private const double Bottom = 26;
+
+    /// <summary>
+    /// The part of each slot that the bar fills. The rest is the gap to the next bar.
+    /// </summary>
+    private const double BarFill = 0.6;
+
+    private double topDb;
+    private double bottomDb;
+    private double barWidth;
+    private List<double> gridLevels = [];
+    private List<Bar> bars = [];
+    private string description = "";
+
+    protected override void OnParametersSet()
+    {
+        List<Step> visibleSteps = Steps.Where(step => step.IsTotal || step.ValueDb != 0).ToList();
+
+        BuildBars(visibleSteps);
+        ChooseScale();
+
+        description = "Level budget: " + string.Join(", ", visibleSteps.Select(step => $"{step.Label} {Signed(step)}"));
+    }
+
+    /// <summary>
+    /// A total bar starts at 0 dB. A correction bar starts where the previous bar ended
+    /// and moves up for a positive and down for a negative value.
+    /// </summary>
+    private void BuildBars(List<Step> visibleSteps)
+    {
+        bars = [];
+        double slotWidth = (Width - Left - Right) / Math.Max(visibleSteps.Count, 1);
+        barWidth = slotWidth * BarFill;
+        double runningLevelDb = 0;
+
+        for (int index = 0; index < visibleSteps.Count; index++)
+        {
+            Step step = visibleSteps[index];
+            double x = Left + index * slotWidth + (slotWidth - barWidth) / 2;
+
+            double fromDb = step.IsTotal ? 0 : runningLevelDb;
+            double toDb = step.IsTotal ? step.ValueDb : runningLevelDb + step.ValueDb;
+            runningLevelDb = toDb;
+
+            bars.Add(new Bar(x, fromDb, toDb, step.Label, Signed(step), step.IsTotal));
+        }
+    }
+
+    /// <summary>
+    /// The level axis covers 0 dB and all bar ends, rounded to the grid step.
+    /// Small budgets get a grid of 10 dB, large ones a grid of 20 dB.
+    /// </summary>
+    private void ChooseScale()
+    {
+        IEnumerable<double> levels = bars.SelectMany(bar => new[] { bar.FromDb, bar.ToDb }).Append(0);
+        double highest = levels.Max();
+        double lowest = levels.Min();
+        double step = highest - lowest > 60 ? 20 : 10;
+
+        topDb = Math.Ceiling((highest + 1) / step) * step;
+        bottomDb = Math.Floor(lowest / step) * step;
+
+        gridLevels = [];
+
+        for (double levelDb = bottomDb; levelDb <= topDb; levelDb += step)
+        {
+            gridLevels.Add(levelDb);
+        }
+    }
+
+    // ---------- Helpers ----------
+
+    private double Y(double levelDb)
+    {
+        return Top + (topDb - levelDb) / (topDb - bottomDb) * (Height - Top - Bottom);
+    }
+
+    /// <summary>
+    /// Totals are shown as they are, corrections with a sign, so "+15.00" or "−20.00".
+    /// </summary>
+    private static string Signed(Step step)
+    {
+        if (step.IsTotal)
+        {
+            return NumberFormatting.Format(step.ValueDb, Scale.Logarithmic);
+        }
+
+        string magnitude = NumberFormatting.Format(Math.Abs(step.ValueDb), Scale.Logarithmic);
+        return step.ValueDb < 0 ? $"−{magnitude}" : $"+{magnitude}";
+    }
+
+    private static string Px(double value) => FrequencyChartScale.Px(value);
+}

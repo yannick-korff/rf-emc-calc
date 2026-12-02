@@ -1,0 +1,190 @@
+@using System.Text
+
+@*
+    Time waveform of the carrier with lines for the peak, the RMS value and, with AM, the carrier peak.
+    It shows why the peak with 80 % AM is 1.8 times the carrier peak: the envelope swings
+    between 1 − m and 1 + m of the carrier amplitude.
+*@
+
+@if (canDraw)
+{
+    <div class="chart-legend">
+        <span class="legend-signal">Signal</span>
+        @if (IsModulated)
+        {
+            <span class="legend-envelope-dashed">Envelope</span>
+            <span class="legend-carrier-peak">Carrier peak</span>
+        }
+        <span class="legend-series">Peak</span>
+        <span class="legend-rms">RMS</span>
+    </div>
+
+    <svg class="chart frequency-chart" viewBox="0 0 @Width @Height" role="img" aria-label="@description">
+        <line class="grid" x1="@Left" x2="@(Width - Right)" y1="@Px(Y(0))" y2="@Px(Y(0))" />
+
+        <polyline class="am-signal" points="@signalPoints" />
+
+        @if (IsModulated)
+        {
+            <polyline class="am-envelope" points="@upperEnvelopePoints" />
+            <polyline class="am-envelope" points="@lowerEnvelopePoints" />
+        }
+
+        @foreach (LevelLine line in levelLines)
+        {
+            <g>
+                <line class="@line.CssClass" x1="@Left" x2="@(Width - Right)" y1="@Px(Y(line.Volt))" y2="@Px(Y(line.Volt))" />
+                <line class="@line.CssClass" x1="@Left" x2="@(Width - Right)" y1="@Px(Y(-line.Volt))" y2="@Px(Y(-line.Volt))" />
+                <text class="axis-label" x="@Px(line.IsLabelRight ? Width - Right + 4 : Left - 4)" y="@Px(Y(line.Volt) + 3)"
+                      text-anchor="@(line.IsLabelRight ? "start" : "end")">@line.Label</text>
+            </g>
+        }
+    </svg>
+
+    <p class="hint">@timeNote</p>
+}
+
+@code {
+    /// <summary>
+    /// The RMS voltage of the unmodulated carrier.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public double CarrierRmsVolt { get; set; }
+
+    /// <summary>
+    /// The modulation depth between 0 and 1. With 0, a plain sine is drawn.
+    /// </summary>
+    [Parameter]
+    public double ModulationDepth { get; set; }
+
+    /// <summary>
+    /// A horizontal line at a level. The RMS line has its label on the right, because the RMS value
+    /// is close to the carrier peak and the two labels would overlap on the same side.
+    /// </summary>
+    private readonly record struct LevelLine(double Volt, string Label, string CssClass, bool IsLabelRight = false);
+
+    // ---------- Geometry in SVG units, the SVG scales with the width of the card ----------
+
+    private const double Width = 480;
+    private const double Height = 170;
+    private const double Left = 62;
+    private const double Right = 62;
+    private const double Top = 8;
+    private const double Bottom = 8;
+
+    /// <summary>
+    /// With AM, one period of the modulation is drawn with this many carrier periods.
+    /// The real carrier is much faster, but more periods would only fill the area.
+    /// </summary>
+    private const int CarrierPeriodsWithAm = 20;
+
+    /// <summary>
+    /// Without AM, two periods are enough to show the sine and its peak.
+    /// </summary>
+    private const int CarrierPeriodsWithoutAm = 2;
+
+    private const int PointsPerCarrierPeriod = 32;
+
+    private bool IsModulated => ModulationDepth > 0;
+
+    private bool canDraw;
+
+    private double carrierPeakVolt;
+    private double envelopePeakVolt;
+    private double axisLimitVolt;
+    private string signalPoints = "";
+    private string upperEnvelopePoints = "";
+    private string lowerEnvelopePoints = "";
+    private List<LevelLine> levelLines = [];
+    private string description = "";
+    private string timeNote = "";
+
+    protected override void OnParametersSet()
+    {
+        carrierPeakVolt = SineWave.PeakFromRms(CarrierRmsVolt);
+        envelopePeakVolt = carrierPeakVolt * AmplitudeModulation.PeakAmplitudeFactor(ModulationDepth);
+        axisLimitVolt = envelopePeakVolt * 1.1;
+
+        // Extreme levels like 3000 dBm overflow to infinity, which cannot be drawn.
+        canDraw = double.IsFinite(axisLimitVolt) && axisLimitVolt > 0;
+
+        if (!canDraw)
+        {
+            return;
+        }
+
+        DrawSignal();
+        DrawLevelLines();
+
+        description = $"Time waveform with a peak of {FormatVolt(envelopePeakVolt)}.";
+        timeNote = IsModulated
+            ? $"One period of the modulation with {CarrierPeriodsWithAm} carrier periods. The real carrier is much faster, but the levels are the same."
+            : $"{CarrierPeriodsWithoutAm} periods of the carrier. For a sine, the peak is √2 times the RMS value.";
+    }
+
+    /// <summary>
+    /// u(t) = Û · (1 + m · sin(2π · t)) · sin(2π · n · t) for one modulation period, with n carrier periods.
+    /// Without AM, m is 0 and the envelope is flat.
+    /// </summary>
+    private void DrawSignal()
+    {
+        int carrierPeriods = IsModulated ? CarrierPeriodsWithAm : CarrierPeriodsWithoutAm;
+        int pointCount = carrierPeriods * PointsPerCarrierPeriod;
+
+        var signal = new StringBuilder();
+        var upperEnvelope = new StringBuilder();
+        var lowerEnvelope = new StringBuilder();
+
+        for (int index = 0; index <= pointCount; index++)
+        {
+            double time = (double)index / pointCount;
+            double envelopeVolt = carrierPeakVolt * (1 + ModulationDepth * Math.Sin(2 * Math.PI * time));
+            double signalVolt = envelopeVolt * Math.Sin(2 * Math.PI * carrierPeriods * time);
+            double x = X(time);
+
+            signal.Append($"{Px(x)},{Px(Y(signalVolt))} ");
+            upperEnvelope.Append($"{Px(x)},{Px(Y(envelopeVolt))} ");
+            lowerEnvelope.Append($"{Px(x)},{Px(Y(-envelopeVolt))} ");
+        }
+
+        signalPoints = signal.ToString();
+        upperEnvelopePoints = upperEnvelope.ToString();
+        lowerEnvelopePoints = lowerEnvelope.ToString();
+    }
+
+    /// <summary>
+    /// Horizontal lines for the peak and the RMS value, and with AM for the carrier peak.
+    /// Each line is drawn above and below zero, the label shows the positive value.
+    /// </summary>
+    private void DrawLevelLines()
+    {
+        double rmsVolt = CarrierRmsVolt * AmplitudeModulation.RmsFactor(ModulationDepth);
+
+        levelLines = [new LevelLine(envelopePeakVolt, FormatVolt(envelopePeakVolt), "am-peak")];
+
+        if (IsModulated)
+        {
+            levelLines.Add(new LevelLine(carrierPeakVolt, FormatVolt(carrierPeakVolt), "am-carrier-peak"));
+        }
+
+        levelLines.Add(new LevelLine(rmsVolt, FormatVolt(rmsVolt), "am-rms", IsLabelRight: true));
+    }
+
+    // ---------- Helpers ----------
+
+    private static double X(double time) => Left + time * (Width - Left - Right);
+
+    private double Y(double volt)
+    {
+        double plotHeight = Height - Top - Bottom;
+        return Top + (axisLimitVolt - volt) / (2 * axisLimitVolt) * plotHeight;
+    }
+
+    private static string FormatVolt(double volt)
+    {
+        (string value, string unit) = NumberFormatting.FormatWithPrefix(volt, "V");
+        return $"{value} {unit}";
+    }
+
+    private static string Px(double value) => FrequencyChartScale.Px(value);
+}

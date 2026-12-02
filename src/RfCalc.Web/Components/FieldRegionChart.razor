@@ -1,0 +1,159 @@
+@*
+    A logarithmic distance axis with the three field regions around an antenna:
+    reactive near field up to λ/2π, radiating near field up to the start of the far field,
+    and the far field beyond it. An optional distance is marked, so its region can be seen at a glance.
+*@
+
+<svg class="chart region-chart" viewBox="0 0 @Width @Height" role="img" aria-label="@description">
+    @foreach (Zone zone in zones)
+    {
+        <g>
+            <rect class="@zone.CssClass" x="@Px(zone.StartX)" y="@BarTop" width="@Px(zone.EndX - zone.StartX)" height="@BarHeight" />
+            @* The name is only shown if it fits into the zone. *@
+            <text class="region-label" x="@Px((zone.StartX + zone.EndX) / 2)" y="@(BarTop + BarHeight / 2 + 4)" text-anchor="middle">@(NameFits(zone) ? zone.Name : "")</text>
+        </g>
+    }
+
+    @foreach (Limit limit in limits)
+    {
+        <g>
+            <line class="region-limit" x1="@Px(limit.X)" x2="@Px(limit.X)" y1="@(BarTop - 4)" y2="@(BarTop + BarHeight)" />
+            <text class="axis-label" x="@Px(limit.X)" y="@(BarTop - 7)" text-anchor="middle">@limit.Label</text>
+        </g>
+    }
+
+    @for (double decade = lowestDecade; decade <= highestDecade; decade++)
+    {
+        double decadeX = X(Math.Pow(10, decade));
+        <g>
+            <line class="grid" x1="@Px(decadeX)" x2="@Px(decadeX)" y1="@(BarTop + BarHeight)" y2="@(BarTop + BarHeight + 4)" />
+            <text class="axis-label" x="@Px(decadeX)" y="@(BarTop + BarHeight + 15)" text-anchor="middle">@FormatMeter(Math.Pow(10, decade))</text>
+        </g>
+    }
+
+    @if (DistanceMeter is double distance && distanceX is double markerX)
+    {
+        <g>
+            <line class="region-distance" x1="@Px(markerX)" x2="@Px(markerX)" y1="@(BarTop - 2)" y2="@(BarTop + BarHeight + 2)" />
+            <circle class="dot" cx="@Px(markerX)" cy="@(BarTop + BarHeight / 2)" r="4" />
+            <text class="region-distance-label" x="@Px(markerX)" y="@(Height - 3)" text-anchor="middle">@FormatMeter(distance)</text>
+        </g>
+    }
+</svg>
+
+@code {
+    [Parameter, EditorRequired]
+    public double WavelengthMeter { get; set; }
+
+    /// <summary>
+    /// Where the far field starts: the larger of λ and the Fraunhofer distance 2·D²/λ.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public double FarFieldStartMeter { get; set; }
+
+    /// <summary>
+    /// An optional distance that is marked on the axis.
+    /// </summary>
+    [Parameter]
+    public double? DistanceMeter { get; set; }
+
+    private readonly record struct Zone(double StartX, double EndX, string Name, string CssClass);
+
+    private readonly record struct Limit(double X, string Label);
+
+    // ---------- Geometry in SVG units, the SVG scales with the width of the card ----------
+
+    private const double Width = 480;
+    private const double Height = 92;
+    private const double Left = 14;
+    private const double Right = 14;
+    private const double BarTop = 20;
+    private const double BarHeight = 28;
+
+    /// <summary>
+    /// The approximate width of one character of the labels, to decide whether a zone name fits.
+    /// </summary>
+    private const double CharacterWidth = 6;
+
+    private double lowestDecade;
+    private double highestDecade;
+    private List<Zone> zones = [];
+    private List<Limit> limits = [];
+    private double? distanceX;
+    private string description = "";
+
+    protected override void OnParametersSet()
+    {
+        double reactiveLimit = FarField.ReactiveNearFieldLimit(WavelengthMeter);
+
+        ChooseAxis(reactiveLimit);
+
+        zones =
+        [
+            new Zone(Left, X(reactiveLimit), "reactive", "region-reactive"),
+            new Zone(X(reactiveLimit), X(FarFieldStartMeter), "radiating near field", "region-radiating"),
+            new Zone(X(FarFieldStartMeter), Width - Right, "far field", "region-far"),
+        ];
+
+        limits = [new Limit(X(reactiveLimit), "λ/2π")];
+
+        // λ only gets its own label if it is clearly below the start of the far field,
+        // otherwise the two labels would overlap.
+        bool isFraunhoferDistanceDeciding = FarFieldStartMeter > 2 * WavelengthMeter;
+
+        if (isFraunhoferDistanceDeciding)
+        {
+            limits.Add(new Limit(X(WavelengthMeter), "λ"));
+            limits.Add(new Limit(X(FarFieldStartMeter), "2D²/λ"));
+        }
+        else
+        {
+            limits.Add(new Limit(X(FarFieldStartMeter), "far field"));
+        }
+
+        distanceX = DistanceMeter is double distance ? X(distance) : null;
+        description = $"Field regions: reactive near field up to {FormatMeter(reactiveLimit)}, far field from {FormatMeter(FarFieldStartMeter)}.";
+    }
+
+    /// <summary>
+    /// The axis covers whole decades from below λ/2π, or the distance if it is smaller,
+    /// up to beyond the start of the far field, or the distance if it is larger.
+    /// </summary>
+    private void ChooseAxis(double reactiveLimitMeter)
+    {
+        double smallest = Math.Min(reactiveLimitMeter, DistanceMeter ?? reactiveLimitMeter);
+        double largest = Math.Max(FarFieldStartMeter, DistanceMeter ?? FarFieldStartMeter);
+
+        // A little room on both sides, so no limit sits exactly at the edge of the axis.
+        lowestDecade = Math.Floor(Math.Log10(smallest / 2));
+        highestDecade = Math.Ceiling(Math.Log10(largest * 2));
+        highestDecade = Math.Max(highestDecade, lowestDecade + 2);
+
+        // More than 12 decades cannot be read, for example a distance of 1 µm. The distance is then cut off.
+        lowestDecade = Math.Max(lowestDecade, highestDecade - 12);
+    }
+
+    // ---------- Helpers ----------
+
+    private static bool NameFits(Zone zone)
+    {
+        return zone.EndX - zone.StartX > zone.Name.Length * CharacterWidth + 8;
+    }
+
+    /// <summary>
+    /// The position on the log axis. Values outside the axis are kept at its ends.
+    /// </summary>
+    private double X(double meter)
+    {
+        double decade = Math.Clamp(Math.Log10(meter), lowestDecade, highestDecade);
+        return Left + (decade - lowestDecade) / (highestDecade - lowestDecade) * (Width - Left - Right);
+    }
+
+    private static string FormatMeter(double meter)
+    {
+        (string value, string unit) = NumberFormatting.FormatWithPrefix(meter, "m");
+        return $"{value} {unit}";
+    }
+
+    private static string Px(double value) => FrequencyChartScale.Px(value);
+}

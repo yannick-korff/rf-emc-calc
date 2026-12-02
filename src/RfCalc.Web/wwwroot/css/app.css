@@ -296,7 +296,7 @@ tr.highlighted td.unit::after {
     color: var(--accent);
 }
 
-/* ---------- Charts (spectrum and impedance) ---------- */
+/* ---------- Charts (spectrum, impedance, Smith chart, AM waveform, field regions) ---------- */
 
 .chart-legend {
     display: flex;
@@ -326,8 +326,23 @@ tr.highlighted td.unit::after {
     border-top-style: dashed;
 }
 
-.chart-legend .legend-capacitor::before {
+.chart-legend .legend-capacitor::before,
+.chart-legend .legend-rms::before {
     border-top-style: dotted;
+}
+
+.chart-legend .legend-carrier-peak::before {
+    border-top-style: dashed;
+}
+
+.chart-legend .legend-vswr-circle::before,
+.chart-legend .legend-envelope-dashed::before {
+    border-color: var(--accent);
+    border-top-style: dashed;
+}
+
+.chart-legend .legend-signal::before {
+    border-top-width: 1px;
 }
 
 .chart-legend .legend-dot::before {
@@ -338,25 +353,25 @@ tr.highlighted td.unit::after {
     background: var(--accent);
 }
 
-.frequency-chart {
+.chart {
     display: block;
     width: 100%;
     height: auto;
 }
 
-.frequency-chart .grid {
+.chart .grid {
     stroke: var(--line);
     stroke-width: 1;
 }
 
-.frequency-chart .axis-label,
-.frequency-chart .marker-label {
+.chart .axis-label,
+.chart .marker-label {
     fill: var(--muted);
     font: 10px var(--mono);
 }
 
 /* A vertical dashed line at a special frequency, like f₁, f₂ or f₀. */
-.frequency-chart .marker-line {
+.chart .marker-line {
     stroke: var(--accent);
     stroke-width: 1;
     stroke-dasharray: 3 3;
@@ -364,42 +379,183 @@ tr.highlighted td.unit::after {
 }
 
 /* The ring in the card color separates the dot from the lines below it. */
-.frequency-chart .dot {
+.chart .dot {
     fill: var(--accent);
     stroke: var(--card);
     stroke-width: 2;
 }
 
-.frequency-chart .harmonics {
+.chart .harmonics {
     stroke: var(--muted);
     stroke-width: 1;
     opacity: 0.6;
 }
 
-.frequency-chart polyline {
+.chart polyline {
     fill: none;
     stroke-width: 2;
     stroke-linejoin: round;
 }
 
-.frequency-chart .envelope,
-.frequency-chart .line-series {
+.chart .envelope,
+.chart .line-series {
     stroke: var(--accent);
 }
 
 /* X_L and X_C are drawn thinner and gray, so the series circuit stands out. */
-.frequency-chart .line-inductor,
-.frequency-chart .line-capacitor {
+.chart .line-inductor,
+.chart .line-capacitor {
     stroke: var(--muted);
     stroke-width: 1.5;
 }
 
-.frequency-chart .line-inductor {
+.chart .line-inductor {
     stroke-dasharray: 6 4;
 }
 
-.frequency-chart .line-capacitor {
+.chart .line-capacitor {
     stroke-dasharray: 2 3;
+}
+
+/* Smith chart: square and not wider than needed, so it stays readable in wide cards. */
+.smith-chart {
+    max-width: 340px;
+    margin: 4px auto 0;
+}
+
+.chart .smith-grid {
+    fill: none;
+    stroke: var(--line);
+    stroke-width: 1;
+}
+
+.chart .smith-outer {
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 1.5;
+}
+
+.chart .smith-side-label {
+    fill: var(--muted);
+    font: 10px var(--mono);
+}
+
+.chart .vswr-circle {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2;
+    stroke-dasharray: 5 4;
+}
+
+/* AM waveform: the signal is thin and gray, the levels and the envelope stand out. */
+.chart .am-signal {
+    stroke: var(--muted);
+    stroke-width: 1;
+}
+
+.chart .am-envelope {
+    stroke: var(--accent);
+    stroke-width: 1.5;
+    stroke-dasharray: 5 4;
+}
+
+.chart .am-peak,
+.chart .am-carrier-peak,
+.chart .am-rms {
+    stroke-width: 1;
+}
+
+.chart .am-peak {
+    stroke: var(--accent);
+}
+
+.chart .am-carrier-peak {
+    stroke: var(--muted);
+    stroke-dasharray: 5 4;
+}
+
+.chart .am-rms {
+    stroke: var(--muted);
+    stroke-dasharray: 2 3;
+}
+
+/* Field regions: the closer to the antenna, the lighter the zone. The far field is the darkest. */
+.region-chart {
+    margin-top: 8px;
+}
+
+.chart .region-reactive,
+.chart .region-radiating,
+.chart .region-far {
+    fill: var(--accent);
+}
+
+.chart .region-reactive {
+    fill-opacity: 0.08;
+}
+
+.chart .region-radiating {
+    fill-opacity: 0.18;
+}
+
+.chart .region-far {
+    fill-opacity: 0.32;
+}
+
+.chart .region-label {
+    fill: var(--text);
+    font: 10px var(--mono);
+}
+
+.chart .region-limit {
+    stroke: var(--muted);
+    stroke-width: 1;
+}
+
+.chart .region-distance {
+    stroke: var(--text);
+    stroke-width: 1.5;
+}
+
+.chart .region-distance-label {
+    fill: var(--text);
+    font: 700 10px var(--mono);
+}
+
+/* Waterfall chart: the levels are green, the corrections between them are gray. */
+.chart-legend .legend-total::before,
+.chart-legend .legend-step::before {
+    width: 10px;
+    height: 10px;
+    border: none;
+}
+
+.chart-legend .legend-total::before {
+    background: var(--accent);
+}
+
+.chart-legend .legend-step::before {
+    background: var(--muted);
+}
+
+.chart .waterfall-total {
+    fill: var(--accent);
+}
+
+.chart .waterfall-step {
+    fill: var(--muted);
+    fill-opacity: 0.6;
+}
+
+.chart .waterfall-value {
+    fill: var(--text);
+    font: 10px var(--mono);
+}
+
+.chart .waterfall-connector {
+    stroke: var(--muted);
+    stroke-width: 1;
+    stroke-dasharray: 2 2;
 }
 
 /* ---------- Blazor loading screen and error bar (from the project template) ---------- */

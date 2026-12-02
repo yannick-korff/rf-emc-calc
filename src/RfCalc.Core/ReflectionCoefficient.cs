@@ -109,6 +109,27 @@ public sealed class ReflectionCoefficient
         double loadReactanceOhm,
         double lineImpedanceOhm)
     {
+        Complex reflection = ComplexFromLoadImpedance(loadResistanceOhm, loadReactanceOhm, lineImpedanceOhm);
+
+        // For a pure reactance, |Γ| is exactly 1 in theory, but rounding can give 1.0000000000000002.
+        double magnitude = Math.Min(reflection.Magnitude, 1);
+
+        return new ReflectionCoefficient(magnitude);
+    }
+
+    /// <summary>
+    /// The complex reflection coefficient Γ = (Z − Z₀) / (Z + Z₀) with magnitude and angle.
+    /// </summary>
+    /// <remarks>
+    /// VSWR and return loss only need the magnitude. The angle is needed for the Smith chart:
+    /// an inductive load lies in the upper half, a capacitive load in the lower half,
+    /// and a purely resistive load on the horizontal axis.
+    /// </remarks>
+    public static Complex ComplexFromLoadImpedance(
+        double loadResistanceOhm,
+        double loadReactanceOhm,
+        double lineImpedanceOhm)
+    {
         if (!IsValidLoadResistance(loadResistanceOhm))
         {
             throw new ArgumentOutOfRangeException(nameof(loadResistanceOhm), loadResistanceOhm, "The load resistance must be at least 0 Ω.");
@@ -126,9 +147,6 @@ public sealed class ReflectionCoefficient
             throw new ArgumentOutOfRangeException(nameof(loadResistanceOhm), loadResistanceOhm, "The load impedance is too large to calculate.");
         }
 
-        // For a pure reactance, |Γ| is exactly 1 in theory, but rounding can give 1.0000000000000002.
-        double magnitude = Math.Min(reflection.Magnitude, 1);
-
-        return new ReflectionCoefficient(magnitude);
+        return reflection;
     }
 }

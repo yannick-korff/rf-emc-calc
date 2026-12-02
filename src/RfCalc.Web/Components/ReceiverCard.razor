@@ -57,6 +57,8 @@
         </div>
 
         <p class="formula">@formula</p>
+
+        <LevelWaterfallChart Steps="budgetSteps" />
     }
 </section>
 
@@ -82,6 +84,11 @@
     private List<ResultRow> electricFieldRows = [];
     private List<ResultRow> magneticFieldRows = [];
     private string formula = "";
+
+    /// <summary>
+    /// The same sum as the formula line, as bars for the waterfall chart.
+    /// </summary>
+    private List<LevelWaterfallChart.Step> budgetSteps = [];
     private string? errorMessage;
 
     protected override void OnInitialized()
@@ -112,6 +119,17 @@
             // Shows the full sum, so the result can be checked by hand.
             formula = $"{Db(readingDbuV)} dBµV + {Db(antennaFactorDb)} dB/m + {Db(cableLossDb)} dB + {Db(attenuatorDb)} dB "
                     + $"− {Db(preampGainDb)} dB = {Db(fieldDbuVpm)} dBµV/m";
+
+            // Losses raise the field strength, because they lowered the reading. The preamplifier lowers it.
+            budgetSteps =
+            [
+                new("Reading", readingDbuV, IsTotal: true),
+                new("AF", antennaFactorDb, IsTotal: false),
+                new("Cable", cableLossDb, IsTotal: false),
+                new("Atten.", attenuatorDb, IsTotal: false),
+                new("Preamp", -preampGainDb, IsTotal: false),
+                new("Field", fieldDbuVpm, IsTotal: true),
+            ];
         }
         catch (ArgumentOutOfRangeException)
         {
@@ -184,6 +202,7 @@
         electricFieldRows = [];
         magneticFieldRows = [];
         formula = "";
+        budgetSteps = [];
         errorMessage = null;
     }
 }

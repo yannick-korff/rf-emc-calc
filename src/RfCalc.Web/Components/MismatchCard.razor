@@ -52,6 +52,11 @@
             <ResultGroup Title="Mismatch" Rows="mismatchRows" />
             <ResultGroup Title="Power" Rows="powerRows" />
         </div>
+
+        @if (currentReflection is not null)
+        {
+            <SmithChart Magnitude="currentReflection.Magnitude" Load="loadReflection" />
+        }
     }
 </section>
 
@@ -79,6 +84,12 @@
     /// The last valid result. It is kept, so a change of the input kind can carry the value over.
     /// </summary>
     private ReflectionCoefficient? currentReflection;
+
+    /// <summary>
+    /// The complex reflection coefficient with its angle. Only known for a load impedance,
+    /// because VSWR, return loss and |Γ| do not say whether the load is inductive or capacitive.
+    /// </summary>
+    private System.Numerics.Complex? loadReflection;
 
     private List<ResultRow> mismatchRows = [];
     private List<ResultRow> powerRows = [];
@@ -199,6 +210,8 @@
 
         try
         {
+            // The complex value is only needed for the point in the Smith chart.
+            loadReflection = ReflectionCoefficient.ComplexFromLoadImpedance(loadResistanceOhm, loadReactanceOhm, lineImpedanceOhm);
             return ReflectionCoefficient.FromLoadImpedance(loadResistanceOhm, loadReactanceOhm, lineImpedanceOhm);
         }
         catch (ArgumentOutOfRangeException)
@@ -229,5 +242,6 @@
         mismatchRows = [];
         powerRows = [];
         errorMessage = null;
+        loadReflection = null;
     }
 }

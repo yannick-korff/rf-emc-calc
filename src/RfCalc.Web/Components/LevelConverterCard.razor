@@ -66,6 +66,8 @@
             Peak values assume a sinusoidal carrier, so the peak is √2 times the RMS value.
             PEP is the peak envelope power, the power averaged over one RF period at the highest point of the envelope.
         </p>
+
+        <AmWaveformChart CarrierRmsVolt="chartCarrierVolts" ModulationDepth="chartModulationDepth" />
     }
 </section>
 
@@ -88,6 +90,10 @@
     private List<ResultRow> averageRows = [];
     private string peakTitle = "";
     private string? errorMessage;
+
+    // The last valid carrier and modulation, for the time waveform.
+    private double chartCarrierVolts;
+    private double chartModulationDepth;
 
     protected override void OnInitialized()
     {
@@ -118,6 +124,9 @@
             {
                 ShowAverageValues(carrier);
             }
+
+            chartCarrierVolts = carrierVolts;
+            chartModulationDepth = modulationDepth;
         }
         catch (ArgumentOutOfRangeException)
         {

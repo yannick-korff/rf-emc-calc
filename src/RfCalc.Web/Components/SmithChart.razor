@@ -1,0 +1,174 @@
+@using System.Numerics
+
+@*
+    Smith chart: the plane of the reflection coefficient Γ, with circles of constant resistance
+    and arcs of constant reactance. All values are normalized to Z₀, so the center is a perfect match.
+    The VSWR circle contains all loads with the same VSWR. With a load impedance, its point is shown too.
+*@
+
+<div class="chart-legend">
+    @if (Magnitude > 0)
+    {
+        <span class="legend-vswr-circle">VSWR circle</span>
+    }
+    @if (Load is not null)
+    {
+        <span class="legend-dot">Load</span>
+    }
+</div>
+
+<svg class="chart smith-chart" viewBox="0 0 @Size @Height" role="img" aria-label="@Description">
+    <defs>
+        <clipPath id="@clipPathId">
+            <circle cx="@CenterX" cy="@CenterY" r="@Radius" />
+        </clipPath>
+    </defs>
+
+    <g clip-path="url(#@clipPathId)">
+        @foreach (double resistance in GridValues)
+        {
+            (double x, double y, double r) = ResistanceCircle(resistance);
+            <circle class="smith-grid" cx="@Px(x)" cy="@Px(y)" r="@Px(r)" />
+        }
+
+        @foreach (double reactance in GridValues)
+        {
+            @* One arc above the axis for +jX and one below for −jX. *@
+            (double x, double yUpper, double r) = ReactanceCircle(reactance);
+            (_, double yLower, _) = ReactanceCircle(-reactance);
+            <circle class="smith-grid" cx="@Px(x)" cy="@Px(yUpper)" r="@Px(r)" />
+            <circle class="smith-grid" cx="@Px(x)" cy="@Px(yLower)" r="@Px(r)" />
+        }
+
+        <line class="smith-grid" x1="@(CenterX - Radius)" x2="@(CenterX + Radius)" y1="@CenterY" y2="@CenterY" />
+    </g>
+
+    <circle class="smith-outer" cx="@CenterX" cy="@CenterY" r="@Radius" />
+
+    @* Each label is wrapped in a <g>, because Razor treats a <text> tag at the start of a code block as its own keyword. *@
+    @foreach (double resistance in GridValues)
+    {
+        <g>
+            <text class="axis-label" x="@Px(ToX(ResistanceOnAxis(resistance)) + 2)" y="@(CenterY - 3)">@Label(resistance)</text>
+        </g>
+    }
+
+    @foreach (double reactance in GridValues)
+    {
+        (double upperX, double upperY) = OutsideCircle(new Complex(0, reactance));
+        (double lowerX, double lowerY) = OutsideCircle(new Complex(0, -reactance));
+        <g>
+            <text class="axis-label" x="@Px(upperX)" y="@Px(upperY)" text-anchor="middle">+j@(Label(reactance))</text>
+            <text class="axis-label" x="@Px(lowerX)" y="@Px(lowerY)" text-anchor="middle">−j@(Label(reactance))</text>
+        </g>
+    }
+
+    <text class="smith-side-label" x="@CenterX" y="12" text-anchor="middle">inductive</text>
+    <text class="smith-side-label" x="@CenterX" y="@(Height - 4)" text-anchor="middle">capacitive</text>
+
+    @if (Magnitude > 0)
+    {
+        <circle class="vswr-circle" cx="@CenterX" cy="@CenterY" r="@Px(Magnitude * Radius)" />
+    }
+
+    @if (Load is Complex load)
+    {
+        <circle class="dot" cx="@Px(ToX(load.Real))" cy="@Px(ToY(load.Imaginary))" r="4" />
+    }
+</svg>
+
+<p class="hint">Values are normalized to Z₀, so the center is a perfect match and 1 stands for Z₀.</p>
+
+@code {
+    /// <summary>
+    /// The magnitude of the reflection coefficient |Γ|, which is the radius of the VSWR circle.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public double Magnitude { get; set; }
+
+    /// <summary>
+    /// The complex reflection coefficient of the load. Only known if the load impedance was entered,
+    /// because VSWR, return loss and |Γ| do not contain the angle.
+    /// </summary>
+    [Parameter]
+    public Complex? Load { get; set; }
+
+    // ---------- Geometry in SVG units, the SVG scales with the width of the card ----------
+
+    private const double Size = 270;
+    private const double Height = 290;
+    private const double CenterX = Size / 2;
+    private const double CenterY = Height / 2;
+    private const double Radius = 110;
+
+    /// <summary>
+    /// The normalized resistances and reactances that get a grid line. They are the usual values of a printed Smith chart.
+    /// </summary>
+    private static readonly double[] GridValues = [0.2, 0.5, 1, 2, 5];
+
+    /// <summary>
+    /// Every chart needs its own clip path ID, in case there are several on the page.
+    /// </summary>
+    private readonly string clipPathId = $"smith-area-{Guid.NewGuid():N}";
+
+    private string Description => Load is Complex load
+        ? $"Smith chart with the load at Γ = {Format(load.Real)} {(load.Imaginary < 0 ? "−" : "+")} j{Format(Math.Abs(load.Imaginary))}."
+        : $"Smith chart with the VSWR circle for |Γ| = {Format(Magnitude)}.";
+
+    // ---------- Circles of the grid, in the Γ plane ----------
+
+    /// <summary>
+    /// All loads with the normalized resistance r lie on a circle with the center r / (1 + r)
+    /// on the horizontal axis and the radius 1 / (1 + r).
+    /// </summary>
+    private static (double X, double Y, double Radius) ResistanceCircle(double resistance)
+    {
+        double center = resistance / (1 + resistance);
+        return (ToX(center), ToY(0), Radius / (1 + resistance));
+    }
+
+    /// <summary>
+    /// All loads with the normalized reactance x lie on a circle with the center 1 + j/x
+    /// and the radius 1 / |x|. Only the part inside the chart is visible.
+    /// </summary>
+    private static (double X, double Y, double Radius) ReactanceCircle(double reactance)
+    {
+        return (ToX(1), ToY(1 / reactance), Radius / Math.Abs(reactance));
+    }
+
+    /// <summary>
+    /// Where a resistance circle crosses the horizontal axis on the left: Γ = (r − 1) / (r + 1).
+    /// </summary>
+    private static double ResistanceOnAxis(double resistance)
+    {
+        return (resistance - 1) / (resistance + 1);
+    }
+
+    /// <summary>
+    /// A label position just outside the outer circle, at the point of a normalized impedance z.
+    /// </summary>
+    private static (double X, double Y) OutsideCircle(Complex normalizedImpedance)
+    {
+        Complex reflection = (normalizedImpedance - 1) / (normalizedImpedance + 1);
+        Complex direction = reflection / reflection.Magnitude;
+        double labelDistance = 1.1;
+
+        // The +3 moves the text down a little, so it is centered on the point and not above it.
+        return (ToX(direction.Real * labelDistance), ToY(direction.Imaginary * labelDistance) + 3);
+    }
+
+    // ---------- Helpers ----------
+
+    private static double ToX(double real) => CenterX + real * Radius;
+
+    /// <summary>
+    /// SVG counts y downwards, so a positive imaginary part (inductive) goes up.
+    /// </summary>
+    private static double ToY(double imaginary) => CenterY - imaginary * Radius;
+
+    private static string Label(double value) => NumberFormatting.Format(value, Scale.Linear);
+
+    private static string Format(double value) => NumberFormatting.FormatInput(value, significantDigits: 3);
+
+    private static string Px(double value) => FrequencyChartScale.Px(value);
+}
