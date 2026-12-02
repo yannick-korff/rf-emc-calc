@@ -1,0 +1,254 @@
+@*
+    Log-log plot of the reactances over the frequency: X_L rises with 20 dB per decade, X_C falls
+    with 20 dB per decade, and L + C in series has its minimum at the resonance frequency f₀.
+    Below f₀, the series circuit acts as a capacitor, above f₀ as an inductor.
+*@
+
+@if (canDraw)
+{
+    <div class="chart-legend">
+        @if (HasInductor)
+        {
+            <span class="legend-inductor">X_L</span>
+        }
+        @if (HasCapacitor)
+        {
+            <span class="legend-capacitor">X_C</span>
+        }
+        @if (HasSeriesCircuit)
+        {
+            <span class="legend-series">L + C in series</span>
+        }
+        @if (dot is not null)
+        {
+            <span class="legend-dot">At the frequency</span>
+        }
+    </div>
+
+    <FrequencyChart Scale="scale" ValueUnit="Ω" ValueGridLines="impedanceGridLines" Markers="resonanceMarkers" Description="@description">
+        @if (HasInductor)
+        {
+            <polyline class="line-inductor" points="@inductorPoints" />
+        }
+        @if (HasCapacitor)
+        {
+            <polyline class="line-capacitor" points="@capacitorPoints" />
+        }
+        @if (HasSeriesCircuit)
+        {
+            <polyline class="line-series" points="@seriesPoints" />
+        }
+        @if (dot is not null)
+        {
+            <circle class="dot" cx="@Px(dot.Value.X)" cy="@Px(dot.Value.Y)" r="4" />
+        }
+    </FrequencyChart>
+}
+
+@code {
+    /// <summary>
+    /// The inductance in henry. Null if the field is empty. Zero draws no line, because 0 Ω has no place on a log axis.
+    /// </summary>
+    [Parameter]
+    public double? InductanceHenry { get; set; }
+
+    /// <summary>
+    /// The capacitance in farad. Null if the field is empty. Zero is an open circuit, which has no finite line.
+    /// </summary>
+    [Parameter]
+    public double? CapacitanceFarad { get; set; }
+
+    /// <summary>
+    /// An optional frequency, where a dot marks the impedance.
+    /// </summary>
+    [Parameter]
+    public double? FrequencyHz { get; set; }
+
+    /// <summary>
+    /// The chart shows three decades on each side of its center frequency.
+    /// </summary>
+    private const int DecadesAroundCenter = 3;
+
+    /// <summary>
+    /// The series circuit has a sharp minimum at f₀, so its curve needs many points.
+    /// </summary>
+    private const int SeriesPointsPerDecade = 40;
+
+    private bool HasInductor => InductanceHenry > 0;
+
+    private bool HasCapacitor => CapacitanceFarad > 0;
+
+    private bool HasSeriesCircuit => HasInductor && HasCapacitor;
+
+    /// <summary>
+    /// Only used when there is a series circuit, so both L and C are given and greater than zero.
+    /// </summary>
+    private double ResonanceHz => Reactance.ResonanceFrequency(InductanceHenry!.Value, CapacitanceFarad!.Value);
+
+    private bool canDraw;
+    private FrequencyChartScale scale = null!;
+    private List<ChartGridLine> impedanceGridLines = [];
+    private List<ChartMarker> resonanceMarkers = [];
+    private string inductorPoints = "";
+    private string capacitorPoints = "";
+    private string seriesPoints = "";
+    private (double X, double Y)? dot;
+    private string description = "";
+
+    protected override void OnParametersSet()
+    {
+        // Without a line, or without a frequency to center on, there is nothing to draw.
+        if (!(HasInductor || HasCapacitor) || !TryChooseCenterFrequency(out double centerHz))
+        {
+            canDraw = false;
+            return;
+        }
+
+        canDraw = true;
+        scale = ChooseScale(centerHz);
+        DrawImpedanceGrid();
+        DrawLines();
+        DrawDot();
+
+        resonanceMarkers = HasSeriesCircuit ? [new ChartMarker(ResonanceHz, "f₀")] : [];
+        description = HasSeriesCircuit
+            ? $"Impedance over frequency with the resonance at {FrequencyChartScale.FormatFrequency(ResonanceHz)}."
+            : "Impedance over frequency.";
+    }
+
+    /// <summary>
+    /// With L and C, the chart is centered on the resonance. With only one of them, it is centered
+    /// on the entered frequency. Without a frequency, there is nothing to center on.
+    /// </summary>
+    private bool TryChooseCenterFrequency(out double centerHz)
+    {
+        centerHz = HasSeriesCircuit ? ResonanceHz : FrequencyHz ?? 0;
+
+        // Extreme values like 1e-300 pH give a resonance near infinity, and three decades above
+        // 1e306 Hz would overflow. Such charts cannot be drawn, the results are still shown.
+        return centerHz > 0 && Math.Abs(Math.Log10(centerHz)) < 300;
+    }
+
+    /// <summary>
+    /// The value axis is the decade of the impedance, so 1 Ω is 0, 1 kΩ is 3 and 1 mΩ is −3.
+    /// It covers the straight lines of X_L and X_C. The minimum of the series circuit at f₀
+    /// goes below the axis and is cut off, which shows its depth best.
+    /// </summary>
+    private FrequencyChartScale ChooseScale(double centerHz)
+    {
+        double centerDecade = Math.Round(Math.Log10(centerHz));
+        double lowestDecade = centerDecade - DecadesAroundCenter;
+        double highestDecade = centerDecade + DecadesAroundCenter;
+        double lowestFrequencyHz = Math.Pow(10, lowestDecade);
+        double highestFrequencyHz = Math.Pow(10, highestDecade);
+
+        var impedanceDecades = new List<double>();
+
+        if (HasInductor)
+        {
+            impedanceDecades.Add(Math.Log10(Reactance.OfInductor(lowestFrequencyHz, InductanceHenry!.Value)));
+            impedanceDecades.Add(Math.Log10(Reactance.OfInductor(highestFrequencyHz, InductanceHenry!.Value)));
+        }
+
+        if (HasCapacitor)
+        {
+            impedanceDecades.Add(Math.Log10(Reactance.OfCapacitor(lowestFrequencyHz, CapacitanceFarad!.Value)));
+            impedanceDecades.Add(Math.Log10(Reactance.OfCapacitor(highestFrequencyHz, CapacitanceFarad!.Value)));
+        }
+
+        double top = Math.Ceiling(impedanceDecades.Max());
+        double bottom = Math.Floor(impedanceDecades.Min());
+
+        // At least 2 decades, so a flat curve is not stretched. At most 12, so the labels stay readable.
+        bottom = Math.Min(bottom, top - 2);
+        bottom = Math.Max(bottom, top - 12);
+
+        return new FrequencyChartScale(lowestDecade, highestDecade, bottom, top);
+    }
+
+    private void DrawImpedanceGrid()
+    {
+        impedanceGridLines = [];
+        int labelStep = scale.TopValue - scale.BottomValue > 8 ? 2 : 1;
+
+        for (double decade = scale.BottomValue; decade <= scale.TopValue; decade++)
+        {
+            bool hasLabel = (scale.TopValue - decade) % labelStep == 0;
+            (string value, string unit) = NumberFormatting.FormatWithPrefix(Math.Pow(10, decade), "Ω");
+            impedanceGridLines.Add(new ChartGridLine(scale.Y(decade), hasLabel ? $"{value} {unit}" : ""));
+        }
+    }
+
+    /// <summary>
+    /// X_L and X_C are straight lines in the log-log plot, so their two end points are enough.
+    /// The series circuit is a curve with a sharp minimum, so it gets many points and one exactly at f₀.
+    /// </summary>
+    private void DrawLines()
+    {
+        double[] ends = [scale.LowestFrequencyHz, scale.HighestFrequencyHz];
+
+        inductorPoints = HasInductor
+            ? ToPoints(ends, frequencyHz => Reactance.OfInductor(frequencyHz, InductanceHenry!.Value))
+            : "";
+
+        capacitorPoints = HasCapacitor
+            ? ToPoints(ends, frequencyHz => Reactance.OfCapacitor(frequencyHz, CapacitanceFarad!.Value))
+            : "";
+
+        seriesPoints = HasSeriesCircuit
+            ? ToPoints(SeriesFrequencies(), frequencyHz => Reactance.OfSeriesCircuit(frequencyHz, InductanceHenry!.Value, CapacitanceFarad!.Value))
+            : "";
+    }
+
+    private IEnumerable<double> SeriesFrequencies()
+    {
+        int pointCount = (int)(scale.HighestDecade - scale.LowestDecade) * SeriesPointsPerDecade;
+
+        IEnumerable<double> evenlySpaced = Enumerable.Range(0, pointCount + 1)
+            .Select(index => Math.Pow(10, scale.LowestDecade + (double)index / SeriesPointsPerDecade));
+
+        return evenlySpaced.Append(ResonanceHz).Order();
+    }
+
+    /// <summary>
+    /// Marks the impedance at the entered frequency: on the series curve if there is one,
+    /// otherwise on the single line of L or C.
+    /// </summary>
+    private void DrawDot()
+    {
+        dot = null;
+
+        if (FrequencyHz is not double frequencyHz || !scale.Contains(frequencyHz))
+        {
+            return;
+        }
+
+        double impedanceOhm = HasSeriesCircuit
+            ? Reactance.OfSeriesCircuit(frequencyHz, InductanceHenry!.Value, CapacitanceFarad!.Value)
+            : HasInductor
+                ? Reactance.OfInductor(frequencyHz, InductanceHenry!.Value)
+                : Reactance.OfCapacitor(frequencyHz, CapacitanceFarad!.Value);
+
+        dot = (scale.X(frequencyHz), ImpedanceY(impedanceOhm));
+    }
+
+    // ---------- Helpers ----------
+
+    private string ToPoints(IEnumerable<double> frequencies, Func<double, double> impedanceAt)
+    {
+        return string.Join(" ", frequencies.Select(
+            frequencyHz => $"{Px(scale.X(frequencyHz))},{Px(ImpedanceY(impedanceAt(frequencyHz)))}"));
+    }
+
+    /// <summary>
+    /// At f₀, the series impedance is 0 Ω, which has no logarithm. It is drawn one decade below
+    /// the axis instead, where the clip path cuts it off.
+    /// </summary>
+    private double ImpedanceY(double impedanceOhm)
+    {
+        double decade = impedanceOhm > 0 ? Math.Log10(impedanceOhm) : scale.BottomValue - 1;
+        return scale.Y(Math.Max(decade, scale.BottomValue - 1));
+    }
+
+    private static string Px(double value) => FrequencyChartScale.Px(value);
+}

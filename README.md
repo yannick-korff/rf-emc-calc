@@ -1,6 +1,6 @@
-# RF Calc
+# RF EMC Calc
 
-RF Calc is a calculator for common RF and EMC conversions. It is written in C# with Blazor WebAssembly and runs entirely in the browser, so no installation and no server are needed.
+RF EMC Calc is a calculator for common RF and EMC conversions. It is written in C# with Blazor WebAssembly and runs entirely in the browser, so no installation and no server are needed.
 
 **Live version:** https://yynnck.github.io/rf-emc-calc/
 
@@ -15,7 +15,7 @@ The following table gives an overview of the thirteen calculators.
 | Level converter | Converts voltage, power and current levels between linear and logarithmic units (V, dBµV, W, dBm, A, dBµA and others) across a given impedance. Peak values and amplitude modulation are included. |
 | dB ↔ ratio | Converts between dB and the linear ratio for power and for voltage, also in percent. |
 | Wavelength and frequency | Converts between frequency and wavelength in free space or in a cable. λ, λ/2 and λ/4 are shown. For a given length, the propagation delay is shown as well. |
-| Reactance and resonance | Calculates the reactance of an inductor and a capacitor, of both in series and their resonance frequency, for example for a decoupling capacitor with its ESL. |
+| Reactance and resonance | Calculates the reactance of an inductor and a capacitor, of both in series and their resonance frequency, for example for a decoupling capacitor with its ESL. A chart shows the impedance over the frequency. |
 | Rise time ↔ bandwidth | Converts between the 10–90 % rise time and the 3 dB bandwidth, for example to check whether an oscilloscope is fast enough. |
 | Field strength and transmit power | Calculates the field strength from the transmit power, the cable loss, the antenna gain and the distance. The reverse direction gives the power that is needed for a target field strength. |
 | Immunity test power | Estimates the amplifier power for a radiated immunity test according to IEC 61000-4-3, including the peak envelope power of the 80 % AM and a margin. |

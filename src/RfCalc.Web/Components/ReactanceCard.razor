@@ -66,6 +66,8 @@
                 <ResultGroup Title="Resonance" Rows="resonanceRows" />
             }
         </div>
+
+        <ImpedanceChart InductanceHenry="chartInductanceHenry" CapacitanceFarad="chartCapacitanceFarad" FrequencyHz="chartFrequencyHz" />
     }
 </section>
 
@@ -84,6 +86,11 @@
     private List<ResultRow> reactanceRows = [];
     private List<ResultRow> resonanceRows = [];
     private string? errorMessage;
+
+    // The last valid inputs in SI units, for the chart. Null means the field is empty.
+    private double? chartFrequencyHz;
+    private double? chartInductanceHenry;
+    private double? chartCapacitanceFarad;
 
     protected override void OnInitialized()
     {
@@ -122,7 +129,12 @@
         if (reactanceRows.Count == 0 && resonanceRows.Count == 0)
         {
             errorMessage = "Enter a frequency with L or C for the reactance, or L and C for the resonance.";
+            return;
         }
+
+        chartFrequencyHz = frequencyHz;
+        chartInductanceHenry = inductanceHenry;
+        chartCapacitanceFarad = capacitanceFarad;
     }
 
     // ---------- Reading the inputs ----------
@@ -207,5 +219,8 @@
         reactanceRows = [];
         resonanceRows = [];
         errorMessage = null;
+        chartFrequencyHz = null;
+        chartInductanceHenry = null;
+        chartCapacitanceFarad = null;
     }
 }

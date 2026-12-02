@@ -58,11 +58,34 @@ body {
     padding-top: 14px;
 }
 
+/* The title on the left, the link to the source code on the right. */
+.title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
 .page-header h1 {
     margin: 0;
     font-size: 1.15rem;
     font-weight: 700;
-    text-transform: lowercase;
+}
+
+.github-link {
+    display: inline-flex;
+    color: var(--muted);
+}
+
+.github-link:hover,
+.github-link:focus-visible {
+    color: var(--accent);
+}
+
+.github-link svg {
+    width: 20px;
+    height: 20px;
+    fill: currentColor;
 }
 
 /* A prompt sign in front of the title, as in a terminal. */
@@ -273,7 +296,7 @@ tr.highlighted td.unit::after {
     color: var(--accent);
 }
 
-/* ---------- Spectrum chart ---------- */
+/* ---------- Charts (spectrum and impedance) ---------- */
 
 .chart-legend {
     display: flex;
@@ -284,7 +307,7 @@ tr.highlighted td.unit::after {
     color: var(--muted);
 }
 
-/* A short line in front of each legend entry, in the color of its series. */
+/* A short line in front of each legend entry, in the color and style of its line. */
 .chart-legend span::before {
     content: "";
     display: inline-block;
@@ -294,11 +317,20 @@ tr.highlighted td.unit::after {
     border-top: 2px solid var(--muted);
 }
 
-.chart-legend .legend-envelope::before {
+.chart-legend .legend-envelope::before,
+.chart-legend .legend-series::before {
     border-color: var(--accent);
 }
 
-.chart-legend .legend-marker::before {
+.chart-legend .legend-inductor::before {
+    border-top-style: dashed;
+}
+
+.chart-legend .legend-capacitor::before {
+    border-top-style: dotted;
+}
+
+.chart-legend .legend-dot::before {
     width: 8px;
     height: 8px;
     border: none;
@@ -306,37 +338,25 @@ tr.highlighted td.unit::after {
     background: var(--accent);
 }
 
-.spectrum-chart {
+.frequency-chart {
     display: block;
     width: 100%;
     height: auto;
 }
 
-.spectrum-chart .grid {
+.frequency-chart .grid {
     stroke: var(--line);
     stroke-width: 1;
 }
 
-.spectrum-chart .axis-label,
-.spectrum-chart .corner-label {
+.frequency-chart .axis-label,
+.frequency-chart .marker-label {
     fill: var(--muted);
     font: 10px var(--mono);
 }
 
-.spectrum-chart .harmonics {
-    stroke: var(--muted);
-    stroke-width: 1;
-    opacity: 0.6;
-}
-
-.spectrum-chart .envelope {
-    fill: none;
-    stroke: var(--accent);
-    stroke-width: 2;
-    stroke-linejoin: round;
-}
-
-.spectrum-chart .corner {
+/* A vertical dashed line at a special frequency, like f₁, f₂ or f₀. */
+.frequency-chart .marker-line {
     stroke: var(--accent);
     stroke-width: 1;
     stroke-dasharray: 3 3;
@@ -344,10 +364,42 @@ tr.highlighted td.unit::after {
 }
 
 /* The ring in the card color separates the dot from the lines below it. */
-.spectrum-chart .marker {
+.frequency-chart .dot {
     fill: var(--accent);
     stroke: var(--card);
     stroke-width: 2;
+}
+
+.frequency-chart .harmonics {
+    stroke: var(--muted);
+    stroke-width: 1;
+    opacity: 0.6;
+}
+
+.frequency-chart polyline {
+    fill: none;
+    stroke-width: 2;
+    stroke-linejoin: round;
+}
+
+.frequency-chart .envelope,
+.frequency-chart .line-series {
+    stroke: var(--accent);
+}
+
+/* X_L and X_C are drawn thinner and gray, so the series circuit stands out. */
+.frequency-chart .line-inductor,
+.frequency-chart .line-capacitor {
+    stroke: var(--muted);
+    stroke-width: 1.5;
+}
+
+.frequency-chart .line-inductor {
+    stroke-dasharray: 6 4;
+}
+
+.frequency-chart .line-capacitor {
+    stroke-dasharray: 2 3;
 }
 
 /* ---------- Blazor loading screen and error bar (from the project template) ---------- */

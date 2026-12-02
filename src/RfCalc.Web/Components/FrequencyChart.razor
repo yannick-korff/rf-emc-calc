@@ -1,0 +1,92 @@
+@*
+    The frame of a chart with a logarithmic frequency axis: grid, axis labels, vertical markers
+    and a clipped plot area. The chart that uses it only draws its own lines as ChildContent.
+*@
+
+<svg class="frequency-chart" viewBox="0 0 @Width @Height" role="img" aria-label="@Description">
+    <defs>
+        <clipPath id="@clipPathId">
+            <rect x="@Left" y="@Top" width="@PlotWidth" height="@PlotHeight" />
+        </clipPath>
+    </defs>
+
+    @* Each grid line is wrapped in a <g>, because Razor treats a <text> tag at the start of a code block as its own keyword. *@
+    @foreach (ChartGridLine line in ValueGridLines)
+    {
+        <g>
+            <line class="grid" x1="@Left" x2="@(Left + PlotWidth)" y1="@Px(line.Position)" y2="@Px(line.Position)" />
+            <text class="axis-label" x="@(Left - 4)" y="@Px(line.Position + 3)" text-anchor="end">@line.Label</text>
+        </g>
+    }
+
+    @foreach (ChartGridLine line in Scale.FrequencyGridLines())
+    {
+        <g>
+            <line class="grid" x1="@Px(line.Position)" x2="@Px(line.Position)" y1="@Top" y2="@(Top + PlotHeight)" />
+            <text class="axis-label" x="@Px(line.Position)" y="@(Height - 6)" text-anchor="middle">@line.Label</text>
+        </g>
+    }
+
+    <text class="axis-label" x="@(Left - 4)" y="@(Top - 10)" text-anchor="end">@ValueUnit</text>
+
+    <g clip-path="url(#@clipPathId)">
+        @foreach (ChartMarker marker in VisibleMarkers)
+        {
+            <line class="marker-line" x1="@Px(Scale.X(marker.FrequencyHz))" x2="@Px(Scale.X(marker.FrequencyHz))" y1="@Top" y2="@(Top + PlotHeight)" />
+        }
+
+        @ChildContent
+    </g>
+
+    @foreach (ChartMarker marker in VisibleMarkers)
+    {
+        <g>
+            <text class="marker-label" x="@Px(Scale.X(marker.FrequencyHz))" y="@(Top - 4)" text-anchor="middle">@marker.Label</text>
+        </g>
+    }
+</svg>
+
+@code {
+    private const double Width = FrequencyChartScale.Width;
+    private const double Height = FrequencyChartScale.Height;
+    private const double Left = FrequencyChartScale.Left;
+    private const double Top = FrequencyChartScale.Top;
+    private const double PlotWidth = FrequencyChartScale.PlotWidth;
+    private const double PlotHeight = FrequencyChartScale.PlotHeight;
+
+    [Parameter, EditorRequired]
+    public FrequencyChartScale Scale { get; set; } = null!;
+
+    /// <summary>
+    /// The unit above the value axis, for example "dBµV" or "Ω".
+    /// </summary>
+    [Parameter, EditorRequired]
+    public string ValueUnit { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ChartGridLine> ValueGridLines { get; set; } = [];
+
+    [Parameter]
+    public IReadOnlyList<ChartMarker> Markers { get; set; } = [];
+
+    /// <summary>
+    /// A short text that describes the chart for screen readers.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public string Description { get; set; } = "";
+
+    /// <summary>
+    /// The lines of the chart. They are clipped to the plot area, so they can run beyond it.
+    /// </summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>
+    /// Every chart needs its own clip path ID, because several charts are on the same page.
+    /// </summary>
+    private readonly string clipPathId = $"plot-area-{Guid.NewGuid():N}";
+
+    private IEnumerable<ChartMarker> VisibleMarkers => Markers.Where(marker => Scale.Contains(marker.FrequencyHz));
+
+    private static string Px(double value) => FrequencyChartScale.Px(value);
+}

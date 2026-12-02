@@ -1,0 +1,106 @@
+using System.Globalization;
+
+namespace RfCalc.Web.Components;
+
+/// <summary>
+/// One grid line of a chart: its position in SVG units and its label, which can be empty.
+/// </summary>
+public readonly record struct ChartGridLine(double Position, string Label);
+
+/// <summary>
+/// A vertical dashed line at a frequency, for example a corner or resonance frequency.
+/// </summary>
+public readonly record struct ChartMarker(double FrequencyHz, string Label);
+
+/// <summary>
+/// The coordinate system of a chart with a logarithmic frequency axis. It is shared by the
+/// spectrum chart and the impedance chart, so both look and scale the same way.
+/// </summary>
+/// <remarks>
+/// All positions are in SVG units. The SVG scales with the width of the card, so the numbers
+/// only define the proportions. The frequency axis covers whole decades. The value axis is
+/// linear in whatever the chart passes in, for example a level in dB or the decade of an impedance.
+/// </remarks>
+public sealed class FrequencyChartScale
+{
+    public const double Width = 480;
+    public const double Height = 230;
+    public const double Left = 42;
+    public const double Right = 26;
+    public const double Top = 22;
+    public const double Bottom = 22;
+    public const double PlotWidth = Width - Left - Right;
+    public const double PlotHeight = Height - Top - Bottom;
+
+    public FrequencyChartScale(double lowestDecade, double highestDecade, double bottomValue, double topValue)
+    {
+        LowestDecade = lowestDecade;
+        HighestDecade = highestDecade;
+        BottomValue = bottomValue;
+        TopValue = topValue;
+    }
+
+    /// <summary>
+    /// The decade at the left end of the axis, for example 6 for 1 MHz.
+    /// </summary>
+    public double LowestDecade { get; }
+
+    public double HighestDecade { get; }
+
+    public double BottomValue { get; }
+
+    public double TopValue { get; }
+
+    public double LowestFrequencyHz => Math.Pow(10, LowestDecade);
+
+    public double HighestFrequencyHz => Math.Pow(10, HighestDecade);
+
+    public bool Contains(double frequencyHz)
+    {
+        return frequencyHz >= LowestFrequencyHz && frequencyHz <= HighestFrequencyHz;
+    }
+
+    public double X(double frequencyHz)
+    {
+        double decade = Math.Log10(frequencyHz);
+        return Left + (decade - LowestDecade) / (HighestDecade - LowestDecade) * PlotWidth;
+    }
+
+    public double Y(double value)
+    {
+        return Top + (TopValue - value) / (TopValue - BottomValue) * PlotHeight;
+    }
+
+    /// <summary>
+    /// One grid line per decade. With many decades, every second label is left out,
+    /// so the labels do not overlap.
+    /// </summary>
+    public IReadOnlyList<ChartGridLine> FrequencyGridLines()
+    {
+        var lines = new List<ChartGridLine>();
+        int labelStep = HighestDecade - LowestDecade > 7 ? 2 : 1;
+
+        for (double decade = LowestDecade; decade <= HighestDecade; decade++)
+        {
+            bool hasLabel = (decade - LowestDecade) % labelStep == 0;
+            string label = hasLabel ? FormatFrequency(Math.Pow(10, decade)) : "";
+            lines.Add(new ChartGridLine(X(Math.Pow(10, decade)), label));
+        }
+
+        return lines;
+    }
+
+    /// <summary>
+    /// SVG needs a decimal point, independent of the language of the browser.
+    /// </summary>
+    public static string Px(double value)
+    {
+        return value.ToString("0.#", CultureInfo.InvariantCulture);
+    }
+
+    public static string FormatFrequency(double frequencyHz)
+    {
+        (string value, string unit) = NumberFormatting.FormatWithPrefix(frequencyHz, "Hz");
+        return $"{value} {unit}";
+    }
+}
