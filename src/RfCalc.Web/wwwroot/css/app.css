@@ -85,6 +85,15 @@ body {
     align-items: start;
 }
 
+/*
+ * Masonry layout, switched on by js/masonry.js: rows of 1 px, and every card spans as many
+ * rows as it is high plus the gap. So each card sits directly below the card above it.
+ */
+.calculators.masonry {
+    grid-auto-rows: 1px;
+    row-gap: 0;
+}
+
 .page-footer {
     padding-bottom: 20px;
     color: var(--muted);
