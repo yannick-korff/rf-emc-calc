@@ -103,6 +103,65 @@ public static class LMatchingNetwork
     }
 
     /// <summary>
+    /// The impedances seen from the source side while the two elements are added one after the
+    /// other, starting at the load. Each element is added in small steps, so the path can be drawn
+    /// in a Smith chart: a series element moves along a circle of constant resistance, a shunt
+    /// element along a circle of constant conductance. The path ends at the source resistance.
+    /// </summary>
+    /// <remarks>
+    /// The first element ends at the index <paramref name="pointsPerElement"/>, which is the
+    /// corner of the path.
+    /// </remarks>
+    public static IReadOnlyList<Complex> ImpedancePath(
+        LMatchingSolution solution,
+        double loadResistanceOhm,
+        double loadReactanceOhm,
+        int pointsPerElement = 40)
+    {
+        var path = new List<Complex> { new(loadResistanceOhm, loadReactanceOhm) };
+
+        // Seen from the load, the element next to the load comes first.
+        if (solution.ShuntPosition == ShuntPosition.AtLoad)
+        {
+            AddShuntSteps(path, solution.ShuntSusceptanceSiemens, pointsPerElement);
+            AddSeriesSteps(path, solution.SeriesReactanceOhm, pointsPerElement);
+        }
+        else
+        {
+            AddSeriesSteps(path, solution.SeriesReactanceOhm, pointsPerElement);
+            AddShuntSteps(path, solution.ShuntSusceptanceSiemens, pointsPerElement);
+        }
+
+        return path;
+    }
+
+    /// <summary>
+    /// A series reactance adds to the impedance: Z = Z_start + j·X.
+    /// </summary>
+    private static void AddSeriesSteps(List<Complex> path, double reactanceOhm, int steps)
+    {
+        Complex start = path[^1];
+
+        for (int step = 1; step <= steps; step++)
+        {
+            path.Add(start + new Complex(0, reactanceOhm * step / steps));
+        }
+    }
+
+    /// <summary>
+    /// A shunt susceptance adds to the admittance: Y = Y_start + j·B, and Z = 1 / Y.
+    /// </summary>
+    private static void AddShuntSteps(List<Complex> path, double susceptanceSiemens, int steps)
+    {
+        Complex startAdmittance = 1 / path[^1];
+
+        for (int step = 1; step <= steps; step++)
+        {
+            path.Add(1 / (startAdmittance + new Complex(0, susceptanceSiemens * step / steps)));
+        }
+    }
+
+    /// <summary>
     /// R_L > Z₀: the shunt element first lowers the resistance to Z₀, then the series element
     /// cancels the remaining reactance.
     /// </summary>

@@ -447,6 +447,31 @@ tr.highlighted td.unit::after {
     stroke-dasharray: 5 4;
 }
 
+/* Matching paths in the Smith chart: one solid, one dashed, with a dot at the corner between the two elements. */
+.chart .smith-path {
+    stroke: var(--accent);
+    stroke-width: 2;
+}
+
+.chart .smith-path.dashed {
+    stroke-dasharray: 5 4;
+}
+
+.chart .smith-corner {
+    fill: var(--card);
+    stroke: var(--accent);
+    stroke-width: 1.5;
+}
+
+.chart-legend .legend-path::before {
+    border-color: var(--accent);
+}
+
+.chart-legend .legend-path-dashed::before {
+    border-color: var(--accent);
+    border-top-style: dashed;
+}
+
 /* AM waveform: the signal is thin and gray, the levels and the envelope stand out. */
 .chart .am-signal {
     stroke: var(--muted);

@@ -1,3 +1,5 @@
+@using System.Numerics
+
 <section class="card">
     <h2>L matching network</h2>
     <p class="hint">
@@ -52,6 +54,12 @@
                     <ResultGroup Title="@($"Solution {index + 1}")" Rows="solutionRows[index]" />
                 }
             </div>
+
+            <SmithChart Load="loadReflection" Paths="smithPaths" />
+            <p class="hint">
+                Each element moves the load along a circle: a series element along a circle of constant resistance,
+                a shunt element along a circle of constant conductance. The open dot is the point between the two elements.
+            </p>
         }
     }
 </section>
@@ -71,6 +79,10 @@
     /// One list of rows per solution, each with the elements from the source to the load.
     /// </summary>
     private List<List<ResultRow>> solutionRows = [];
+
+    // The load and the path of each solution in the Γ plane, for the Smith chart.
+    private Complex? loadReflection;
+    private List<SmithChart.SmithPath> smithPaths = [];
     private bool isAlreadyMatched;
     private string? errorMessage;
 
@@ -82,6 +94,8 @@
     private void Calculate()
     {
         solutionRows = [];
+        smithPaths = [];
+        loadReflection = null;
         isAlreadyMatched = false;
         errorMessage = null;
 
@@ -114,6 +128,8 @@
             {
                 solutionRows.Add(DescribeSolution(solution, frequencyHz));
             }
+
+            DrawPaths(solutions, loadResistanceOhm, loadReactanceOhm, sourceResistanceOhm);
 
             isAlreadyMatched = solutionRows.All(rows => rows.Count == 0);
         }
@@ -148,6 +164,34 @@
         }
 
         return rows;
+    }
+
+    /// <summary>
+    /// Turns the impedance path of each solution into a path in the Γ plane.
+    /// The first solution is drawn solid, the second dashed.
+    /// </summary>
+    private void DrawPaths(IReadOnlyList<LMatchingSolution> solutions, double loadResistanceOhm, double loadReactanceOhm, double sourceResistanceOhm)
+    {
+        const int PointsPerElement = 40;
+
+        loadReflection = ToReflection(new Complex(loadResistanceOhm, loadReactanceOhm), sourceResistanceOhm);
+
+        for (int index = 0; index < solutions.Count; index++)
+        {
+            IReadOnlyList<Complex> impedances = LMatchingNetwork.ImpedancePath(solutions[index], loadResistanceOhm, loadReactanceOhm, PointsPerElement);
+            List<Complex> reflections = impedances.Select(impedance => ToReflection(impedance, sourceResistanceOhm)).ToList();
+
+            smithPaths.Add(new SmithChart.SmithPath(reflections, reflections[PointsPerElement], $"Solution {index + 1}", IsDashed: index > 0));
+        }
+    }
+
+    /// <summary>
+    /// Γ = (Z − Z₀) / (Z + Z₀). Calculated here directly, because the points along the path
+    /// can have a resistance of −0.0000001 Ω from rounding, which the checked version in the Core would reject.
+    /// </summary>
+    private static Complex ToReflection(Complex impedance, double sourceResistanceOhm)
+    {
+        return (impedance - sourceResistanceOhm) / (impedance + sourceResistanceOhm);
     }
 
     private static void AddElement(List<ResultRow> rows, LumpedElement? element, string position)

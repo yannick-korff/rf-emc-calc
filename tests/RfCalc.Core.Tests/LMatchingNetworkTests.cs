@@ -60,6 +60,36 @@ public class LMatchingNetworkTests
         Assert.Null(LumpedElement.ForShuntSusceptance(solutions[0].ShuntSusceptanceSiemens, 100e6));
     }
 
+    [Theory]
+    [InlineData(200, -100, 100)]
+    [InlineData(12, -30, 50)]
+    public void ThePathStartsAtTheLoadAndEndsAtTheSource(double resistance, double reactance, double source)
+    {
+        foreach (LMatchingSolution solution in LMatchingNetwork.Design(resistance, reactance, source))
+        {
+            IReadOnlyList<System.Numerics.Complex> path = LMatchingNetwork.ImpedancePath(solution, resistance, reactance, pointsPerElement: 10);
+
+            Assert.Equal(21, path.Count);
+            Assert.Equal(resistance, path[0].Real, 1e-9);
+            Assert.Equal(reactance, path[0].Imaginary, 1e-9);
+            Assert.Equal(source, path[^1].Real, 1e-9);
+            Assert.Equal(0, path[^1].Imaginary, 1e-9);
+        }
+    }
+
+    [Fact]
+    public void ASeriesElementKeepsTheResistanceConstant()
+    {
+        // 12 − j30 Ω on 50 Ω: the series element is at the load, so the first half of the path keeps R = 12 Ω.
+        LMatchingSolution solution = LMatchingNetwork.Design(12, -30, 50)[0];
+        IReadOnlyList<System.Numerics.Complex> path = LMatchingNetwork.ImpedancePath(solution, 12, -30, pointsPerElement: 10);
+
+        for (int index = 0; index <= 10; index++)
+        {
+            Assert.Equal(12, path[index].Real, 1e-9);
+        }
+    }
+
     [Fact]
     public void APureReactanceCannotBeMatched()
     {

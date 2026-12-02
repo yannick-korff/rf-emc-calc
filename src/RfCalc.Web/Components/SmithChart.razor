@@ -4,12 +4,17 @@
     Smith chart: the plane of the reflection coefficient Γ, with circles of constant resistance
     and arcs of constant reactance. All values are normalized to Z₀, so the center is a perfect match.
     The VSWR circle contains all loads with the same VSWR. With a load impedance, its point is shown too.
+    Paths show how a matching network moves the load step by step into the center.
 *@
 
 <div class="chart-legend">
     @if (Magnitude > 0)
     {
         <span class="legend-vswr-circle">VSWR circle</span>
+    }
+    @foreach (SmithPath path in Paths)
+    {
+        <span class="@(path.IsDashed ? "legend-path-dashed" : "legend-path")">@path.Label</span>
     }
     @if (Load is not null)
     {
@@ -77,6 +82,12 @@
         <circle class="vswr-circle" cx="@CenterX" cy="@CenterY" r="@Px(Magnitude * Radius)" />
     }
 
+    @foreach (SmithPath path in Paths)
+    {
+        <polyline class="@(path.IsDashed ? "smith-path dashed" : "smith-path")" points="@ToPoints(path.Reflections)" />
+        <circle class="smith-corner" cx="@Px(ToX(path.Corner.Real))" cy="@Px(ToY(path.Corner.Imaginary))" r="3" />
+    }
+
     @if (Load is Complex load)
     {
         <circle class="dot" cx="@Px(ToX(load.Real))" cy="@Px(ToY(load.Imaginary))" r="4" />
@@ -90,9 +101,16 @@
 
 @code {
     /// <summary>
-    /// The magnitude of the reflection coefficient |Γ|, which is the radius of the VSWR circle.
+    /// The path of a matching network in the Γ plane, from the load to the center.
+    /// The corner is the point after the first element, where the path changes from one circle to the other.
     /// </summary>
-    [Parameter, EditorRequired]
+    public readonly record struct SmithPath(IReadOnlyList<Complex> Reflections, Complex Corner, string Label, bool IsDashed);
+
+    /// <summary>
+    /// The magnitude of the reflection coefficient |Γ|, which is the radius of the VSWR circle.
+    /// With 0, no circle is drawn.
+    /// </summary>
+    [Parameter]
     public double Magnitude { get; set; }
 
     /// <summary>
@@ -101,6 +119,9 @@
     /// </summary>
     [Parameter]
     public Complex? Load { get; set; }
+
+    [Parameter]
+    public IReadOnlyList<SmithPath> Paths { get; set; } = [];
 
     // ---------- Geometry in SVG units, the SVG scales with the width of the card ----------
 
@@ -168,6 +189,11 @@
     }
 
     // ---------- Helpers ----------
+
+    private static string ToPoints(IEnumerable<Complex> reflections)
+    {
+        return string.Join(" ", reflections.Select(reflection => $"{Px(ToX(reflection.Real))},{Px(ToY(reflection.Imaginary))}"));
+    }
 
     private static double ToX(double real) => CenterX + real * Radius;
 

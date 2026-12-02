@@ -27,7 +27,7 @@ The following table gives an overview of the seventeen calculators.
 | Receiver noise floor | Calculates the noise floor of a receiver from the RBW and the noise figure, optionally with a preamplifier. |
 | Antenna factor ↔ gain | Converts between the antenna factor and the antenna gain at a given frequency and impedance. |
 | VSWR ↔ return loss | Calculates VSWR, return loss, reflection coefficient and mismatch loss from one of these values or from the complex load impedance. A Smith chart shows the VSWR circle and the load. |
-| L matching network | Calculates the series and shunt elements that match a load R + jX to the source, usually 50 Ω. |
+| L matching network | Calculates the series and shunt elements that match a load R + jX to the source, usually 50 Ω. A Smith chart shows the path of each solution from the load into the center. |
 | Trapezoid spectrum | Shows the spectrum of a clock or PWM signal with its envelope and harmonics, calculated from amplitude, frequency, duty cycle and rise time. |
 
 All results can be copied with a click. A decimal comma is accepted as well as a decimal point.
