@@ -91,6 +91,41 @@ public sealed class FrequencyChartScale
     }
 
     /// <summary>
+    /// Grid lines for a value axis in dB, one every <paramref name="stepDb"/>, labeled with the plain number.
+    /// </summary>
+    public IReadOnlyList<ChartGridLine> DecibelGridLines(double stepDb)
+    {
+        var lines = new List<ChartGridLine>();
+
+        for (double levelDb = BottomValue; levelDb <= TopValue; levelDb += stepDb)
+        {
+            lines.Add(new ChartGridLine(Y(levelDb), levelDb.ToString(CultureInfo.InvariantCulture)));
+        }
+
+        return lines;
+    }
+
+    /// <summary>
+    /// Grid lines for a logarithmic value axis, where the value is the decade of a quantity,
+    /// for example 3 for 1 kΩ. The labels get a metric prefix, like "1 mΩ" or "10 kΩ".
+    /// With many decades, every second label is left out.
+    /// </summary>
+    public IReadOnlyList<ChartGridLine> DecadeGridLines(string baseUnit)
+    {
+        var lines = new List<ChartGridLine>();
+        int labelStep = TopValue - BottomValue > 8 ? 2 : 1;
+
+        for (double decade = BottomValue; decade <= TopValue; decade++)
+        {
+            bool hasLabel = (TopValue - decade) % labelStep == 0;
+            (string value, string unit) = NumberFormatting.FormatWithPrefix(Math.Pow(10, decade), baseUnit);
+            lines.Add(new ChartGridLine(Y(decade), hasLabel ? $"{value} {unit}" : ""));
+        }
+
+        return lines;
+    }
+
+    /// <summary>
     /// SVG needs a decimal point, independent of the language of the browser.
     /// </summary>
     public static string Px(double value)

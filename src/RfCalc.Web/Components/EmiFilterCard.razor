@@ -1,0 +1,282 @@
+<section class="card">
+    <h2>EMI line filter</h2>
+    <p class="hint">
+        Mains filter with a current-compensated choke, X and Y capacitors. Common-mode noise sees the full choke
+        and both Y capacitors in parallel, differential-mode noise only the leakage inductance and the X capacitor.
+        Above each corner, the attenuation rises with about 40 dB per decade. This is an idealized estimate,
+        real filters lose attenuation above a few MHz.
+    </p>
+
+    <pre class="schematic">@Schematic</pre>
+
+    <div class="input-row">
+        <label>
+            Choke L_CM
+            <input inputmode="decimal" @bind="chokeText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            Unit
+            <select @bind="chokeUnit" @bind:after="Calculate">
+                @foreach (UnitOption unit in UnitOption.Inductance)
+                {
+                    <option value="@unit.Symbol">@unit.Symbol</option>
+                }
+            </select>
+        </label>
+        <label>
+            Leakage (% of L_CM)
+            <input inputmode="decimal" @bind="leakagePercentText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+    </div>
+
+    <div class="input-row">
+        <label>
+            Cx
+            <input inputmode="decimal" @bind="xCapacitanceText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            Unit
+            <select @bind="xCapacitanceUnit" @bind:after="Calculate">
+                @foreach (UnitOption unit in UnitOption.Capacitance)
+                {
+                    <option value="@unit.Symbol">@unit.Symbol</option>
+                }
+            </select>
+        </label>
+        <label>
+            Cy (each)
+            <input inputmode="decimal" @bind="yCapacitanceText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            Unit
+            <select @bind="yCapacitanceUnit" @bind:after="Calculate">
+                @foreach (UnitOption unit in UnitOption.Capacitance)
+                {
+                    <option value="@unit.Symbol">@unit.Symbol</option>
+                }
+            </select>
+        </label>
+    </div>
+
+    <div class="input-row">
+        <label>
+            Check at
+            <input inputmode="decimal" @bind="checkFrequencyText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            Unit
+            <select @bind="checkFrequencyUnit" @bind:after="Calculate">
+                @foreach (UnitOption unit in UnitOption.Frequency)
+                {
+                    <option value="@unit.Symbol">@unit.Symbol</option>
+                }
+            </select>
+        </label>
+    </div>
+
+    <div class="input-row">
+        <label>
+            Mains (V)
+            <input inputmode="decimal" @bind="mainsVoltageText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            Mains (Hz)
+            <input inputmode="decimal" @bind="mainsFrequencyText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            Discharge to (V)
+            <input inputmode="decimal" @bind="safeVoltageText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            Within (s)
+            <input inputmode="decimal" @bind="dischargeTimeText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+    </div>
+
+    <p class="hint">
+        Leakage current and discharge are limited by safety standards. Take the limits from the product standard of your device.
+    </p>
+
+    <p class="message">@errorMessage</p>
+
+    @if (errorMessage is null)
+    {
+        <div class="result-groups">
+            <ResultGroup Title="Corners" Rows="cornerRows" />
+            <ResultGroup Title="@attenuationTitle" Rows="attenuationRows" />
+            <ResultGroup Title="Safety" Rows="safetyRows" />
+        </div>
+
+        <AttenuationChart Curves="curves" LowestDecade="lowestDecade" HighestDecade="highestDecade"
+                          Markers="cornerMarkers" DotFrequencyHz="checkFrequencyHz" DotLabel="Check frequency"
+                          Description="Idealized common-mode and differential-mode attenuation of the line filter." />
+    }
+</section>
+
+@code {
+    private const string Schematic =
+        """
+        L  ──┬──[ L_CM ]──┬────┬── device
+            [Cx]         [Cx] [Cy]
+        N  ──┴──[ L_CM ]──┴────┼── device
+                              [Cy]
+        PE ────────────────────┴──
+        """;
+
+    // ---------- Inputs ----------
+
+    private string chokeText = "10";
+    private string chokeUnit = "mH";
+    private string leakagePercentText = "1";
+    private string xCapacitanceText = "470";
+    private string xCapacitanceUnit = "nF";
+    private string yCapacitanceText = "2.2";
+    private string yCapacitanceUnit = "nF";
+    private string checkFrequencyText = "150";
+    private string checkFrequencyUnit = "kHz";
+    private string mainsVoltageText = "230";
+    private string mainsFrequencyText = "50";
+    private string safeVoltageText = "60";
+    private string dischargeTimeText = "1";
+
+    // ---------- Results ----------
+
+    private List<ResultRow> cornerRows = [];
+    private List<ResultRow> attenuationRows = [];
+    private List<ResultRow> safetyRows = [];
+    private string attenuationTitle = "";
+    private string? errorMessage;
+
+    // ---------- Chart ----------
+
+    private List<AttenuationChart.AttenuationCurve> curves = [];
+    private List<ChartMarker> cornerMarkers = [];
+    private double lowestDecade;
+    private double highestDecade;
+    private double checkFrequencyHz;
+
+    /// <summary>
+    /// The chart reaches up to 100 MHz, beyond the end of the conducted emission band at 30 MHz.
+    /// </summary>
+    private const double HighestChartDecade = 8;
+
+    protected override void OnInitialized()
+    {
+        Calculate();
+    }
+
+    private void Calculate()
+    {
+        cornerRows = [];
+        attenuationRows = [];
+        safetyRows = [];
+        errorMessage = null;
+
+        if (!TryReadPositive(chokeText, chokeUnit, UnitOption.Inductance, "choke inductance", out double chokeHenry)
+            || !TryReadPositive(xCapacitanceText, xCapacitanceUnit, UnitOption.Capacitance, "X capacitance", out double xFarad)
+            || !TryReadPositive(yCapacitanceText, yCapacitanceUnit, UnitOption.Capacitance, "Y capacitance", out double yFarad)
+            || !TryReadPositive(checkFrequencyText, checkFrequencyUnit, UnitOption.Frequency, "check frequency", out checkFrequencyHz))
+        {
+            return;
+        }
+
+        if (!NumberFormatting.TryParse(leakagePercentText, out double leakagePercent) || leakagePercent <= 0 || leakagePercent > 100)
+        {
+            errorMessage = "The leakage must be between 0 and 100 % of L_CM, typically 0.5 to 2 %.";
+            return;
+        }
+
+        if (!NumberFormatting.TryParsePositive(mainsVoltageText, out double mainsVoltage)
+            || !NumberFormatting.TryParsePositive(mainsFrequencyText, out double mainsFrequencyHz)
+            || !NumberFormatting.TryParsePositive(safeVoltageText, out double safeVoltage)
+            || !NumberFormatting.TryParsePositive(dischargeTimeText, out double dischargeTimeSecond))
+        {
+            errorMessage = "Mains voltage, mains frequency, discharge voltage and time must be numbers greater than zero.";
+            return;
+        }
+
+        if (safeVoltage >= SineWave.PeakFromRms(mainsVoltage))
+        {
+            errorMessage = "The discharge voltage must be below the peak of the mains voltage.";
+            return;
+        }
+
+        try
+        {
+            double leakageHenry = chokeHenry * leakagePercent / 100;
+            double commonModeCornerHz = EmiLineFilter.CommonModeCornerHz(chokeHenry, yFarad);
+            double differentialModeCornerHz = EmiLineFilter.DifferentialModeCornerHz(leakageHenry, xFarad);
+
+            ShowCorners(commonModeCornerHz, differentialModeCornerHz);
+            ShowSafety(mainsVoltage, mainsFrequencyHz, yFarad, xFarad, safeVoltage, dischargeTimeSecond);
+            PrepareChart(commonModeCornerHz, differentialModeCornerHz);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            // Happens for extreme inputs like 1e308 µF, which become infinity in farad.
+            cornerRows = [];
+            attenuationRows = [];
+            safetyRows = [];
+            errorMessage = "The inputs are outside the range that can be calculated.";
+        }
+    }
+
+    private bool TryReadPositive(string text, string unit, UnitOption[] units, string name, out double siValue)
+    {
+        siValue = 0;
+
+        if (!NumberFormatting.TryParsePositive(text, out double value))
+        {
+            errorMessage = $"The {name} must be a number greater than zero.";
+            return false;
+        }
+
+        siValue = UnitOption.ToSi(value, unit, units);
+        return true;
+    }
+
+    // ---------- Showing the results ----------
+
+    private void ShowCorners(double commonModeCornerHz, double differentialModeCornerHz)
+    {
+        cornerRows.Add(ResultRow.WithPrefix(commonModeCornerHz, "Hz", "Common mode"));
+        cornerRows.Add(ResultRow.WithPrefix(differentialModeCornerHz, "Hz", "Diff. mode"));
+
+        (string value, string unit) = NumberFormatting.FormatWithPrefix(checkFrequencyHz, "Hz");
+        attenuationTitle = $"At {value} {unit} (≈)";
+
+        attenuationRows.Add(ResultRow.InDecibel(EmiLineFilter.ApproximateAttenuationDb(commonModeCornerHz, checkFrequencyHz), "dB", "Common mode", isHighlighted: true));
+        attenuationRows.Add(ResultRow.InDecibel(EmiLineFilter.ApproximateAttenuationDb(differentialModeCornerHz, checkFrequencyHz), "dB", "Diff. mode", isHighlighted: true));
+    }
+
+    private void ShowSafety(double mainsVoltage, double mainsFrequencyHz, double yFarad, double xFarad, double safeVoltage, double dischargeTimeSecond)
+    {
+        double dischargeResistance = EmiLineFilter.MaximumDischargeResistanceOhm(xFarad, mainsVoltage, safeVoltage, dischargeTimeSecond);
+
+        safetyRows.Add(ResultRow.WithPrefix(EmiLineFilter.LeakageCurrentAmpere(mainsVoltage, mainsFrequencyHz, yFarad), "A", "Leakage per Cy"));
+        safetyRows.Add(ResultRow.WithPrefix(dischargeResistance, "Ω", "Discharge R max"));
+        safetyRows.Add(ResultRow.WithPrefix(EmiLineFilter.DischargeResistorPowerWatt(mainsVoltage, dischargeResistance), "W", "Its power"));
+    }
+
+    /// <summary>
+    /// The chart starts a decade below the lower corner and ends at 100 MHz.
+    /// </summary>
+    private void PrepareChart(double commonModeCornerHz, double differentialModeCornerHz)
+    {
+        double lowerCorner = Math.Min(commonModeCornerHz, differentialModeCornerHz);
+        lowestDecade = Math.Min(Math.Floor(Math.Log10(lowerCorner)) - 1, HighestChartDecade - 2);
+        highestDecade = HighestChartDecade;
+
+        curves =
+        [
+            new("Common mode", frequencyHz => EmiLineFilter.ApproximateAttenuationDb(commonModeCornerHz, frequencyHz), IsDashed: false),
+            new("Differential mode", frequencyHz => EmiLineFilter.ApproximateAttenuationDb(differentialModeCornerHz, frequencyHz), IsDashed: true),
+        ];
+
+        cornerMarkers =
+        [
+            new ChartMarker(commonModeCornerHz, "CM"),
+            new ChartMarker(differentialModeCornerHz, "DM"),
+        ];
+    }
+}

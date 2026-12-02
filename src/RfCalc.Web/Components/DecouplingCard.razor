@@ -1,0 +1,180 @@
+<section class="card">
+    <h2>Decoupling capacitors</h2>
+    <p class="hint">
+        Each capacitor has a series inductance (ESL) and resistance (ESR), so above its self-resonance it acts as an inductor.
+        In parallel, two capacitors form a resonant circuit between their self-resonances, where the impedance has a peak:
+        the anti-resonance. Only the ESR damps it. Leave C empty to skip a capacitor.
+    </p>
+
+    @for (int index = 0; index < rows.Length; index++)
+    {
+        CapacitorInput row = rows[index];
+        <div class="input-row">
+            <label>
+                C@(index + 1)
+                <input inputmode="decimal" @bind="row.CapacitanceText" @bind:event="oninput" @bind:after="Calculate" />
+            </label>
+            <label>
+                Unit
+                <select @bind="row.CapacitanceUnit" @bind:after="Calculate">
+                    @foreach (UnitOption unit in UnitOption.Capacitance)
+                    {
+                        <option value="@unit.Symbol">@unit.Symbol</option>
+                    }
+                </select>
+            </label>
+            <label>
+                ESL (nH)
+                <input inputmode="decimal" @bind="row.EslText" @bind:event="oninput" @bind:after="Calculate" />
+            </label>
+            <label>
+                ESR (mΩ)
+                <input inputmode="decimal" @bind="row.EsrText" @bind:event="oninput" @bind:after="Calculate" />
+            </label>
+        </div>
+    }
+
+    <p class="message">@errorMessage</p>
+
+    @if (errorMessage is null)
+    {
+        <div class="result-groups">
+            <ResultGroup Title="Self-resonances" Rows="resonanceRows" />
+
+            @if (antiResonanceRows.Count > 0)
+            {
+                <ResultGroup Title="Anti-resonances" Rows="antiResonanceRows" />
+            }
+        </div>
+
+        <DecouplingChart Capacitors="capacitors" LowestDecade="lowestDecade" HighestDecade="highestDecade" AntiResonances="antiResonances" />
+    }
+</section>
+
+@code {
+    /// <summary>
+    /// The text fields of one capacitor. A class instead of a struct, so the inputs can bind to its properties.
+    /// </summary>
+    private sealed class CapacitorInput
+    {
+        public string CapacitanceText { get; set; } = "";
+        public string CapacitanceUnit { get; set; } = "nF";
+        public string EslText { get; set; } = "1";
+        public string EsrText { get; set; } = "20";
+    }
+
+    /// <summary>
+    /// A common mix of values. With the same ESL, the anti-resonances between them are easy to see.
+    /// </summary>
+    private readonly CapacitorInput[] rows =
+    [
+        new() { CapacitanceText = "10", CapacitanceUnit = "µF", EslText = "1", EsrText = "5" },
+        new() { CapacitanceText = "100", CapacitanceUnit = "nF", EslText = "1", EsrText = "20" },
+        new() { CapacitanceText = "1", CapacitanceUnit = "nF", EslText = "1", EsrText = "100" },
+    ];
+
+    private const double NanohenryPerHenry = 1e9;
+    private const double MilliohmPerOhm = 1e3;
+
+    // ---------- Results ----------
+
+    private List<DecouplingCapacitor> capacitors = [];
+    private IReadOnlyList<DecouplingNetwork.Peak> antiResonances = [];
+    private List<ResultRow> resonanceRows = [];
+    private List<ResultRow> antiResonanceRows = [];
+    private double lowestDecade;
+    private double highestDecade;
+    private string? errorMessage;
+
+    protected override void OnInitialized()
+    {
+        Calculate();
+    }
+
+    private void Calculate()
+    {
+        capacitors = [];
+        resonanceRows = [];
+        antiResonanceRows = [];
+        errorMessage = null;
+
+        try
+        {
+            if (!TryReadCapacitors())
+            {
+                return;
+            }
+
+            ShowResults();
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            // Happens for extreme inputs like 1e308 µF, which become infinity in farad.
+            capacitors = [];
+            resonanceRows = [];
+            antiResonanceRows = [];
+            errorMessage = "The inputs are outside the range that can be calculated.";
+        }
+    }
+
+    /// <summary>
+    /// Reads all rows with a capacitance. A row with an empty C is skipped.
+    /// </summary>
+    private bool TryReadCapacitors()
+    {
+        for (int index = 0; index < rows.Length; index++)
+        {
+            CapacitorInput row = rows[index];
+
+            if (string.IsNullOrWhiteSpace(row.CapacitanceText))
+            {
+                continue;
+            }
+
+            if (!NumberFormatting.TryParsePositive(row.CapacitanceText, out double capacitance)
+                || !NumberFormatting.TryParsePositive(row.EslText, out double eslNanohenry)
+                || !NumberFormatting.TryParse(row.EsrText, out double esrMilliohm) || esrMilliohm < 0)
+            {
+                errorMessage = $"C{index + 1}: C and ESL must be numbers greater than zero, ESR a number of at least zero.";
+                return false;
+            }
+
+            double capacitanceFarad = UnitOption.ToSi(capacitance, row.CapacitanceUnit, UnitOption.Capacitance);
+            capacitors.Add(new DecouplingCapacitor(capacitanceFarad, eslNanohenry / NanohenryPerHenry, esrMilliohm / MilliohmPerOhm));
+        }
+
+        if (capacitors.Count == 0)
+        {
+            errorMessage = "Enter at least one capacitor.";
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// The chart and the search for anti-resonances cover two decades below the lowest
+    /// and one decade above the highest self-resonance.
+    /// </summary>
+    private void ShowResults()
+    {
+        List<double> selfResonances = capacitors.Select(capacitor => capacitor.SelfResonanceHz).ToList();
+        lowestDecade = Math.Floor(Math.Log10(selfResonances.Min())) - 2;
+        highestDecade = Math.Ceiling(Math.Log10(selfResonances.Max())) + 1;
+
+        antiResonances = DecouplingNetwork.AntiResonances(capacitors, Math.Pow(10, lowestDecade), Math.Pow(10, highestDecade));
+
+        foreach (DecouplingCapacitor capacitor in capacitors)
+        {
+            (string value, string unit) = NumberFormatting.FormatWithPrefix(capacitor.CapacitanceFarad, "F");
+            resonanceRows.Add(ResultRow.WithPrefix(capacitor.SelfResonanceHz, "Hz", $"{value} {unit}"));
+        }
+
+        for (int index = 0; index < antiResonances.Count; index++)
+        {
+            DecouplingNetwork.Peak peak = antiResonances[index];
+            antiResonanceRows.Add(ResultRow.WithPrefix(peak.FrequencyHz, "Hz", $"AR {index + 1}", isHighlighted: true));
+            antiResonanceRows.Add(ResultRow.WithPrefix(peak.ImpedanceOhm, "Ω", "|Z| there"));
+        }
+    }
+}

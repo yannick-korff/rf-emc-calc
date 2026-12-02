@@ -1,0 +1,86 @@
+@*
+    |Z| of each decoupling capacitor (gray) and of all of them in parallel (green) over the frequency.
+    Between the self-resonances, the parallel impedance has peaks: the anti-resonances.
+*@
+
+<div class="chart-legend">
+    <span class="legend-signal">Single capacitors</span>
+    <span class="legend-path">All in parallel</span>
+</div>
+
+<FrequencyChart Scale="scale" ValueUnit="Ω" ValueGridLines="gridLines" Markers="peakMarkers" Description="@description">
+    @foreach (string points in singlePoints)
+    {
+        <polyline class="am-signal" points="@points" />
+    }
+    <polyline class="smith-path" points="@parallelPoints" />
+</FrequencyChart>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<DecouplingCapacitor> Capacitors { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public double LowestDecade { get; set; }
+
+    [Parameter, EditorRequired]
+    public double HighestDecade { get; set; }
+
+    [Parameter]
+    public IReadOnlyList<DecouplingNetwork.Peak> AntiResonances { get; set; } = [];
+
+    private const int PointsPerDecade = 80;
+
+    private FrequencyChartScale scale = null!;
+    private IReadOnlyList<ChartGridLine> gridLines = [];
+    private List<ChartMarker> peakMarkers = [];
+    private List<string> singlePoints = [];
+    private string parallelPoints = "";
+    private string description = "";
+
+    protected override void OnParametersSet()
+    {
+        double[] frequencies = SampleFrequencies();
+
+        // The value axis is the decade of |Z|, so 1 Ω is 0 and 1 mΩ is −3.
+        List<double[]> singleDecades = Capacitors
+            .Select(capacitor => frequencies.Select(f => Math.Log10(capacitor.Impedance(f).Magnitude)).ToArray())
+            .ToList();
+        double[] parallelDecades = frequencies
+            .Select(f => Math.Log10(DecouplingNetwork.Impedance(Capacitors, f).Magnitude))
+            .ToArray();
+
+        double top = Math.Ceiling(singleDecades.Max(values => values.Max()));
+        double bottom = Math.Floor(parallelDecades.Min());
+        bottom = Math.Max(Math.Min(bottom, top - 2), top - 10);
+
+        scale = new FrequencyChartScale(LowestDecade, HighestDecade, bottom, top);
+        gridLines = scale.DecadeGridLines("Ω");
+
+        singlePoints = singleDecades.Select(values => ToPoints(frequencies, values)).ToList();
+        parallelPoints = ToPoints(frequencies, parallelDecades);
+
+        peakMarkers = AntiResonances.Select(peak => new ChartMarker(peak.FrequencyHz, "AR")).ToList();
+        description = $"Impedance of {Capacitors.Count} decoupling capacitors with {AntiResonances.Count} anti-resonances.";
+    }
+
+    private double[] SampleFrequencies()
+    {
+        int pointCount = (int)((HighestDecade - LowestDecade) * PointsPerDecade);
+
+        return Enumerable.Range(0, pointCount + 1)
+            .Select(index => Math.Pow(10, LowestDecade + (double)index / PointsPerDecade))
+            .ToArray();
+    }
+
+    /// <summary>
+    /// Values below the axis are drawn one decade below it, where the clip path cuts them off.
+    /// </summary>
+    private string ToPoints(double[] frequencies, double[] decades)
+    {
+        return string.Join(" ", frequencies.Select((frequencyHz, index) =>
+            $"{Px(scale.X(frequencyHz))},{Px(scale.Y(Math.Max(decades[index], scale.BottomValue - 1)))}"));
+    }
+
+    private static string Px(double value) => FrequencyChartScale.Px(value);
+}

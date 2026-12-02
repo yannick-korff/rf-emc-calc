@@ -1,0 +1,112 @@
+@*
+    The attenuation of one or more filters over the frequency, drawn as gain: 0 dB at the top
+    and the attenuation going down, as filter curves are usually shown. Used by the ladder
+    filter and the EMI line filter.
+*@
+
+<div class="chart-legend">
+    @foreach (AttenuationCurve curve in Curves)
+    {
+        <span class="@(curve.IsDashed ? "legend-path-dashed" : "legend-path")">@curve.Label</span>
+    }
+    @if (DotFrequencyHz is not null)
+    {
+        <span class="legend-dot">@DotLabel</span>
+    }
+</div>
+
+<FrequencyChart Scale="scale" ValueUnit="dB" ValueGridLines="gridLines" Markers="Markers" Description="@Description">
+    @for (int index = 0; index < curvePoints.Count; index++)
+    {
+        <polyline class="@(Curves[index].IsDashed ? "smith-path dashed" : "smith-path")" points="@curvePoints[index]" />
+    }
+
+    @if (dot is not null)
+    {
+        <circle class="dot" cx="@Px(dot.Value.X)" cy="@Px(dot.Value.Y)" r="4" />
+    }
+</FrequencyChart>
+
+@code {
+    /// <summary>
+    /// One curve of the chart. The function gives the attenuation in dB at a frequency in Hz.
+    /// </summary>
+    public readonly record struct AttenuationCurve(string Label, Func<double, double> AttenuationDbAt, bool IsDashed);
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<AttenuationCurve> Curves { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public double LowestDecade { get; set; }
+
+    [Parameter, EditorRequired]
+    public double HighestDecade { get; set; }
+
+    [Parameter]
+    public IReadOnlyList<ChartMarker> Markers { get; set; } = [];
+
+    /// <summary>
+    /// An optional frequency, where a dot marks the first curve.
+    /// </summary>
+    [Parameter]
+    public double? DotFrequencyHz { get; set; }
+
+    [Parameter]
+    public string DotLabel { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string Description { get; set; } = "";
+
+    private const int PointsPerDecade = 60;
+
+    /// <summary>
+    /// Deeper than this, filters are limited by their real parts anyway, so the axis stops here.
+    /// </summary>
+    private const double MaximumAttenuationDb = 120;
+
+    private FrequencyChartScale scale = null!;
+    private IReadOnlyList<ChartGridLine> gridLines = [];
+    private List<string> curvePoints = [];
+    private (double X, double Y)? dot;
+
+    protected override void OnParametersSet()
+    {
+        double deepest = Curves.Max(curve => Math.Max(
+            curve.AttenuationDbAt(Math.Pow(10, LowestDecade)),
+            curve.AttenuationDbAt(Math.Pow(10, HighestDecade))));
+
+        // The axis shows the gain, so 0 dB is at the top and the attenuation goes down.
+        double stepDb = deepest > 60 ? 20 : 10;
+        double bottomDb = -Math.Min(Math.Ceiling(deepest / stepDb) * stepDb, MaximumAttenuationDb);
+        bottomDb = Math.Min(bottomDb, -2 * stepDb);
+
+        scale = new FrequencyChartScale(LowestDecade, HighestDecade, bottomDb, 0);
+        gridLines = scale.DecibelGridLines(stepDb);
+        curvePoints = Curves.Select(DrawCurve).ToList();
+
+        dot = DotFrequencyHz is double frequencyHz && scale.Contains(frequencyHz)
+            ? (scale.X(frequencyHz), GainY(Curves[0].AttenuationDbAt(frequencyHz)))
+            : null;
+    }
+
+    private string DrawCurve(AttenuationCurve curve)
+    {
+        int pointCount = (int)((HighestDecade - LowestDecade) * PointsPerDecade);
+
+        return string.Join(" ", Enumerable.Range(0, pointCount + 1).Select(index =>
+        {
+            double frequencyHz = Math.Pow(10, LowestDecade + (double)index / PointsPerDecade);
+            return $"{Px(scale.X(frequencyHz))},{Px(GainY(curve.AttenuationDbAt(frequencyHz)))}";
+        }));
+    }
+
+    /// <summary>
+    /// Attenuations deeper than the axis are drawn just below it, where the clip path cuts them off.
+    /// </summary>
+    private double GainY(double attenuationDb)
+    {
+        return scale.Y(Math.Max(-attenuationDb, scale.BottomValue - 10));
+    }
+
+    private static string Px(double value) => FrequencyChartScale.Px(value);
+}

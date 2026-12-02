@@ -34,6 +34,11 @@ public sealed class UnitOption
         new("ps", 1e-12), new("ns", 1e-9), new("µs", 1e-6), new("ms", 1e-3),
     ];
 
+    public static readonly UnitOption[] Resistance =
+    [
+        new("Ω", 1), new("kΩ", 1e3), new("MΩ", 1e6),
+    ];
+
     public static readonly UnitOption[] Inductance =
     [
         new("pH", 1e-12), new("nH", 1e-9), new("µH", 1e-6), new("mH", 1e-3),

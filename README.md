@@ -8,7 +8,7 @@ In the following, the available calculators, the formulas used and the structure
 
 ## Calculators
 
-The following table gives an overview of the nineteen calculators.
+The following table gives an overview of the twenty-three calculators.
 
 | Calculator | Description |
 |---|---|
@@ -18,19 +18,23 @@ The following table gives an overview of the nineteen calculators.
 | Wavelength and frequency | Converts between frequency and wavelength in free space or in a cable. λ, λ/2 and λ/4 are shown. For a given length, the propagation delay is shown as well. |
 | Coax impedance | Calculates the characteristic impedance of a coaxial line from its diameters and the dielectric, or the outer diameter for a target impedance, with C', L' and the delay per meter. |
 | Reactance and resonance | Calculates the reactance of an inductor and a capacitor, of both in series and their resonance frequency, for example for a decoupling capacitor with its ESL. A chart shows the impedance over the frequency. |
+| Decoupling capacitors | Shows the impedance of up to three capacitors with ESL and ESR in parallel, their self-resonances and the anti-resonances between them. |
 | Rise time ↔ bandwidth | Converts between the 10–90 % rise time and the 3 dB bandwidth, for example to check whether an oscilloscope is fast enough. |
-| Field strength and transmit power | Calculates the field strength from the transmit power, the cable loss, the antenna gain and the distance. The reverse direction gives the power that is needed for a target field strength. |
-| Radiated immunity power | Estimates the amplifier power for a radiated immunity test according to IEC 61000-4-3, including the peak envelope power of the 80 % AM and a margin. |
-| Conducted immunity power | Estimates the amplifier power for a conducted immunity test according to IEC 61000-4-6, including the 6 dB attenuator, the 80 % AM and a margin. |
-| Free-space path loss | Calculates the loss between two antennas and the received power with the Friis equation. |
-| Near field and far field | Shows the limits λ/2π, λ and 2D²/λ and where the far field of an antenna with the size D starts. A distance axis shows the three field regions. |
-| Receiver reading → field strength | Corrects the reading of an EMI receiver by the antenna factor, the cable loss, an attenuator and a preamplifier, as it is done for radiated emission measurements. A waterfall chart shows how much each term adds. |
-| Receiver noise floor | Calculates the noise floor of a receiver from the RBW and the noise figure, optionally with a preamplifier. |
-| Antenna factor ↔ gain | Converts between the antenna factor and the antenna gain at a given frequency and impedance. |
+| Filter corner and order | Calculates the corner of an RC or LC low-pass and the filter order needed for an attenuation at a frequency. |
+| LC ladder filter | Designs a Butterworth or Chebyshev low-pass or high-pass as an LC ladder, with the frequency response calculated from the element values. |
+| EMI line filter | Estimates the common-mode and differential-mode corners and attenuation of a mains filter with choke, X and Y capacitors, the leakage current and the discharge resistor. |
 | VSWR ↔ return loss | Calculates VSWR, return loss, reflection coefficient and mismatch loss from one of these values or from the complex load impedance. A Smith chart shows the VSWR circle and the load. |
 | L matching network | Calculates the series and shunt elements that match a load R + jX to the source, usually 50 Ω. A Smith chart shows the path of each solution from the load into the center. |
 | Attenuator pad | Calculates the resistors of a π or T attenuator for a given attenuation and impedance, and how much the nearest E24 or E96 values deviate. |
+| Field strength and transmit power | Calculates the field strength from the transmit power, the cable loss, the antenna gain and the distance. The reverse direction gives the power that is needed for a target field strength. |
+| Near field and far field | Shows the limits λ/2π, λ and 2D²/λ and where the far field of an antenna with the size D starts. A distance axis shows the three field regions. |
+| Free-space path loss | Calculates the loss between two antennas and the received power with the Friis equation. |
+| Antenna factor ↔ gain | Converts between the antenna factor and the antenna gain at a given frequency and impedance. |
+| Receiver reading → field strength | Corrects the reading of an EMI receiver by the antenna factor, the cable loss, an attenuator and a preamplifier, as it is done for radiated emission measurements. A waterfall chart shows how much each term adds. |
+| Receiver noise floor | Calculates the noise floor of a receiver from the RBW and the noise figure, optionally with a preamplifier. |
 | Trapezoid spectrum | Shows the spectrum of a clock or PWM signal with its envelope and harmonics, calculated from amplitude, frequency, duty cycle and rise time. |
+| Radiated immunity power | Estimates the amplifier power for a radiated immunity test according to IEC 61000-4-3, including the peak envelope power of the 80 % AM and a margin. |
+| Conducted immunity power | Estimates the amplifier power for a conducted immunity test according to IEC 61000-4-6, including the 6 dB attenuator, the 80 % AM and a margin. |
 
 All results can be copied with a click. A decimal comma is accepted as well as a decimal point.
 
@@ -112,6 +116,41 @@ X_L = 2\pi f L, \qquad X_C = \frac{1}{2\pi f C}, \qquad f_0 = \frac{1}{2\pi\sqrt
 ```
 
 A real capacitor has a small series inductance (ESL). Above $`f_0`$, it therefore acts as an inductor, so 100 nF with 1 nH only decouple up to about 16 MHz.
+
+### Decoupling capacitors
+
+A real capacitor has a series inductance ESL and a series resistance ESR, so $`Z = \mathrm{ESR} + j(\omega\,\mathrm{ESL} - 1/(\omega C))`$. Above its self-resonance $`f_0 = 1/(2\pi\sqrt{\mathrm{ESL} \cdot C})`$, it acts as an inductor. Between the self-resonances of two capacitors in parallel, the larger one is already inductive and the smaller one still capacitive. Together, they form a parallel resonant circuit, so the impedance has a peak there, the anti-resonance, which only the ESR damps.
+
+### Filter order
+
+Each order of a filter adds 20 dB per decade above the corner. A Butterworth filter of the order $`n`$ with the −3 dB corner $`f_c`$ has the attenuation:
+
+```math
+A = 10 \lg \left(1 + \left(\frac{f}{f_c}\right)^{2n}\right)
+```
+
+Solved for $`n`$ and rounded up, this gives the order needed for an attenuation $`A`$ at the frequency $`f`$. For 60 dB half a decade above the corner, the 6th order is needed.
+
+### LC ladder filter
+
+The ladder is designed from the normalized prototype values $`g_1 \dots g_n`$. For Butterworth, $`g_k = 2 \sin\frac{(2k-1)\pi}{2n}`$. For Chebyshev, they follow from the ripple, as given in Pozar, Microwave Engineering, chapter 8.3. With $`\omega_c = 2\pi f_c`$, the elements of a low-pass are:
+
+```math
+C_k = \frac{g_k}{Z_0\,\omega_c} \;\text{(shunt)}, \qquad L_k = \frac{g_k\,Z_0}{\omega_c} \;\text{(series)}
+```
+
+For a high-pass, each shunt capacitor becomes a shunt inductor $`Z_0 / (g_k\,\omega_c)`$ and each series inductor a series capacitor $`1 / (g_k\,Z_0\,\omega_c)`$. The frequency response is calculated from the element values with ABCD matrices, and the unit tests check it against the ideal response.
+
+### EMI line filter
+
+For common-mode noise, the choke has its full inductance $`L_\mathrm{CM}`$, and both Y capacitors are in parallel. For differential-mode noise, only the leakage inductance of the choke acts, together with the X capacitor:
+
+```math
+f_\mathrm{CM} = \frac{1}{2\pi\sqrt{L_\mathrm{CM} \cdot 2 C_Y}}, \qquad
+f_\mathrm{DM} = \frac{1}{2\pi\sqrt{L_\mathrm{leak} \cdot C_X}}
+```
+
+Above each corner, the attenuation is estimated with 40 dB per decade. The leakage current of one Y capacitor is $`I = U \cdot 2\pi f \cdot C_Y`$, and the X capacitor needs a discharge resistor of at most $`R = t / (C_X \ln(\hat{U} / U_\mathrm{safe}))`$. The limits for both come from the safety standard of the device.
 
 ### Rise time and bandwidth
 

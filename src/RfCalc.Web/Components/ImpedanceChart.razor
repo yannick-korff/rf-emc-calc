@@ -87,7 +87,7 @@
 
     private bool canDraw;
     private FrequencyChartScale scale = null!;
-    private List<ChartGridLine> impedanceGridLines = [];
+    private IReadOnlyList<ChartGridLine> impedanceGridLines = [];
     private List<ChartMarker> resonanceMarkers = [];
     private string inductorPoints = "";
     private string capacitorPoints = "";
@@ -106,7 +106,7 @@
 
         canDraw = true;
         scale = ChooseScale(centerHz);
-        DrawImpedanceGrid();
+        impedanceGridLines = scale.DecadeGridLines("Ω");
         DrawLines();
         DrawDot();
 
@@ -164,19 +164,6 @@
         bottom = Math.Max(bottom, top - 12);
 
         return new FrequencyChartScale(lowestDecade, highestDecade, bottom, top);
-    }
-
-    private void DrawImpedanceGrid()
-    {
-        impedanceGridLines = [];
-        int labelStep = scale.TopValue - scale.BottomValue > 8 ? 2 : 1;
-
-        for (double decade = scale.BottomValue; decade <= scale.TopValue; decade++)
-        {
-            bool hasLabel = (scale.TopValue - decade) % labelStep == 0;
-            (string value, string unit) = NumberFormatting.FormatWithPrefix(Math.Pow(10, decade), "Ω");
-            impedanceGridLines.Add(new ChartGridLine(scale.Y(decade), hasLabel ? $"{value} {unit}" : ""));
-        }
     }
 
     /// <summary>

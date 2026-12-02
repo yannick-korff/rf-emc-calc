@@ -48,7 +48,7 @@
     private const double LevelGridStepDb = 20;
 
     private FrequencyChartScale scale = null!;
-    private List<ChartGridLine> levelGridLines = [];
+    private IReadOnlyList<ChartGridLine> levelGridLines = [];
     private List<ChartMarker> cornerMarkers = [];
     private string harmonicsPath = "";
     private string envelopePoints = "";
@@ -59,7 +59,7 @@
     protected override void OnParametersSet()
     {
         scale = ChooseScale();
-        DrawLevelGrid();
+        levelGridLines = scale.DecibelGridLines(LevelGridStepDb);
         DrawHarmonics();
         DrawEnvelope();
         DrawDot();
@@ -100,16 +100,6 @@
         bottomLevelDb = Math.Max(bottomLevelDb, topLevelDb - 160);
 
         return new FrequencyChartScale(lowestDecade, highestDecade, bottomLevelDb, topLevelDb);
-    }
-
-    private void DrawLevelGrid()
-    {
-        levelGridLines = [];
-
-        for (double levelDb = scale.BottomValue; levelDb <= scale.TopValue; levelDb += LevelGridStepDb)
-        {
-            levelGridLines.Add(new ChartGridLine(scale.Y(levelDb), levelDb.ToString(CultureInfo.InvariantCulture)));
-        }
     }
 
     /// <summary>
