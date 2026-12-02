@@ -1,6 +1,4 @@
-using RfCalc.Core;
-
-namespace RfCalc.Web;
+namespace RfCalc.Web.Sharing;
 
 /// <summary>
 /// The inputs of a card in a shared link, each with a name, for example

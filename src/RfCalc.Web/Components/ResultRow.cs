@@ -1,5 +1,3 @@
-using RfCalc.Core;
-
 namespace RfCalc.Web.Components;
 
 /// <summary>

@@ -1,5 +1,3 @@
-using RfCalc.Web;
-
 namespace RfCalc.Web.Tests;
 
 public class InputReaderTests

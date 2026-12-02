@@ -17,6 +17,9 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Using Include="RfCalc.Web.Inputs" />
+    <Using Include="RfCalc.Web.Navigation" />
+    <Using Include="RfCalc.Web.Sharing" />
   </ItemGroup>
 
   <ItemGroup>

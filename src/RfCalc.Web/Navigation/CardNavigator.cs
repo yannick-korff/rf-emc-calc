@@ -2,7 +2,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 
-namespace RfCalc.Web;
+namespace RfCalc.Web.Navigation;
 
 /// <summary>
 /// The navigation between the cards: which card is in view, which cards are pinned,

@@ -1,4 +1,4 @@
-namespace RfCalc.Web;
+namespace RfCalc.Web.Inputs;
 
 /// <summary>
 /// Reads the number inputs of a card and gives a message if one is not valid, always in the same words:

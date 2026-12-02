@@ -1,6 +1,4 @@
-using RfCalc.Core;
-
-namespace RfCalc.Web;
+namespace RfCalc.Web.Inputs;
 
 /// <summary>
 /// The units of an antenna gain in the select boxes: dBi refers to an isotropic radiator,

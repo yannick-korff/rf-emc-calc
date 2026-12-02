@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace RfCalc.Web.Components;
+namespace RfCalc.Web.Charts;
 
 /// <summary>
 /// One grid line of a chart: its position in SVG units and its label, which can be empty.

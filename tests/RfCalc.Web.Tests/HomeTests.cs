@@ -1,6 +1,5 @@
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
-using RfCalc.Web;
 using RfCalc.Web.Pages;
 
 namespace RfCalc.Web.Tests;

@@ -29,6 +29,18 @@
   </ItemGroup>
 
   <!--
+    The folders of the project are also its namespaces. The plain C# classes are available in every file,
+    the components (Cards, Charts, Components, Layout) through _Imports.razor, because Razor only finds
+    components there.
+  -->
+  <ItemGroup>
+    <Using Include="RfCalc.Core" />
+    <Using Include="RfCalc.Web.Inputs" />
+    <Using Include="RfCalc.Web.Navigation" />
+    <Using Include="RfCalc.Web.Sharing" />
+  </ItemGroup>
+
+  <!--
     Our own scripts get a fingerprint in their file name, like the files of Blazor itself.
     After a deploy, the browser then never mixes an old navigation.js from its cache with the new C# code.
     index.html refers to them as js/navigation#[.{fingerprint}].js.

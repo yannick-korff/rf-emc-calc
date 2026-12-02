@@ -1,4 +1,4 @@
-namespace RfCalc.Web;
+namespace RfCalc.Web.Sharing;
 
 /// <summary>
 /// A card whose inputs can be shared as a link. The page calls these methods for the "share" button

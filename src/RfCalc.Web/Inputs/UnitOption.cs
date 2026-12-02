@@ -1,4 +1,4 @@
-namespace RfCalc.Web;
+namespace RfCalc.Web.Inputs;
 
 /// <summary>
 /// A unit in a select box together with its factor to the SI unit, for example "MHz" with 1e6.

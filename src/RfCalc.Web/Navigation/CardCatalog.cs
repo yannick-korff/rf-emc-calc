@@ -1,6 +1,6 @@
-using RfCalc.Web.Components;
+using RfCalc.Web.Cards;
 
-namespace RfCalc.Web;
+namespace RfCalc.Web.Navigation;
 
 /// <summary>
 /// One calculator card: its address on the page, its title, its group and its component.

@@ -364,12 +364,30 @@ The formulas are separated from the user interface and placed in a class library
 
 ```
 src/
-  RfCalc.Core/         formulas only, no dependencies
-  RfCalc.Web/          Blazor WebAssembly user interface
+  RfCalc.Core/            formulas only, no dependencies
+    Levels/               dB, level units and conversions, level sums, noise, modulation
+    Lines/                wavelength, cables, reactance, rise time, decoupling capacitors
+    Filters/              LC ladder filter, RC filter, EMI line filter, standard values
+    Matching/             reflection, L matching network, attenuator pads
+    Fields/               far field, field regions, path loss, antenna factor and gain
+    Emission/             emission measurement, trapezoid spectrum
+    Immunity/             radiated and conducted immunity test power
+  RfCalc.Web/             Blazor WebAssembly user interface
+    Cards/                one component per calculator
+    Charts/               the charts and their common frequency axis
+    Components/           shared parts of the cards: result tables, unit select boxes
+    Inputs/               reading and formatting numbers, units
+    Navigation/           catalog of the cards, jumps, links
+    Sharing/              the inputs of a card in a shared link
+    Layout/, Pages/       page frame, navigation bar, start page
+    wwwroot/              styles, scripts and index.html
 tests/
-  RfCalc.Core.Tests/   xUnit tests against known reference values
-.github/workflows/     runs the tests, then publishes the app to GitHub Pages
+  RfCalc.Core.Tests/      xUnit tests against known reference values
+  RfCalc.Web.Tests/       bUnit tests that render every card
+.github/workflows/        runs the tests, then publishes the app to GitHub Pages
 ```
+
+The folders of RfCalc.Core follow the groups on the page. They all share the namespace `RfCalc.Core`, because the formulas are used together and a card often needs several groups. In RfCalc.Web, every folder is its own namespace.
 
 The user interface only reads the inputs, calls the formulas in RfCalc.Core and formats the results.
 

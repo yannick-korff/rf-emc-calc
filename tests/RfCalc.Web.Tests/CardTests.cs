@@ -1,7 +1,6 @@
 using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
-using RfCalc.Web;
 
 namespace RfCalc.Web.Tests;
 

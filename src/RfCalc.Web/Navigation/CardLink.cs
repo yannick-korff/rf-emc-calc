@@ -1,4 +1,4 @@
-namespace RfCalc.Web;
+namespace RfCalc.Web.Navigation;
 
 /// <summary>
 /// The format of a link to a card, in one place: …/#lc-filter for the card alone, and

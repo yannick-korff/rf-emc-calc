@@ -1,7 +1,6 @@
 using System.Globalization;
-using RfCalc.Core;
 
-namespace RfCalc.Web;
+namespace RfCalc.Web.Inputs;
 
 /// <summary>
 /// Parses user input and formats results for display.
