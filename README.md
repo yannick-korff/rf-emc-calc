@@ -393,6 +393,8 @@ The user interface only reads the inputs, calls the formulas in RfCalc.Core and 
 
 The look comes from the shared [terminal style](https://github.com/yannick-korff/terminal-style), which other apps use as well. `index.html` loads it from https://yannick-korff.github.io/terminal-style/v1/terminal.css before the own `app.css`. The shared style holds the colors of both themes, the font, the header and footer, the cards, the input fields, the messages and the touch rules. `app.css` only holds what no other app needs, like the masonry layout, the navigation bar, the result tables and the charts. It uses the shared variables, for example `var(--accent)`.
 
+On a wide screen, `js/masonry.js` places every card into the column that ends highest, so cards of different heights stack without gaps. Tall cards are marked with `isWide` in the catalog. They take two columns, and their content flows in two columns inside, so they get about half as high. The order of the cards stays the same, so a small gap can remain above a wide card.
+
 ## Development
 
 The .NET 10 SDK is needed, in the version from `global.json` or a newer patch of it. The build on GitHub uses the same version. The app is started locally with:

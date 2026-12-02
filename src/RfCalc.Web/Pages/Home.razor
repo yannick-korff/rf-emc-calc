@@ -25,7 +25,7 @@
         A click anywhere into the card selects it. The buttons at the top right select it in their own handlers,
         so the order is clear: the link is copied first, because Safari only allows that directly after the click.
     *@
-    <div class="@(IsSelected(entry) ? "card-slot selected" : "card-slot")" id="@entry.Id" data-group="@entry.Group"
+    <div class="@SlotClass(entry)" id="@entry.Id" data-group="@entry.Group"
          tabindex="-1" @key="entry.Id" @onclick="() => Navigator.SelectAsync(entry.Id)">
         <div class="card-tools" @onclick:stopPropagation="true">
             @* The names for screen readers contain the card, because every card has the same three buttons. *@
@@ -155,7 +155,25 @@
         await Navigator.JumpToAsync(cardId);
     }
 
-    private bool IsSelected(CardEntry entry) => Navigator.SelectedCard == entry;
+    /// <summary>
+    /// "card-slot", with "wide" for a tall card that takes two columns and "selected" for the selected card.
+    /// </summary>
+    private string SlotClass(CardEntry entry)
+    {
+        string slotClass = "card-slot";
+
+        if (entry.IsWide)
+        {
+            slotClass += " wide";
+        }
+
+        if (Navigator.SelectedCard == entry)
+        {
+            slotClass += " selected";
+        }
+
+        return slotClass;
+    }
 
     private void OnSelectedCardChanged()
     {

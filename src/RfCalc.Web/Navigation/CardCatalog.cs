@@ -12,12 +12,13 @@ namespace RfCalc.Web.Navigation;
 /// </remarks>
 public sealed class CardEntry
 {
-    public CardEntry(string id, string title, string group, Type componentType)
+    public CardEntry(string id, string title, string group, Type componentType, bool isWide = false)
     {
         Id = id;
         Title = title;
         Group = group;
         ComponentType = componentType;
+        IsWide = isWide;
     }
 
     public string Id { get; }
@@ -27,6 +28,12 @@ public sealed class CardEntry
     public string Group { get; }
 
     public Type ComponentType { get; }
+
+    /// <summary>
+    /// A tall card takes two columns of the page, and its content flows in two columns inside,
+    /// so it gets about half as high. Only with at least two columns, on a phone it has the full width anyway.
+    /// </summary>
+    public bool IsWide { get; }
 }
 
 /// <summary>
@@ -46,7 +53,7 @@ public static class CardCatalog
 
     public static IReadOnlyList<CardEntry> All { get; } =
     [
-        new("level-converter", "Level converter", "levels", typeof(LevelConverterCard)),
+        new("level-converter", "Level converter", "levels", typeof(LevelConverterCard), isWide: true),
         new("db-ratio", "dB ↔ ratio", "levels", typeof(DecibelRatioCard)),
         new("db-sum", "dB level sum", "levels", typeof(LevelSumCard)),
 
@@ -57,11 +64,11 @@ public static class CardCatalog
         new("rise-time", "Rise time ↔ bandwidth", "lines", typeof(RiseTimeCard)),
 
         new("rc-filter", "RC filter", "filters", typeof(RcFilterCard)),
-        new("lc-filter", "LC filter design", "filters", typeof(LcFilterCard)),
-        new("emi-filter", "EMI line filter", "filters", typeof(EmiFilterCard)),
+        new("lc-filter", "LC filter design", "filters", typeof(LcFilterCard), isWide: true),
+        new("emi-filter", "EMI line filter", "filters", typeof(EmiFilterCard), isWide: true),
 
         new("vswr", "VSWR ↔ return loss", "matching", typeof(MismatchCard)),
-        new("l-matching", "L matching network", "matching", typeof(LMatchingCard)),
+        new("l-matching", "L matching network", "matching", typeof(LMatchingCard), isWide: true),
         new("attenuator", "Attenuator pad", "matching", typeof(AttenuatorPadCard)),
 
         new("field-strength", "Field strength and transmit power", "fields", typeof(FieldStrengthCard)),
@@ -71,7 +78,7 @@ public static class CardCatalog
 
         new("receiver", "Receiver reading → field strength", "emission", typeof(ReceiverCard)),
         new("noise-floor", "Receiver noise floor", "emission", typeof(NoiseFloorCard)),
-        new("trapezoid", "Trapezoid spectrum", "emission", typeof(TrapezoidCard)),
+        new("trapezoid", "Trapezoid spectrum", "emission", typeof(TrapezoidCard), isWide: true),
 
         new("radiated-immunity", "Radiated immunity power", "immunity", typeof(RadiatedImmunityCard)),
         new("conducted-immunity", "Conducted immunity power", "immunity", typeof(ConductedImmunityCard)),

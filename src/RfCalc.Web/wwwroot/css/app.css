@@ -12,6 +12,13 @@
  */
 html {
     scroll-padding-top: 44px;
+
+    /*
+     * The room for the scrollbar is always kept. While js/masonry.js places the cards, the page is short
+     * for a moment. Without this, the scrollbar would disappear, the columns would get wider, and the cards
+     * would be measured too low.
+     */
+    scrollbar-gutter: stable;
 }
 
 /* ---------- Page layout ---------- */
@@ -37,7 +44,7 @@ html {
 /*
  * Masonry layout, switched on by js/masonry.js when there are at least two columns:
  * rows of 2 px, and every card spans as many rows as it is high plus the gap.
- * So each card sits directly below the card above it.
+ * The script places each card into the column that ends highest, so it sits directly below the card above it.
  */
 .calculators.masonry {
     grid-auto-rows: 2px;
@@ -342,6 +349,30 @@ html {
 
 .card-slot.selected .card {
     border-color: var(--accent);
+}
+
+/*
+ * A tall card (CardEntry.IsWide) takes two columns of the grid, and its content flows in two columns
+ * inside, so it gets about half as high. Only with masonry, so with at least two columns.
+ * The title and the first hint go over the whole width. No part of the card is split between the columns,
+ * so a row of fields, a result table or a chart always stays in one piece.
+ */
+.calculators.masonry .card-slot.wide {
+    grid-column: span 2;
+}
+
+.calculators.masonry .card-slot.wide .card {
+    columns: 2;
+    column-gap: 18px;
+}
+
+.calculators.masonry .card-slot.wide .card > h2,
+.calculators.masonry .card-slot.wide .card > h2 + .hint {
+    column-span: all;
+}
+
+.calculators.masonry .card-slot.wide .card > * {
+    break-inside: avoid;
 }
 
 /* ---------- Calculator cards ---------- */
