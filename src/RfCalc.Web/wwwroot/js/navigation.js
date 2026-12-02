@@ -30,6 +30,9 @@ window.rfNavigation = (function () {
      * The card in view is the one whose top edge is closest below the bar, so the card that was
      * just scrolled to. With several columns, several cards reach the bar at once, and the one
      * that starts lowest is the newest. If two start at the same height, the left one counts.
+     *
+     * The card that is already shown stays as long as it is one of them. Otherwise, after a jump,
+     * the path would switch to a neighbor in another column that starts a little lower.
      */
     function findCardInView() {
         const top = navBarHeight() + 8;
@@ -37,6 +40,12 @@ window.rfNavigation = (function () {
             const rect = slot.getBoundingClientRect();
             return rect.top <= top + 60 && rect.bottom > top;
         });
+
+        const shownCard = candidates.find(slot => slot.id === reportedCardId);
+
+        if (shownCard) {
+            return shownCard;
+        }
 
         candidates.sort((a, b) => {
             const rectA = a.getBoundingClientRect();
@@ -46,6 +55,9 @@ window.rfNavigation = (function () {
 
         return candidates[0] ?? null;
     }
+
+    // After a jump, the card in view is reported once even if it did not change, see scrollToCard.
+    let isReportForced = false;
 
     /**
      * Tells C# which card is in view, but only when it changed. At the very top of the page, there is none.
@@ -57,7 +69,8 @@ window.rfNavigation = (function () {
 
         const cardId = window.scrollY < 10 ? null : (findCardInView()?.id ?? null);
 
-        if (cardId !== reportedCardId) {
+        if (cardId !== reportedCardId || isReportForced) {
+            isReportForced = false;
             reportedCardId = cardId;
             shell?.invokeMethodAsync("ShowCardInView", cardId);
         }
@@ -208,7 +221,7 @@ window.rfNavigation = (function () {
         // After the jump, the card in view is reported again, even if it did not change. If the user
         // scrolled on during the jump, or a report came in between, C# gets the right card this way.
         setTimeout(() => {
-            reportedCardId = undefined;
+            isReportForced = true;
             scheduleCheck();
         }, jumpDurationMs + 50);
 

@@ -39,9 +39,13 @@
     box-sizing: border-box;
 }
 
-/* When the focus moves to a field with Tab, the page scrolls so the field is not hidden behind the bar. */
+/*
+ * Room for the bar at the top whenever the page scrolls to an element: a jump to a card stops
+ * below the bar, and a field reached with Tab is not hidden behind it. This is the only such
+ * distance. A scroll-margin on the cards would be added to it.
+ */
 html {
-    scroll-padding-top: 48px;
+    scroll-padding-top: 44px;
 }
 
 /* Text only for screen readers, for example "Copied" after a click. */
@@ -382,11 +386,9 @@ body {
 
 /* ---------- Card slots: link, pin and jump target ---------- */
 
+/* A jump to a card stops below the bar at the top, see scroll-padding-top of html. */
 .card-slot {
     position: relative;
-
-    /* A jump to a card stops below the bar at the top, not behind it. */
-    scroll-margin-top: 44px;
 }
 
 /* A jump gives the card the focus. Instead of a focus ring, its border lights up (.flash). */
