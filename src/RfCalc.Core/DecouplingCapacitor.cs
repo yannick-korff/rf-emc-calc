@@ -64,8 +64,12 @@ public static class DecouplingNetwork
 
     /// <summary>
     /// Finds the anti-resonances as the local maxima of |Z| between the given frequencies.
-    /// The frequencies are sampled on a log scale, so the result is accurate to about 1 %.
     /// </summary>
+    /// <remarks>
+    /// The frequencies are first sampled on a log scale to find each peak roughly. With a small ESR,
+    /// a peak is narrower than one step, and the nearest sample can be far below its top, for example
+    /// 30 Ω instead of 68 Ω. So each peak is then searched exactly between its two neighbor samples.
+    /// </remarks>
     public static IReadOnlyList<Peak> AntiResonances(
         IReadOnlyList<DecouplingCapacitor> capacitors,
         double lowestFrequencyHz,
@@ -74,6 +78,12 @@ public static class DecouplingNetwork
     {
         Guard.Positive(lowestFrequencyHz);
         Guard.Positive(highestFrequencyHz);
+
+        if (highestFrequencyHz <= lowestFrequencyHz || pointsPerDecade < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(highestFrequencyHz),
+                "The highest frequency must be above the lowest, with at least one point per decade.");
+        }
 
         double decades = Math.Log10(highestFrequencyHz / lowestFrequencyHz);
         int pointCount = (int)Math.Ceiling(decades * pointsPerDecade);
@@ -93,10 +103,48 @@ public static class DecouplingNetwork
         {
             if (magnitudes[index] > magnitudes[index - 1] && magnitudes[index] >= magnitudes[index + 1])
             {
-                peaks.Add(new Peak(frequencies[index], magnitudes[index]));
+                peaks.Add(FindPeakBetween(capacitors, frequencies[index - 1], frequencies[index + 1]));
             }
         }
 
         return peaks;
+    }
+
+    /// <summary>
+    /// Finds the maximum of |Z| between two frequencies with a golden-section search on a log scale.
+    /// </summary>
+    /// <remarks>
+    /// Each step compares |Z| at two points inside the interval and drops the part that cannot hold
+    /// the maximum. The interval shrinks by the factor 0.618 per step, so after 80 steps it is far
+    /// smaller than the precision of a double.
+    /// </remarks>
+    private static Peak FindPeakBetween(IReadOnlyList<DecouplingCapacitor> capacitors, double lowerHz, double upperHz)
+    {
+        const double GoldenRatio = 0.6180339887498949;
+        const int StepCount = 80;
+
+        double lowerLog = Math.Log(lowerHz);
+        double upperLog = Math.Log(upperHz);
+
+        for (int step = 0; step < StepCount; step++)
+        {
+            double width = upperLog - lowerLog;
+            double leftLog = upperLog - GoldenRatio * width;
+            double rightLog = lowerLog + GoldenRatio * width;
+
+            if (MagnitudeAt(leftLog) < MagnitudeAt(rightLog))
+            {
+                lowerLog = leftLog;
+            }
+            else
+            {
+                upperLog = rightLog;
+            }
+        }
+
+        double peakHz = Math.Exp((lowerLog + upperLog) / 2);
+        return new Peak(peakHz, Impedance(capacitors, peakHz).Magnitude);
+
+        double MagnitudeAt(double logFrequency) => Impedance(capacitors, Math.Exp(logFrequency)).Magnitude;
     }
 }

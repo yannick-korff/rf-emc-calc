@@ -256,4 +256,25 @@ public class FilterTests
         // The peak is far above both minima, which are about the ESR.
         Assert.True(peaks[0].ImpedanceOhm > 1);
     }
+
+    [Fact]
+    public void AnAntiResonanceWithSmallEsrIsFoundAtItsFullHeight()
+    {
+        // With a small ESR, the peak is narrower than the sampling step. Sampling alone gives about 30 Ω here.
+        var large = new DecouplingCapacitor(100e-9, 0.5e-9, 0.002);
+        var small = new DecouplingCapacitor(1e-9, 0.4e-9, 0.002);
+
+        // For two branches with little loss, the reactances cancel at ω² = (1/C₁ + 1/C₂) / (L₁ + L₂),
+        // and the peak is |Z| ≈ X₁² / (R₁ + R₂), with the reactance X₁ of one branch there.
+        double omega = Math.Sqrt((1 / 100e-9 + 1 / 1e-9) / (0.5e-9 + 0.4e-9));
+        double reactance = omega * 0.5e-9 - 1 / (omega * 100e-9);
+        double expectedPeakOhm = reactance * reactance / (0.002 + 0.002);
+        double expectedFrequencyHz = omega / (2 * Math.PI);
+
+        IReadOnlyList<DecouplingNetwork.Peak> peaks = DecouplingNetwork.AntiResonances([large, small], 1e6, 1e9);
+
+        Assert.Single(peaks);
+        Assert.Equal(expectedFrequencyHz, peaks[0].FrequencyHz, expectedFrequencyHz * 1e-4);
+        Assert.Equal(expectedPeakOhm, peaks[0].ImpedanceOhm, expectedPeakOhm * 1e-3);
+    }
 }

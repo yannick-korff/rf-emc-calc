@@ -6,6 +6,8 @@
         Spectrum of a clock or PWM signal. The envelope falls with 20 dB per decade above f₁ = 1/(π·τ)
         and with 40 dB per decade above f₂ = 1/(π·t_r), so a slower edge reduces the emission at high frequencies.
         Levels are RMS values, as a spectrum analyzer shows them.
+        The rise time is entered from 10 to 90 %, as datasheets give it. The formulas use the whole edge
+        t_r from 0 to 100 %, which is 1.25 times as long.
     </p>
 
     <div class="input-row">
@@ -34,7 +36,7 @@
             <input inputmode="decimal" @bind="dutyCycleText" @bind:event="oninput" @bind:after="Calculate" />
         </label>
         <label>
-            Rise time
+            Rise time (10–90 %)
             <input inputmode="decimal" @bind="riseTimeText" @bind:event="oninput" @bind:after="Calculate" />
         </label>
         <label>
@@ -168,14 +170,17 @@
 
         frequencyHz = UnitOption.ToSi(frequency, frequencyUnit, UnitOption.Frequency);
         dutyCycle = dutyCyclePercent / 100;
-        riseTimeSecond = UnitOption.ToSi(riseTime, riseTimeUnit, UnitOption.Time);
+        // The input is the 10–90 % rise time, the trapezoid needs the whole edge from 0 to 100 %.
+        riseTimeSecond = TrapezoidSpectrum.WholeEdgeFromRiseTime(UnitOption.ToSi(riseTime, riseTimeUnit, UnitOption.Time));
 
         // The edges must fit into the pulse and into the pause, otherwise the signal is no trapezoid.
         double maximumRiseTimeSecond = TrapezoidSpectrum.MaximumRiseTimeSecond(frequencyHz, dutyCycle);
 
         if (riseTimeSecond > maximumRiseTimeSecond)
         {
-            (string value, string unit) = NumberFormatting.FormatWithPrefix(maximumRiseTimeSecond, "s");
+            // The limit is shown as a 10–90 % value, like the input.
+            double maximumInputSecond = TrapezoidSpectrum.RiseTimeFromWholeEdge(maximumRiseTimeSecond);
+            (string value, string unit) = NumberFormatting.FormatWithPrefix(maximumInputSecond, "s");
             errorMessage = $"The rise time is too long for this frequency and duty cycle. It can be at most {value} {unit}.";
             return false;
         }

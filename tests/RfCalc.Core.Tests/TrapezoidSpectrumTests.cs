@@ -21,6 +21,14 @@ public class TrapezoidSpectrumTests
     }
 
     [Fact]
+    public void ATenToNinetyPercentRiseTimeIsEightyPercentOfTheWholeEdge()
+    {
+        // A straight edge of 1 ns passes 10 % after 0.1 ns and 90 % after 0.9 ns, so 0.8 ns apart.
+        Assert.Equal(1e-9, TrapezoidSpectrum.WholeEdgeFromRiseTime(0.8e-9), 1e-21);
+        Assert.Equal(0.8e-9, TrapezoidSpectrum.RiseTimeFromWholeEdge(1e-9), 1e-21);
+    }
+
+    [Fact]
     public void TheEnvelopeFallsWith20DecibelPerDecadeBetweenTheCorners()
     {
         var spectrum = Clock();

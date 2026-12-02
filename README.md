@@ -173,7 +173,7 @@ Solved for $`n`$ and rounded up, this gives the order needed for an attenuation 
 
 ### EMI line filter
 
-For common-mode noise, the choke has its full inductance $`L_\mathrm{CM}`$, and both Y capacitors are in parallel. For differential-mode noise, only the leakage inductance of the choke acts, together with the X capacitor:
+For common-mode noise, the choke has its full inductance $`L_\mathrm{CM}`$, and both Y capacitors are in parallel. For differential-mode noise, only the leakage inductance of the choke acts, together with the X capacitor. The leakage inductance is the whole inductance in the differential-mode loop, so both windings together. Datasheets give it either for the whole loop or per winding, and the calculator has a setting for both. Per winding counts twice:
 
 ```math
 f_\mathrm{CM} = \frac{1}{2\pi\sqrt{L_\mathrm{CM} \cdot 2 C_Y}}, \qquad
@@ -334,7 +334,7 @@ For 10 dB at 50 Ω, the π pad has 71.2 Ω in series and 96.2 Ω to ground on ea
 
 ### Trapezoid spectrum
 
-A clock or PWM signal is described as a periodic trapezoid with the amplitude $`A`$, the period $`T`$, the pulse width $`\tau`$ between the 50 % points and the rise and fall time $`t_r`$. The amplitude of the $`n`$-th harmonic is:
+A clock or PWM signal is described as a periodic trapezoid with the amplitude $`A`$, the period $`T`$, the pulse width $`\tau`$ between the 50 % points and the rise and fall time $`t_r`$. Here $`t_r`$ is the whole edge from 0 to 100 %. The calculator takes the 10–90 % rise time, as datasheets give it, and converts it with $`t_r = t_{10\text{–}90} / 0.8`$. The amplitude of the $`n`$-th harmonic is:
 
 ```math
 c_n = 2A\,\frac{\tau}{T} \left|\frac{\sin(n\pi\tau/T)}{n\pi\tau/T}\right| \left|\frac{\sin(n\pi t_r/T)}{n\pi t_r/T}\right|

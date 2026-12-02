@@ -5,7 +5,9 @@ namespace RfCalc.Core;
 /// </summary>
 /// <remarks>
 /// The signal switches between 0 and the amplitude A with the period T. The pulse width τ is
-/// measured between the 50 % points, the rise time and the fall time are both t_r.
+/// measured between the 50 % points. The rise time and the fall time are both t_r, measured over
+/// the whole edge from 0 to 100 %. Datasheets and oscilloscopes give the rise time from 10 to 90 %
+/// instead, which is 0.8 · t_r for a straight edge. <see cref="WholeEdgeFromRiseTime"/> converts it.
 ///
 /// The amplitudes of the harmonics stay below an envelope with two corner frequencies:
 /// up to f₁ = 1 / (π·τ) the envelope is flat at 2·A·τ / T, between f₁ and f₂ = 1 / (π·t_r)
@@ -57,6 +59,27 @@ public sealed class TrapezoidSpectrum
     /// The flat part of the envelope below f₁, which is 2·A·τ / T.
     /// </summary>
     public double LowFrequencyEnvelopeVolt => 2 * AmplitudeVolt * DutyCycle;
+
+    /// <summary>
+    /// The part of a straight edge between 10 % and 90 % of the amplitude.
+    /// </summary>
+    public const double TenToNinetyPercentFraction = 0.8;
+
+    /// <summary>
+    /// Converts a 10–90 % rise time, as datasheets give it, into the whole edge from 0 to 100 %.
+    /// </summary>
+    public static double WholeEdgeFromRiseTime(double riseTime10To90Second)
+    {
+        return riseTime10To90Second / TenToNinetyPercentFraction;
+    }
+
+    /// <summary>
+    /// Converts the whole edge from 0 to 100 % into the 10–90 % rise time.
+    /// </summary>
+    public static double RiseTimeFromWholeEdge(double wholeEdgeSecond)
+    {
+        return wholeEdgeSecond * TenToNinetyPercentFraction;
+    }
 
     public static bool IsValidDutyCycle(double dutyCycle)
     {

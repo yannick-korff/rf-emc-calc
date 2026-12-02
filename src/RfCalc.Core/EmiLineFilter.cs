@@ -10,7 +10,8 @@ namespace RfCalc.Core;
 ///
 /// Differential-mode noise flows between L and N. The mains current cancels in the core of the
 /// choke, so only its leakage inductance, a few percent of L_CM, acts on it, together with the
-/// X capacitor: f_DM = 1 / (2π·√(L_leak · C_X)).
+/// X capacitor: f_DM = 1 / (2π·√(L_leak · C_X)). L_leak is the whole leakage inductance in the
+/// differential-mode loop, so both windings together. A leakage per winding from a datasheet counts twice.
 ///
 /// Above the corner, an LC low-pass falls with about 40 dB per decade. This is an idealized
 /// estimate. In a real filter, the source and load impedances, the winding capacitance of the

@@ -5,8 +5,10 @@
     <p class="hint">
         Mains filter with a current-compensated choke, X and Y capacitors. Common-mode noise sees the full choke
         and both Y capacitors in parallel, differential-mode noise only the leakage inductance and the X capacitor.
-        Above each corner, the attenuation rises with about 40 dB per decade. This is an idealized estimate,
-        real filters lose attenuation above a few MHz.
+        Above each corner, the attenuation rises with about 40 dB per decade. This is an idealized estimate.
+        Real filters lose attenuation above a few MHz.
+        Datasheets give the leakage inductance either for the whole differential-mode loop or per winding.
+        Per winding counts twice, because the differential-mode current flows through both windings.
     </p>
 
     <pre class="schematic">@Schematic</pre>
@@ -28,6 +30,13 @@
         <label>
             Leakage (% of L_CM)
             <input inputmode="decimal" @bind="leakagePercentText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            Leakage given
+            <select @bind="leakageBasis" @bind:after="Calculate">
+                <option value="@LeakageBasis.WholeLoop">for the whole loop</option>
+                <option value="@LeakageBasis.PerWinding">per winding</option>
+            </select>
         </label>
     </div>
 
@@ -125,11 +134,21 @@
         PE ────────────────────┴──
         """;
 
+    /// <summary>
+    /// How the datasheet gives the leakage inductance of the choke.
+    /// </summary>
+    private enum LeakageBasis
+    {
+        WholeLoop,
+        PerWinding,
+    }
+
     // ---------- Inputs ----------
 
     private string chokeText = "10";
     private string chokeUnit = "mH";
     private string leakagePercentText = "1";
+    private LeakageBasis leakageBasis = LeakageBasis.WholeLoop;
     private string xCapacitanceText = "470";
     private string xCapacitanceUnit = "nF";
     private string yCapacitanceText = "2.2";
@@ -205,7 +224,9 @@
 
         try
         {
-            double leakageHenry = chokeHenry * leakagePercent / 100;
+            // The differential-mode current flows through both windings in series, so a leakage per winding counts twice.
+            double enteredLeakageHenry = chokeHenry * leakagePercent / 100;
+            double leakageHenry = leakageBasis == LeakageBasis.PerWinding ? 2 * enteredLeakageHenry : enteredLeakageHenry;
             double commonModeCornerHz = EmiLineFilter.CommonModeCornerHz(chokeHenry, yFarad);
             double differentialModeCornerHz = EmiLineFilter.DifferentialModeCornerHz(leakageHenry, xFarad);
 
@@ -289,6 +310,7 @@
         ["choke"] = chokeText,
         ["chokeUnit"] = chokeUnit,
         ["leakage"] = leakagePercentText,
+        ["leakageBasis"] = leakageBasis.ToString(),
         ["xCapacitance"] = xCapacitanceText,
         ["xCapacitanceUnit"] = xCapacitanceUnit,
         ["yCapacitance"] = yCapacitanceText,
@@ -306,6 +328,7 @@
         chokeText = values.Get("choke", chokeText);
         chokeUnit = values.GetUnit("chokeUnit", chokeUnit, UnitOption.Inductance);
         leakagePercentText = values.Get("leakage", leakagePercentText);
+        leakageBasis = values.GetEnum("leakageBasis", leakageBasis);
         xCapacitanceText = values.Get("xCapacitance", xCapacitanceText);
         xCapacitanceUnit = values.GetUnit("xCapacitanceUnit", xCapacitanceUnit, UnitOption.Capacitance);
         yCapacitanceText = values.Get("yCapacitance", yCapacitanceText);
