@@ -2,7 +2,7 @@
 
 RF EMC Calc is a calculator for common RF and EMC conversions. It is written in C# with Blazor WebAssembly and runs entirely in the browser, so no installation and no server are needed.
 
-**Live version:** https://yynnck.github.io/rf-emc-calc/
+**Live version:** https://yannick-korff.github.io/rf-emc-calc/
 
 In the following, the available calculators, the formulas used and the structure of the project are described. The last sections explain how the project is built and where the limits of the calculations are.
 
