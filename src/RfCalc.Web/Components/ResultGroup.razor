@@ -1,6 +1,6 @@
 @inject IJSRuntime JS
 
-<div class="result-group">
+<div class="@(IsWide ? "result-group wide" : "result-group")">
     <h3>@Title</h3>
     <table>
         @foreach (ResultRow row in Rows)
@@ -25,6 +25,13 @@
 
     [Parameter, EditorRequired]
     public IReadOnlyList<ResultRow> Rows { get; set; } = [];
+
+    /// <summary>
+    /// A wide group takes the full width of the card, for long lists with long labels.
+    /// The other groups are then placed below it.
+    /// </summary>
+    [Parameter]
+    public bool IsWide { get; set; }
 
     private ResultRow? copiedRow;
 

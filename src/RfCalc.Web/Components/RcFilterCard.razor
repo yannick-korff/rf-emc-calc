@@ -105,6 +105,13 @@
         <div class="result-groups">
             <ResultGroup Title="Filter" Rows="filterRows" />
         </div>
+
+        @if (curves.Count > 0)
+        {
+            <AttenuationChart Curves="curves" LowestDecade="lowestDecade" HighestDecade="highestDecade"
+                              Markers="cornerMarkers" DotFrequencyHz="chartCheckFrequencyHz" DotLabel="Attenuation at"
+                              Description="Attenuation of the RC filter over the frequency." />
+        }
     }
 </section>
 
@@ -148,6 +155,19 @@
     private List<ResultRow> filterRows = [];
     private string? errorMessage;
 
+    // ---------- Chart ----------
+
+    /// <summary>
+    /// The chart shows two decades on each side of the corner.
+    /// </summary>
+    private const int DecadesAroundCorner = 2;
+
+    private List<AttenuationChart.AttenuationCurve> curves = [];
+    private List<ChartMarker> cornerMarkers = [];
+    private double lowestDecade;
+    private double highestDecade;
+    private double chartCheckFrequencyHz;
+
     protected override void OnInitialized()
     {
         Calculate();
@@ -156,6 +176,7 @@
     private void Calculate()
     {
         filterRows = [];
+        curves = [];
         errorMessage = null;
 
         if (!TryReadPositive(resistanceText, resistanceUnit, UnitOption.Resistance, "R", out double resistanceOhm)
@@ -177,13 +198,32 @@
 
             (string value, string unit) = NumberFormatting.FormatWithPrefix(checkFrequencyHz, "Hz");
             filterRows.Add(ResultRow.InDecibel(RcFilter.AttenuationDb(filterType, checkFrequencyHz, cornerHz.Value), "dB", $"At {value} {unit}"));
+
+            PrepareChart(cornerHz.Value, checkFrequencyHz);
         }
         catch (ArgumentOutOfRangeException)
         {
             // Happens for extreme inputs like 1e308 MHz, which become infinity in Hz.
             filterRows = [];
+            curves = [];
             errorMessage = "The inputs are outside the range that can be calculated.";
         }
+    }
+
+    /// <summary>
+    /// The chart is drawn with the real corner, so in the design direction it shows the filter
+    /// with the standard value that is actually built.
+    /// </summary>
+    private void PrepareChart(double cornerHz, double checkFrequencyHz)
+    {
+        double cornerDecade = Math.Round(Math.Log10(cornerHz));
+        lowestDecade = cornerDecade - DecadesAroundCorner;
+        highestDecade = cornerDecade + DecadesAroundCorner;
+        chartCheckFrequencyHz = checkFrequencyHz;
+
+        FilterType type = filterType;
+        curves = [new("Attenuation", frequencyHz => RcFilter.AttenuationDb(type, frequencyHz, cornerHz), IsDashed: false)];
+        cornerMarkers = [new ChartMarker(cornerHz, "f_c")];
     }
 
     /// <summary>

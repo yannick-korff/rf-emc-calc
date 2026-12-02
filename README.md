@@ -20,7 +20,7 @@ The following table gives an overview of the twenty-three calculators.
 | Reactance and resonance | Calculates the reactance of an inductor and a capacitor, of both in series and their resonance frequency, for example for a decoupling capacitor with its ESL. A chart shows the impedance over the frequency. |
 | Decoupling capacitors | Shows the impedance of up to three capacitors with ESL and ESR in parallel, their self-resonances and the anti-resonances between them. |
 | Rise time ↔ bandwidth | Converts between the 10–90 % rise time and the 3 dB bandwidth, for example to check whether an oscilloscope is fast enough. |
-| RC filter | Calculates the capacitor of an RC low-pass or high-pass for a corner frequency, with the nearest standard value, or the corner of given R and C. |
+| RC filter | Calculates the capacitor of an RC low-pass or high-pass for a corner frequency, with the nearest standard value, or the corner of given R and C, with the frequency response. |
 | LC filter design | Designs a Butterworth or Chebyshev low-pass, high-pass, band-pass or band-stop as an LC ladder, shows the order needed for an attenuation and the frequency response calculated from the element values. |
 | EMI line filter | Estimates the common-mode and differential-mode corners and attenuation of a mains filter with choke, X and Y capacitors, the leakage current and the discharge resistor. |
 | VSWR ↔ return loss | Calculates VSWR, return loss, reflection coefficient and mismatch loss from one of these values or from the complex load impedance. A Smith chart shows the VSWR circle and the load. |

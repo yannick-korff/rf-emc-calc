@@ -109,11 +109,12 @@ body {
 }
 
 /*
- * Masonry layout, switched on by js/masonry.js: rows of 1 px, and every card spans as many
- * rows as it is high plus the gap. So each card sits directly below the card above it.
+ * Masonry layout, switched on by js/masonry.js when there are at least two columns:
+ * rows of 2 px, and every card spans as many rows as it is high plus the gap.
+ * So each card sits directly below the card above it.
  */
 .calculators.masonry {
-    grid-auto-rows: 1px;
+    grid-auto-rows: 2px;
     row-gap: 0;
 }
 
@@ -238,10 +239,29 @@ select:focus {
 
 /* ---------- Result tables ---------- */
 
+/*
+ * The result groups flow like words in a line: each one starts at its natural width,
+ * and if the next one does not fit next to it, it moves into the next line.
+ * So the labels never have to wrap, and the groups share the extra space.
+ */
 .result-groups {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    display: flex;
+    flex-wrap: wrap;
     gap: 4px 14px;
+}
+
+/*
+ * A group never gets wider than the card, so two groups cannot overlap.
+ * Only if a single table is wider than the whole card, it scrolls inside its group.
+ */
+.result-group {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+}
+
+.result-group.wide {
+    flex-basis: 100%;
 }
 
 .result-group h3 {
@@ -276,16 +296,17 @@ td.value.copied {
     font-weight: 700;
 }
 
-td.label,
+/* The unit column is only as wide as its text, the value column takes the rest. */
 td.unit {
     width: 1%;
     white-space: nowrap;
     color: var(--muted);
 }
 
-/* Long labels like "Antenna input" may wrap, so the table never gets wider than its column. */
+/* Labels stay on one line, for example "C exact". If space is short, the whole group moves down instead. */
 td.label {
-    white-space: normal;
+    white-space: nowrap;
+    color: var(--muted);
 }
 
 /* The row that matches the input, or the value that is searched for, is marked with a "*". */

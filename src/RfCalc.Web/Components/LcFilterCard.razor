@@ -35,6 +35,7 @@
         </label>
     </div>
 
+    @* At most three fields per row, so the rows stay tidy in a narrow card. *@
     <div class="input-row">
         <label>
             @(IsBandFilter ? "Center f₀" : "Corner f_c")
@@ -49,38 +50,44 @@
                 }
             </select>
         </label>
-        @if (IsBandFilter)
-        {
-            <label>
-                Bandwidth B
-                <input inputmode="decimal" @bind="bandwidthText" @bind:event="oninput" @bind:after="Calculate" />
-            </label>
-            <label>
-                Unit
-                <select @bind="bandwidthUnit" @bind:after="Calculate">
-                    @foreach (UnitOption unit in UnitOption.Frequency)
-                    {
-                        <option value="@unit.Symbol">@unit.Symbol</option>
-                    }
-                </select>
-            </label>
-        }
-    </div>
-
-    <div class="input-row">
         <label>
             Z₀ (Ω)
             <input inputmode="decimal" list="impedance-presets" @bind="impedanceText" @bind:event="oninput" @bind:after="Calculate" />
         </label>
-        @if (response == FilterResponse.Chebyshev)
-        {
-            <label>
-                Ripple (dB)
-                <input inputmode="decimal" @bind="rippleText" @bind:event="oninput" @bind:after="Calculate" />
-            </label>
-        }
+    </div>
+
+    @if (IsBandFilter || response == FilterResponse.Chebyshev)
+    {
+        <div class="input-row">
+            @if (IsBandFilter)
+            {
+                <label>
+                    Bandwidth B
+                    <input inputmode="decimal" @bind="bandwidthText" @bind:event="oninput" @bind:after="Calculate" />
+                </label>
+                <label>
+                    Unit
+                    <select @bind="bandwidthUnit" @bind:after="Calculate">
+                        @foreach (UnitOption unit in UnitOption.Frequency)
+                        {
+                            <option value="@unit.Symbol">@unit.Symbol</option>
+                        }
+                    </select>
+                </label>
+            }
+            @if (response == FilterResponse.Chebyshev)
+            {
+                <label>
+                    Ripple (dB)
+                    <input inputmode="decimal" @bind="rippleText" @bind:event="oninput" @bind:after="Calculate" />
+                </label>
+            }
+        </div>
+    }
+
+    <div class="input-row">
         <label>
-            Needed attenuation (dB)
+            Needed (dB)
             <input inputmode="decimal" @bind="neededAttenuationText" @bind:event="oninput" @bind:after="Calculate" />
         </label>
         <label>
@@ -103,7 +110,7 @@
     @if (errorMessage is null && design is not null)
     {
         <div class="result-groups">
-            <ResultGroup Title="From source to load" Rows="elementRows" />
+            <ResultGroup Title="From source to load" Rows="elementRows" IsWide="true" />
 
             @if (orderRows.Count > 0)
             {
@@ -326,7 +333,7 @@
         }
 
         orderRows.Add(ResultRow.Linear(requiredOrder.Value, "", "Needed", isHighlighted: true));
-        orderRows.Add(ResultRow.InDecibel(attenuationWithThisOrder, "dB", $"With order {spec.Order}"));
+        orderRows.Add(ResultRow.InDecibel(attenuationWithThisOrder, "dB", $"Order {spec.Order}"));
     }
 
     /// <summary>
