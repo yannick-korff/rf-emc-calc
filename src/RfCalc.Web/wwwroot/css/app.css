@@ -33,8 +33,11 @@ html {
 }
 
 .calculators {
+    /* The smallest width of a column. js/masonry.js reads it to count the columns. */
+    --card-min-width: 360px;
+
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(var(--card-min-width), 100%), 1fr));
     gap: 8px;
     padding-top: 10px;
     padding-bottom: 10px;

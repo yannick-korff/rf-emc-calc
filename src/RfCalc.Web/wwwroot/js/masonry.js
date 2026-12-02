@@ -28,8 +28,18 @@
         return [...grid.querySelectorAll(":scope > .card-slot")];
     }
 
+    /**
+     * The number of columns, calculated like repeat(auto-fit, minmax(--card-min-width, 1fr)) in app.css.
+     * It is not read from the grid, because cards that were placed for a wider window can stand in
+     * columns that do not exist anymore, and the browser counts these columns too.
+     */
     function columnCount(grid) {
-        return getComputedStyle(grid).gridTemplateColumns.split(" ").length;
+        const style = getComputedStyle(grid);
+        const minWidth = parseFloat(style.getPropertyValue("--card-min-width"));
+        const gap = parseFloat(style.columnGap);
+        const width = grid.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+
+        return Math.max(1, Math.floor((width + gap) / (minWidth + gap)));
     }
 
     /**
@@ -55,8 +65,7 @@
     /**
      * Places all cards, one after the other, into the columns that end highest.
      */
-    function placeCards(grid) {
-        const columns = columnCount(grid);
+    function placeCards(grid, columns) {
         const columnBottoms = new Array(columns).fill(0);
         const cards = slots(grid);
 
@@ -79,6 +88,9 @@
         });
     }
 
+    // The number of columns of the last placement.
+    let placedColumns = 0;
+
     /**
      * Switches masonry on for several columns and off for one, and places all cards again.
      */
@@ -89,22 +101,32 @@
             return;
         }
 
-        // Cards that were placed for a wider window can stand in columns that do not exist anymore.
-        // The browser would add these columns, and the count would be wrong. So the places and the
-        // masonry class are removed before the columns are counted. Nothing is drawn in between.
-        grid.classList.remove("masonry");
+        const columns = columnCount(grid);
+        const useMasonry = columns > 1;
 
-        for (const card of slots(grid)) {
-            card.style.gridColumn = "";
-            card.style.gridRow = "";
+        // With another number of columns, the old places do not fit anymore: a card could stand in a column
+        // that does not exist, and a wide card would be measured with the wrong width. So they are removed
+        // first. Meanwhile, the grid keeps its height. Otherwise the page would be short for a moment,
+        // and the browser would scroll up to stay inside it.
+        if (columns !== placedColumns) {
+            grid.style.minHeight = `${grid.offsetHeight}px`;
+
+            for (const card of slots(grid)) {
+                card.style.gridColumn = "";
+                card.style.gridRow = "";
+            }
+
+            grid.classList.toggle("masonry", useMasonry);
         }
 
-        const useMasonry = columnCount(grid) > 1;
-        grid.classList.toggle("masonry", useMasonry);
-
+        // With the same number of columns, the places stay as they are while the cards are measured,
+        // so the page keeps its height and does not jump.
         if (useMasonry) {
-            placeCards(grid);
+            placeCards(grid, columns);
         }
+
+        grid.style.minHeight = "";
+        placedColumns = columns;
     }
 
     // Places the cards at most once per frame, also when several cards change at the same time.
