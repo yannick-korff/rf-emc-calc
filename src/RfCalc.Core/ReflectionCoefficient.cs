@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace RfCalc.Core;
 
 /// <summary>
@@ -82,5 +84,51 @@ public sealed class ReflectionCoefficient
         }
 
         return new ReflectionCoefficient(Decibel.ToAmplitudeRatio(-returnLossDb));
+    }
+
+    /// <summary>
+    /// A passive load has no negative resistance. The reactance may be positive (inductive)
+    /// or negative (capacitive).
+    /// </summary>
+    public static bool IsValidLoadResistance(double loadResistanceOhm)
+    {
+        return double.IsFinite(loadResistanceOhm) && loadResistanceOhm >= 0;
+    }
+
+    /// <summary>
+    /// Calculates the mismatch of a load Z = R + jX on a line with the impedance Z₀,
+    /// with Γ = (Z − Z₀) / (Z + Z₀).
+    /// </summary>
+    /// <remarks>
+    /// For a purely resistive load, this is the same as VSWR = Z / Z₀ or Z₀ / Z,
+    /// whichever is greater. A load with the right resistance but a reactance is still
+    /// mismatched, for example 50 + j25 Ω on 50 Ω gives a VSWR of about 1.64.
+    /// </remarks>
+    public static ReflectionCoefficient FromLoadImpedance(
+        double loadResistanceOhm,
+        double loadReactanceOhm,
+        double lineImpedanceOhm)
+    {
+        if (!IsValidLoadResistance(loadResistanceOhm))
+        {
+            throw new ArgumentOutOfRangeException(nameof(loadResistanceOhm), loadResistanceOhm, "The load resistance must be at least 0 Ω.");
+        }
+
+        Guard.Finite(loadReactanceOhm);
+        Guard.Positive(lineImpedanceOhm);
+
+        var loadImpedance = new Complex(loadResistanceOhm, loadReactanceOhm);
+        Complex reflection = (loadImpedance - lineImpedanceOhm) / (loadImpedance + lineImpedanceOhm);
+
+        // Values near the limit of double, like 1e308 Ω, overflow in the division.
+        if (double.IsNaN(reflection.Magnitude))
+        {
+            throw new ArgumentOutOfRangeException(nameof(loadResistanceOhm), loadResistanceOhm, "The load impedance is too large to calculate.");
+        }
+
+        // For a pure reactance, |Γ| is exactly 1 in theory, but rounding can give 1.0000000000000002.
+        double magnitude = Math.Min(reflection.Magnitude, 1);
+
+        return new ReflectionCoefficient(magnitude);
     }
 }

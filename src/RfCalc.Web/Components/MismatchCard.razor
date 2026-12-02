@@ -2,7 +2,7 @@
     <h2>VSWR ↔ return loss</h2>
     <p class="hint">
         VSWR, return loss and the reflection coefficient |Γ| describe the same mismatch.
-        One of them is enough to calculate the others.
+        One of them, or the load impedance, is enough to calculate the others.
     </p>
 
     <div class="input-row">
@@ -12,13 +12,37 @@
                 <option value="@InputKind.Vswr">VSWR</option>
                 <option value="@InputKind.ReturnLoss">Return loss (dB)</option>
                 <option value="@InputKind.ReflectionCoefficient">Reflection coefficient |Γ|</option>
+                <option value="@InputKind.LoadImpedance">Load impedance (Ω)</option>
             </select>
         </label>
-        <label>
-            Value
-            <input inputmode="decimal" @bind="valueText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
+
+        @if (inputKind != InputKind.LoadImpedance)
+        {
+            <label>
+                Value
+                <input inputmode="decimal" @bind="valueText" @bind:event="oninput" @bind:after="Calculate" />
+            </label>
+        }
     </div>
+
+    @if (inputKind == InputKind.LoadImpedance)
+    {
+        <div class="input-row">
+            <label>
+                Load R (Ω)
+                <input inputmode="decimal" @bind="loadResistanceText" @bind:event="oninput" @bind:after="Calculate" />
+            </label>
+            <label>
+                Load jX (Ω)
+                <input inputmode="decimal" @bind="loadReactanceText" @bind:event="oninput" @bind:after="Calculate" />
+            </label>
+            <label>
+                Line Z₀ (Ω)
+                <input inputmode="decimal" list="impedance-presets" @bind="lineImpedanceText" @bind:event="oninput" @bind:after="Calculate" />
+            </label>
+        </div>
+        <p class="hint">Z = R + jX. A positive X is inductive, a negative X is capacitive.</p>
+    }
 
     <p class="message">@errorMessage</p>
 
@@ -37,12 +61,17 @@
         Vswr,
         ReturnLoss,
         ReflectionCoefficient,
+        LoadImpedance,
     }
 
     // ---------- Inputs ----------
 
     private InputKind inputKind = InputKind.Vswr;
     private string valueText = "2";
+
+    private string loadResistanceText = "75";
+    private string loadReactanceText = "0";
+    private string lineImpedanceText = "50";
 
     // ---------- Results ----------
 
@@ -64,9 +93,13 @@
     /// When the input kind changes, the current mismatch is written into the input field
     /// in the new kind, so the user does not lose the value. For example, VSWR 2 becomes 9.54243 dB.
     /// </summary>
+    /// <remarks>
+    /// The load impedance keeps its own fields, because many impedances give the same VSWR,
+    /// so there is no single impedance to carry over.
+    /// </remarks>
     private void OnInputKindChanged()
     {
-        if (currentReflection is not null)
+        if (currentReflection is not null && inputKind != InputKind.LoadImpedance)
         {
             double valueInNewKind = inputKind switch
             {
@@ -90,39 +123,95 @@
     {
         ClearResults();
 
+        ReflectionCoefficient? reflection = inputKind == InputKind.LoadImpedance
+            ? TryReadLoadImpedance()
+            : TryReadValue();
+
+        if (reflection is null)
+        {
+            return;
+        }
+
+        currentReflection = reflection;
+        ShowResults(reflection);
+    }
+
+    /// <summary>
+    /// Reads VSWR, return loss or |Γ| from the value field. Returns null and sets the error
+    /// message if the value is not valid.
+    /// </summary>
+    private ReflectionCoefficient? TryReadValue()
+    {
         if (!NumberFormatting.TryParse(valueText, out double value))
         {
             errorMessage = "Please enter a number.";
-            return;
+            return null;
         }
 
         switch (inputKind)
         {
             case InputKind.Vswr when !ReflectionCoefficient.IsValidVswr(value):
                 errorMessage = "The VSWR must be at least 1.";
-                return;
+                return null;
 
             case InputKind.ReturnLoss when !ReflectionCoefficient.IsValidReturnLoss(value):
                 errorMessage = "The return loss must be at least 0 dB.";
-                return;
+                return null;
 
             case InputKind.ReflectionCoefficient when !ReflectionCoefficient.IsValidMagnitude(value):
                 errorMessage = "The reflection coefficient |Γ| must be between 0 and 1.";
-                return;
+                return null;
         }
 
-        currentReflection = inputKind switch
+        return inputKind switch
         {
             InputKind.Vswr => ReflectionCoefficient.FromVswr(value),
             InputKind.ReturnLoss => ReflectionCoefficient.FromReturnLoss(value),
             _ => ReflectionCoefficient.FromMagnitude(value),
         };
-
-        ShowResults(currentReflection);
     }
 
     /// <summary>
-    /// The row that matches the input is highlighted.
+    /// Reads the load Z = R + jX and the line impedance Z₀. Returns null and sets the error
+    /// message if one of them is not valid.
+    /// </summary>
+    private ReflectionCoefficient? TryReadLoadImpedance()
+    {
+        if (!NumberFormatting.TryParse(loadResistanceText, out double loadResistanceOhm)
+            || !ReflectionCoefficient.IsValidLoadResistance(loadResistanceOhm))
+        {
+            errorMessage = "The load resistance R must be a number of at least 0 Ω.";
+            return null;
+        }
+
+        if (!NumberFormatting.TryParse(loadReactanceText, out double loadReactanceOhm)
+            || !double.IsFinite(loadReactanceOhm))
+        {
+            errorMessage = "The load reactance X must be a number. It is 0 for a purely resistive load.";
+            return null;
+        }
+
+        if (!NumberFormatting.TryParse(lineImpedanceText, out double lineImpedanceOhm)
+            || !LevelConverter.IsValidImpedance(lineImpedanceOhm))
+        {
+            errorMessage = "The line impedance Z₀ must be a number greater than zero.";
+            return null;
+        }
+
+        try
+        {
+            return ReflectionCoefficient.FromLoadImpedance(loadResistanceOhm, loadReactanceOhm, lineImpedanceOhm);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            errorMessage = "The impedance is too large to calculate.";
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// The row that matches the input is highlighted. For a load impedance, no row is
+    /// highlighted, because all of them are calculated.
     /// </summary>
     private void ShowResults(ReflectionCoefficient reflection)
     {

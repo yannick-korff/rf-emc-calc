@@ -17,7 +17,7 @@ The following table gives an overview of the six calculators.
 | Field strength and transmit power | Calculates the field strength from the transmit power, the cable loss, the antenna gain and the distance. The reverse direction gives the power that is needed for a target field strength. |
 | Receiver reading → field strength | Corrects the reading of an EMI receiver by the antenna factor, the cable loss, an attenuator and a preamplifier, as it is done for radiated emission measurements. |
 | Antenna factor ↔ gain | Converts between the antenna factor and the antenna gain at a given frequency and impedance. |
-| VSWR ↔ return loss | Calculates VSWR, return loss, reflection coefficient and mismatch loss from one of these values. |
+| VSWR ↔ return loss | Calculates VSWR, return loss, reflection coefficient and mismatch loss from one of these values or from the complex load impedance. |
 
 All results can be copied with a click. A decimal comma is accepted as well as a decimal point.
 
@@ -112,6 +112,14 @@ VSWR, return loss and the magnitude of the reflection coefficient $`|\Gamma|`$ d
 ```
 
 Here, RL is the return loss and ML is the mismatch loss, both in dB.
+
+The reflection coefficient itself follows from the load impedance $`Z = R + jX`$ and the line impedance $`Z_0`$:
+
+```math
+\Gamma = \frac{Z - Z_0}{Z + Z_0}
+```
+
+For a purely resistive load, the VSWR is simply the greater of the two resistances divided by the smaller one, so 25 Ω and 100 Ω on a 50 Ω line both give a VSWR of 2. A reactance always adds to the mismatch, so even 50 + j25 Ω on 50 Ω gives a VSWR of about 1.64.
 
 ## Project structure
 
