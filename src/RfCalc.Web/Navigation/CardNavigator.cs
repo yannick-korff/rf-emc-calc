@@ -5,14 +5,14 @@ using Microsoft.JSInterop;
 namespace RfCalc.Web.Navigation;
 
 /// <summary>
-/// The navigation between the cards: which card is in view, which cards are pinned,
+/// The navigation between the cards: which card is selected, which cards are pinned,
 /// jumping to a card and copying links. The page, the path in the bar and the keyboard
 /// shortcuts all use this one object, so they always agree.
 /// </summary>
 /// <remarks>
 /// The browser parts are direct calls into the browser: localStorage for the pins, the clipboard
-/// and the address without a new history entry. js/navigation.js does the scrolling, and through
-/// NavigationShell it reports the card in view and the pressed keys.
+/// and the address without a new history entry. js/navigation.js does the scrolling and finds the card
+/// at the top of the view, and through NavigationShell it reports the pressed keys.
 /// </remarks>
 public sealed class CardNavigator(IJSRuntime js, NavigationManager navigation)
 {
@@ -24,23 +24,14 @@ public sealed class CardNavigator(IJSRuntime js, NavigationManager navigation)
     private string? currentHash;
 
     /// <summary>
-    /// Raised when another card comes into view, so the path in the bar is drawn again.
-    /// </summary>
-    public event Action? CurrentCardChanged;
-
-    /// <summary>
-    /// The card at the top of the view, or null at the very top of the page.
-    /// </summary>
-    public CardEntry? CurrentCard { get; private set; }
-
-    /// <summary>
-    /// Raised when another card is selected, so its border lights up.
+    /// Raised when another card is selected, so its border lights up and the path in the bar follows.
     /// </summary>
     public event Action? SelectedCardChanged;
 
     /// <summary>
     /// The card that was chosen last: by a link, a jump, the search or a click into it.
-    /// It keeps a green border, and "j" and "l" go on from it. Scrolling does not change it.
+    /// It keeps a green border, the path in the bar shows it, and "j" and "l" go on from it.
+    /// Scrolling does not change it.
     /// </summary>
     public CardEntry? SelectedCard { get; private set; }
 
@@ -53,38 +44,14 @@ public sealed class CardNavigator(IJSRuntime js, NavigationManager navigation)
 
     public bool IsPinned(string cardId) => pinnedIds.Contains(cardId);
 
-    // ---------- Card in view ----------
-
-    /// <summary>
-    /// Called by js/navigation.js while scrolling, with the ID of the card at the top of the view.
-    /// </summary>
-    public void ShowCardInView(string? cardId)
-    {
-        CardEntry? card = CardCatalog.All.FirstOrDefault(entry => entry.Id == cardId);
-
-        if (card == CurrentCard)
-        {
-            return;
-        }
-
-        CurrentCard = card;
-        CurrentCardChanged?.Invoke();
-    }
-
     // ---------- Selecting ----------
 
     /// <summary>
-    /// Selects a card without scrolling, after a click into it or on one of its buttons. The path follows.
+    /// Selects a card without scrolling, after a click into it or on one of its buttons.
     /// </summary>
     public async Task SelectAsync(string cardId)
     {
-        if (!await SelectCardAsync(cardId))
-        {
-            return;
-        }
-
-        ShowCardInView(cardId);
-        await js.InvokeVoidAsync("rfNavigation.markShown", cardId);
+        await SelectCardAsync(cardId);
     }
 
     /// <summary>
@@ -128,9 +95,6 @@ public sealed class CardNavigator(IJSRuntime js, NavigationManager navigation)
         }
 
         JumpCount++;
-
-        // The path shows the target at once, not the cards that pass by while scrolling.
-        ShowCardInView(cardId);
         await js.InvokeVoidAsync("rfNavigation.scrollToCard", cardId);
     }
 
@@ -151,12 +115,12 @@ public sealed class CardNavigator(IJSRuntime js, NavigationManager navigation)
 
     /// <summary>
     /// Jumps to the next card (step 1) or the previous card (step -1) in the order of the page,
-    /// starting from the selected card, or from the card in view if none is selected yet.
+    /// starting from the selected card, or from the card at the top of the view if none is selected yet.
     /// At the very top of the page, the next card is the first one, and there is no previous one.
     /// </summary>
     public async Task JumpByAsync(int step)
     {
-        CardEntry? startCard = SelectedCard ?? CurrentCard;
+        CardEntry? startCard = SelectedCard ?? await FindCardInViewAsync();
 
         if (startCard is null && step < 0)
         {
@@ -168,6 +132,12 @@ public sealed class CardNavigator(IJSRuntime js, NavigationManager navigation)
         int nextIndex = Math.Clamp(index + step, 0, entries.Count - 1);
 
         await JumpToAsync(entries[nextIndex].Id);
+    }
+
+    private async Task<CardEntry?> FindCardInViewAsync()
+    {
+        string? cardId = await js.InvokeAsync<string?>("rfNavigation.cardInView");
+        return CardCatalog.All.FirstOrDefault(entry => entry.Id == cardId);
     }
 
     // ---------- Address and links ----------

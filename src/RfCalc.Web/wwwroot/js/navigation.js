@@ -1,95 +1,13 @@
 /*
  * The parts of the navigation that Blazor cannot do on its own:
- * - finding the card at the top of the view while scrolling,
  * - listening to the keys on the whole page,
- * - scrolling smoothly to a card,
+ * - scrolling smoothly to a card, and finding the card at the top of the view,
  * - keeping the focus inside an open window and giving it back when the window closes.
- * Everything else, like the path, the shortcuts, the pins and the links, is C# in CardNavigator.cs
- * and NavigationShell.razor. This file only reports to it and scrolls.
+ * Everything else, like the selected card, the path, the shortcuts, the pins and the links,
+ * is C# in CardNavigator.cs and NavigationShell.razor.
  */
 window.rfNavigation = (function () {
     let shell = null;
-    let reportedCardId = null;
-
-    // After a jump, the smooth scrolling takes a moment. Until then, the cards that pass by are
-    // not reported, so the path keeps the target of the jump. A check afterwards catches up.
-    const jumpDurationMs = 1000;
-    let jumpEndsAt = 0;
-
-    function slots() {
-        return [...document.querySelectorAll(".card-slot")];
-    }
-
-    function navBarHeight() {
-        return document.querySelector(".nav-bar")?.getBoundingClientRect().height ?? 0;
-    }
-
-    // ---------- Card in view ----------
-
-    /**
-     * The card in view is the one whose top edge is closest below the bar, so the card that was
-     * just scrolled to. With several columns, several cards reach the bar at once, and the one
-     * that starts lowest is the newest. If two start at the same height, the left one counts.
-     *
-     * The card that is already shown stays as long as it is one of them. Otherwise, after a jump,
-     * the path would switch to a neighbor in another column that starts a little lower.
-     */
-    function findCardInView() {
-        const top = navBarHeight() + 8;
-        const candidates = slots().filter(slot => {
-            const rect = slot.getBoundingClientRect();
-            return rect.top <= top + 60 && rect.bottom > top;
-        });
-
-        const shownCard = candidates.find(slot => slot.id === reportedCardId);
-
-        if (shownCard) {
-            return shownCard;
-        }
-
-        candidates.sort((a, b) => {
-            const rectA = a.getBoundingClientRect();
-            const rectB = b.getBoundingClientRect();
-            return (rectB.top - rectA.top) || (rectA.left - rectB.left);
-        });
-
-        return candidates[0] ?? null;
-    }
-
-    // After a jump, the card in view is reported once even if it did not change, see scrollToCard.
-    let isReportForced = false;
-
-    /**
-     * Tells C# which card is in view, but only when it changed. At the very top of the page, there is none.
-     */
-    function reportCardInView() {
-        if (Date.now() < jumpEndsAt) {
-            return;
-        }
-
-        const cardId = window.scrollY < 10 ? null : (findCardInView()?.id ?? null);
-
-        if (cardId !== reportedCardId || isReportForced) {
-            isReportForced = false;
-            reportedCardId = cardId;
-            shell?.invokeMethodAsync("ShowCardInView", cardId);
-        }
-    }
-
-    // Checks at most once per frame while scrolling.
-    let isCheckScheduled = false;
-
-    function scheduleCheck() {
-        if (isCheckScheduled) {
-            return;
-        }
-
-        isCheckScheduled = true;
-        requestAnimationFrame(() => {
-            isCheckScheduled = false;
-            reportCardInView();
-        });
-    }
 
     // ---------- Keys ----------
 
@@ -190,13 +108,7 @@ window.rfNavigation = (function () {
 
     function init(shellReference) {
         shell = shellReference;
-
         document.addEventListener("keydown", onKeyDown);
-        window.addEventListener("scroll", scheduleCheck, { passive: true });
-        window.addEventListener("resize", scheduleCheck);
-
-        // After a reload, the browser may already be scrolled down.
-        scheduleCheck();
     }
 
     /**
@@ -214,25 +126,26 @@ window.rfNavigation = (function () {
         const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
         slot.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
         slot.focus({ preventScroll: true });
-
-        reportedCardId = cardId;
-        jumpEndsAt = Date.now() + jumpDurationMs;
-
-        // After the jump, the card in view is reported again, even if it did not change. If the user
-        // scrolled on during the jump, or a report came in between, C# gets the right card this way.
-        setTimeout(() => {
-            isReportForced = true;
-            scheduleCheck();
-        }, jumpDurationMs + 50);
-
     }
 
     /**
-     * A card was selected by a click into it, so the path shows it. It stays there while it is at the top.
+     * The card at the top of the view, for "j" and "l" before any card was selected.
+     * With several columns, the left one counts. At the very top of the page, there is none.
      */
-    function markShown(cardId) {
-        reportedCardId = cardId;
+    function cardInView() {
+        if (window.scrollY < 10) {
+            return null;
+        }
+
+        const barBottom = document.querySelector(".nav-bar")?.getBoundingClientRect().bottom ?? 0;
+        const visible = [...document.querySelectorAll(".card-slot")]
+            .filter(slot => slot.getBoundingClientRect().bottom > barBottom);
+
+        visible.sort((a, b) => (a.getBoundingClientRect().top - b.getBoundingClientRect().top)
+            || (a.getBoundingClientRect().left - b.getBoundingClientRect().left));
+
+        return visible[0]?.id ?? null;
     }
 
-    return { init, scrollToCard, markShown, rememberFocus, restoreFocus };
+    return { init, scrollToCard, cardInView, rememberFocus, restoreFocus };
 })();

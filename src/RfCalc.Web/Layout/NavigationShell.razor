@@ -4,18 +4,18 @@
 
 @*
     The navigation of the page:
-    - a bar at the top with the path of the card in view (~/rf-emc-calc/filters/lc-filter),
+    - a bar at the top with the path of the selected card (~/rf-emc-calc/filters/lc-filter),
     - a search window, opened with "/" or Ctrl+K,
     - a list of the keyboard shortcuts, opened with "?",
     - a search button and a menu button for touch devices at the bottom right.
-    js/navigation.js only reports the card in view and the pressed keys, everything else happens here.
+    js/navigation.js only reports the pressed keys, everything else happens here.
 *@
 
 <nav class="nav-bar">
     @* The text is written as expressions, so the line breaks between the parts add no spaces to the path. *@
     <span class="nav-path">
         @("~/rf-emc-calc")
-        @if (Navigator.CurrentCard is CardEntry card)
+        @if (Navigator.SelectedCard is CardEntry card)
         {
             @("/")
             <button class="path-link" @onclick="() => JumpToGroup(card.Group)">@card.Group</button>
@@ -136,7 +136,7 @@
 
     protected override void OnInitialized()
     {
-        Navigator.CurrentCardChanged += OnCurrentCardChanged;
+        Navigator.SelectedCardChanged += OnSelectedCardChanged;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -161,18 +161,12 @@
         }
     }
 
-    private void OnCurrentCardChanged()
+    private void OnSelectedCardChanged()
     {
         InvokeAsync(StateHasChanged);
     }
 
     // ---------- Called by js/navigation.js ----------
-
-    [JSInvokable]
-    public void ShowCardInView(string? cardId)
-    {
-        Navigator.ShowCardInView(cardId);
-    }
 
     /// <summary>
     /// The keyboard shortcuts. Esc and Ctrl+K also work in an input field, all other keys only outside of them.
@@ -380,7 +374,7 @@
 
     public void Dispose()
     {
-        Navigator.CurrentCardChanged -= OnCurrentCardChanged;
+        Navigator.SelectedCardChanged -= OnSelectedCardChanged;
         reference?.Dispose();
     }
 }

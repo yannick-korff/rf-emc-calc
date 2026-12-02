@@ -40,7 +40,7 @@ All results can be copied with a click. A decimal comma is accepted as well as a
 
 ### Navigation
 
-The bar at the top shows the path of the card in view, for example `~/rf-emc-calc/filters/lc-filter`. Every card has its own link, like `…/rf-emc-calc/#lc-filter`, which opens the page directly at that card. The buttons at the top right of each card do the following:
+The bar at the top shows the path of the selected card, for example `~/rf-emc-calc/filters/lc-filter`. Every card has its own link, like `…/rf-emc-calc/#lc-filter`, which opens the page directly at that card. The buttons at the top right of each card do the following:
 
 - `link`: Copies the link to the card.
 - `share`: Copies a link that also holds all inputs of the card, for example `…/#lc-filter?type=BandPass&response=Chebyshev&order=3&frequency=433…`. Whoever opens it sees the same calculation. Every input has a name in the link, so old links still work when a card gets a new input. A missing or invalid value keeps the default of the card.
