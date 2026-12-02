@@ -157,19 +157,19 @@
 
         if (inductanceHenry.HasValue)
         {
-            double inductiveReactance = Reactance.OfInductor(frequency, inductanceHenry.Value);
+            double inductiveReactance = Reactance.OfInductorOhm(frequency, inductanceHenry.Value);
             reactanceRows.Add(ResultRow.WithPrefix(inductiveReactance, "Ω", "X_L"));
         }
 
         if (capacitanceFarad.HasValue)
         {
-            double capacitiveReactance = Reactance.OfCapacitor(frequency, capacitanceFarad.Value);
+            double capacitiveReactance = Reactance.OfCapacitorOhm(frequency, capacitanceFarad.Value);
             reactanceRows.Add(ResultRow.WithPrefix(capacitiveReactance, "Ω", "X_C"));
         }
 
         if (inductanceHenry.HasValue && capacitanceFarad.HasValue)
         {
-            double seriesReactance = Reactance.OfSeriesCircuit(frequency, inductanceHenry.Value, capacitanceFarad.Value);
+            double seriesReactance = Reactance.OfSeriesCircuitOhm(frequency, inductanceHenry.Value, capacitanceFarad.Value);
             reactanceRows.Add(ResultRow.WithPrefix(seriesReactance, "Ω", "L + C in series", isHighlighted: true));
         }
     }
@@ -181,7 +181,7 @@
     {
         if (inductanceHenry.HasValue && capacitanceFarad.HasValue)
         {
-            double resonanceHz = Reactance.ResonanceFrequency(inductanceHenry.Value, capacitanceFarad.Value);
+            double resonanceHz = Reactance.ResonanceFrequencyHz(inductanceHenry.Value, capacitanceFarad.Value);
 
             // With L = 0 or C = 0, there is no resonance at any finite frequency.
             string label = double.IsPositiveInfinity(resonanceHz) ? "f₀ (none)" : "f₀";

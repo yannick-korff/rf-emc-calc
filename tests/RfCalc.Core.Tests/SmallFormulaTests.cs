@@ -13,45 +13,45 @@ public class SmallFormulaTests
     [Fact]
     public void OneNanohenryHasAbout0Point63OhmAt100Megahertz()
     {
-        Assert.Equal(0.62832, Reactance.OfInductor(100e6, 1e-9), 1e-5);
+        Assert.Equal(0.62832, Reactance.OfInductorOhm(100e6, 1e-9), 1e-5);
     }
 
     [Fact]
     public void HundredNanofaradHasAbout16MilliohmAt100Megahertz()
     {
-        Assert.Equal(0.0159155, Reactance.OfCapacitor(100e6, 100e-9), 1e-7);
+        Assert.Equal(0.0159155, Reactance.OfCapacitorOhm(100e6, 100e-9), 1e-7);
     }
 
     [Fact]
     public void HundredNanofaradWithOneNanohenryResonatesAtAbout15Point9Megahertz()
     {
-        double resonanceHz = Reactance.ResonanceFrequency(1e-9, 100e-9);
+        double resonanceHz = Reactance.ResonanceFrequencyHz(1e-9, 100e-9);
 
         Assert.Equal(15.9155e6, resonanceHz, 1e2);
-        Assert.Equal(0, Reactance.OfSeriesCircuit(resonanceHz, 1e-9, 100e-9), 1e-12);
+        Assert.Equal(0, Reactance.OfSeriesCircuitOhm(resonanceHz, 1e-9, 100e-9), 1e-12);
     }
 
     [Fact]
     public void AnIdealCapacitorWithoutEslHasNoResonance()
     {
-        Assert.Equal(0, Reactance.OfInductor(100e6, 0), 1e-12);
-        Assert.Equal(Reactance.OfCapacitor(100e6, 100e-9), Reactance.OfSeriesCircuit(100e6, 0, 100e-9), 1e-12);
-        Assert.True(double.IsPositiveInfinity(Reactance.ResonanceFrequency(0, 100e-9)));
+        Assert.Equal(0, Reactance.OfInductorOhm(100e6, 0), 1e-12);
+        Assert.Equal(Reactance.OfCapacitorOhm(100e6, 100e-9), Reactance.OfSeriesCircuitOhm(100e6, 0, 100e-9), 1e-12);
+        Assert.True(double.IsPositiveInfinity(Reactance.ResonanceFrequencyHz(0, 100e-9)));
     }
 
     [Fact]
     public void ZeroCapacitanceIsAnOpenCircuit()
     {
-        Assert.True(double.IsPositiveInfinity(Reactance.OfCapacitor(100e6, 0)));
-        Assert.True(double.IsPositiveInfinity(Reactance.OfSeriesCircuit(100e6, 1e-9, 0)));
-        Assert.True(double.IsPositiveInfinity(Reactance.ResonanceFrequency(1e-9, 0)));
+        Assert.True(double.IsPositiveInfinity(Reactance.OfCapacitorOhm(100e6, 0)));
+        Assert.True(double.IsPositiveInfinity(Reactance.OfSeriesCircuitOhm(100e6, 1e-9, 0)));
+        Assert.True(double.IsPositiveInfinity(Reactance.ResonanceFrequencyHz(1e-9, 0)));
     }
 
     [Fact]
     public void NegativeValuesAreRejected()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => Reactance.OfCapacitor(100e6, -1e-9));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Reactance.OfInductor(100e6, -1e-9));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Reactance.OfCapacitorOhm(100e6, -1e-9));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Reactance.OfInductorOhm(100e6, -1e-9));
     }
 
     // ---------- Rise time and bandwidth ----------
@@ -59,14 +59,14 @@ public class SmallFormulaTests
     [Fact]
     public void OneNanosecondRiseTimeNeedsAbout350MegahertzBandwidth()
     {
-        Assert.Equal(349.70e6, RiseTime.BandwidthFromRiseTime(1e-9), 1e4);
-        Assert.Equal(500e6, RiseTime.KneeFrequency(1e-9), 1e-3);
+        Assert.Equal(349.70e6, RiseTime.BandwidthHzFromRiseTime(1e-9), 1e4);
+        Assert.Equal(500e6, RiseTime.KneeFrequencyHz(1e-9), 1e-3);
     }
 
     [Fact]
     public void A200MegahertzScopeHasAboutOnePoint75NanosecondRiseTime()
     {
-        Assert.Equal(1.7485e-9, RiseTime.RiseTimeFromBandwidth(200e6), 1e-13);
+        Assert.Equal(1.7485e-9, RiseTime.RiseTimeSecondFromBandwidth(200e6), 1e-13);
     }
 
     // ---------- Free-space path loss ----------
@@ -96,13 +96,13 @@ public class SmallFormulaTests
     [Fact]
     public void OneMeterInFreeSpaceTakesAbout3Point34Nanoseconds()
     {
-        Assert.Equal(3.33564e-9, PropagationDelay.InFreeSpace(1), 1e-14);
+        Assert.Equal(3.33564e-9, PropagationDelay.InFreeSpaceSecond(1), 1e-14);
     }
 
     [Fact]
     public void OneMeterOfSolidPeCableTakesAboutFiveNanoseconds()
     {
-        Assert.Equal(5.05400e-9, PropagationDelay.InCable(1, 0.66), 1e-13);
+        Assert.Equal(5.05400e-9, PropagationDelay.InCableSecond(1, 0.66), 1e-13);
     }
 
     // ---------- Far-field distance ----------
@@ -110,17 +110,17 @@ public class SmallFormulaTests
     [Fact]
     public void AOneMeterAntennaAtOneGigahertzHasAFraunhoferDistanceOfAbout6Point7Meter()
     {
-        double wavelength = Wavelength.InFreeSpace(1e9);
+        double wavelength = Wavelength.InFreeSpaceMeter(1e9);
 
-        Assert.Equal(6.6713, FarField.FraunhoferDistance(1, wavelength), 1e-4);
-        Assert.Equal(6.6713, FarField.FarFieldStartDistance(1, wavelength), 1e-4);
+        Assert.Equal(6.6713, FarField.FraunhoferDistanceMeter(1, wavelength), 1e-4);
+        Assert.Equal(6.6713, FarField.FarFieldStartDistanceMeter(1, wavelength), 1e-4);
     }
 
     [Fact]
     public void ForASmallAntennaTheFarFieldStartsAtOneWavelength()
     {
-        double wavelength = Wavelength.InFreeSpace(100e6);
+        double wavelength = Wavelength.InFreeSpaceMeter(100e6);
 
-        Assert.Equal(wavelength, FarField.FarFieldStartDistance(0.1, wavelength), 1e-12);
+        Assert.Equal(wavelength, FarField.FarFieldStartDistanceMeter(0.1, wavelength), 1e-12);
     }
 }

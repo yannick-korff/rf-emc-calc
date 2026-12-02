@@ -205,7 +205,7 @@
             return null;
         }
 
-        double exactFarad = RcFilter.CapacitanceForCorner(cornerHz, resistanceOhm);
+        double exactFarad = RcFilter.CapacitanceFaradForCorner(cornerHz, resistanceOhm);
         double standardFarad = StandardValue.Nearest(exactFarad, series);
         double realCornerHz = RcFilter.CornerFrequencyHz(resistanceOhm, standardFarad);
 

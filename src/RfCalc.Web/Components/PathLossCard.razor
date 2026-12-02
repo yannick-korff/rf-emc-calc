@@ -92,7 +92,7 @@
                 inputs.TransmitPowerDbm, inputs.TransmitGainDbi, inputs.ReceiveGainDbi, pathLossDb);
 
             lossRows.Add(ResultRow.InDecibel(pathLossDb, "dB", "FSPL", isHighlighted: true));
-            lossRows.Add(ResultRow.WithPrefix(Wavelength.InFreeSpace(inputs.FrequencyHz), "m", "λ"));
+            lossRows.Add(ResultRow.WithPrefix(Wavelength.InFreeSpaceMeter(inputs.FrequencyHz), "m", "λ"));
 
             receivedRows.Add(ResultRow.InDecibel(receivedPowerDbm, "dBm"));
             receivedRows.Add(ResultRow.WithPrefix(LevelConverter.ToWatts(receivedPowerDbm, LevelUnit.DecibelMilliwatt), "W"));
@@ -147,7 +147,7 @@
     {
         if (FarField.GetFieldRegion(distanceMeter, frequencyHz) != FieldRegion.FarField)
         {
-            string wavelength = NumberFormatting.Format(Wavelength.InFreeSpace(frequencyHz), Scale.Linear);
+            string wavelength = NumberFormatting.Format(Wavelength.InFreeSpaceMeter(frequencyHz), Scale.Linear);
             warningMessage = $"The distance is below λ ({wavelength} m). The formula only applies in the far field.";
         }
     }

@@ -1,9 +1,10 @@
 @implements IShareableCard
 
 <p class="hint">
-    Below λ/2π, the reactive near field dominates. The far field starts beyond one wavelength
-    and beyond the Fraunhofer distance 2·D²/λ, where D is the largest dimension of the antenna.
-    For large antennas at high frequencies, 2·D²/λ decides.
+    In the reactive near field, energy is stored in the field and swings back and forth, mostly in E for a
+    short dipole and in H for a loop. It reaches λ/2π for a small antenna and about 0.62·√(D³/λ) for a large one,
+    where D is the largest dimension of the antenna. The far field starts beyond one wavelength and beyond
+    the Fraunhofer distance 2·D²/λ. For large antennas at high frequencies, 2·D²/λ decides.
 </p>
 
 <div class="input-row">
@@ -34,7 +35,8 @@
         <ResultGroup Title="Limits" Rows="limitRows" />
     </div>
 
-    <FieldRegionChart WavelengthMeter="chartWavelengthMeter" FarFieldStartMeter="chartFarFieldStartMeter" DistanceMeter="chartDistanceMeter" />
+    <FieldRegionChart WavelengthMeter="chartWavelengthMeter" ReactiveLimitMeter="chartReactiveLimitMeter" ReactiveLabel="@chartReactiveLabel"
+                  FarFieldStartMeter="chartFarFieldStartMeter" DistanceMeter="chartDistanceMeter" />
 
     @if (regionText is not null)
     {
@@ -60,6 +62,8 @@
 
     // The last valid limits and the optional distance, for the chart of the field regions.
     private double chartWavelengthMeter;
+    private double chartReactiveLimitMeter;
+    private string chartReactiveLabel = "λ/2π";
     private double chartFarFieldStartMeter;
     private double? chartDistanceMeter;
 
@@ -86,18 +90,24 @@
         {
             double frequencyHz = UnitOption.ToSi(frequency, frequencyUnit, UnitOption.Frequency);
             double antennaSizeMeter = UnitOption.ToSi(antennaSize, antennaSizeUnit, UnitOption.Length);
-            double wavelengthMeter = Wavelength.InFreeSpace(frequencyHz);
+            double wavelengthMeter = Wavelength.InFreeSpaceMeter(frequencyHz);
 
-            double reactiveLimit = FarField.ReactiveNearFieldLimit(wavelengthMeter);
-            double fraunhoferDistance = FarField.FraunhoferDistance(antennaSizeMeter, wavelengthMeter);
-            double farFieldStart = FarField.FarFieldStartDistance(antennaSizeMeter, wavelengthMeter);
+            double reactiveLimit = FarField.ReactiveNearFieldLimitMeter(antennaSizeMeter, wavelengthMeter);
+            double fraunhoferDistance = FarField.FraunhoferDistanceMeter(antennaSizeMeter, wavelengthMeter);
+            double farFieldStart = FarField.FarFieldStartDistanceMeter(antennaSizeMeter, wavelengthMeter);
 
-            limitRows.Add(ResultRow.WithPrefix(reactiveLimit, "m", "λ/2π"));
+            // A large antenna has a larger reactive near field than λ/2π, so the label names the formula that decides.
+            bool isLargeAntenna = reactiveLimit > FarField.ReactiveNearFieldLimitMeter(wavelengthMeter);
+            string reactiveLabel = isLargeAntenna ? "0.62·√(D³/λ)" : "λ/2π";
+
+            limitRows.Add(ResultRow.WithPrefix(reactiveLimit, "m", $"Reactive to {reactiveLabel}"));
             limitRows.Add(ResultRow.WithPrefix(wavelengthMeter, "m", "λ"));
             limitRows.Add(ResultRow.WithPrefix(fraunhoferDistance, "m", "2·D²/λ"));
             limitRows.Add(ResultRow.WithPrefix(farFieldStart, "m", "Far field from", isHighlighted: true));
 
             chartWavelengthMeter = wavelengthMeter;
+            chartReactiveLimitMeter = reactiveLimit;
+            chartReactiveLabel = reactiveLabel;
             chartFarFieldStartMeter = farFieldStart;
 
             DescribeDistance(reactiveLimit, farFieldStart);

@@ -36,7 +36,7 @@ public static class ThermalNoise
     /// <summary>
     /// The noise power in the bandwidth without the noise of the receiver, k·T·B in dBm.
     /// </summary>
-    public static double ThermalNoiseDbm(double bandwidthHz)
+    public static double PowerDbm(double bandwidthHz)
     {
         Guard.Positive(bandwidthHz);
         return DensityDbmPerHz + Decibel.FromPowerRatio(bandwidthHz);
@@ -48,7 +48,7 @@ public static class ThermalNoise
     public static double NoiseFloorDbm(double bandwidthHz, double noiseFigureDb)
     {
         Guard.NotNegative(noiseFigureDb);
-        return ThermalNoiseDbm(bandwidthHz) + noiseFigureDb;
+        return PowerDbm(bandwidthHz) + noiseFigureDb;
     }
 
     /// <summary>

@@ -7,7 +7,7 @@ public class FarFieldTests
     [Fact]
     public void OneWattIsotropicAt1MeterGivesTheSquareRootOf30VoltPerMeter()
     {
-        double field = FarField.ElectricFieldStrength(eirpWatt: 1, distanceMeter: 1);
+        double field = FarField.ElectricFieldStrengthVoltPerMeter(eirpWatt: 1, distanceMeter: 1);
 
         Assert.Equal(Math.Sqrt(30), field, 1e-9);
     }
@@ -15,8 +15,8 @@ public class FarFieldTests
     [Fact]
     public void TenWattWith6DbiAt3MeterGivesAbout11Point52VoltPerMeter()
     {
-        double eirp = FarField.EffectiveIsotropicRadiatedPower(10, gainDbi: 6);
-        double field = FarField.ElectricFieldStrength(eirp, distanceMeter: 3);
+        double eirp = FarField.EffectiveIsotropicRadiatedPowerWatt(10, gainDbi: 6);
+        double field = FarField.ElectricFieldStrengthVoltPerMeter(eirp, distanceMeter: 3);
 
         Assert.Equal(39.811, eirp, 0.001);
         Assert.Equal(11.520, field, 0.001);
@@ -26,30 +26,30 @@ public class FarFieldTests
     public void TenVoltPerMeterAt3MeterNeeds30WattEirp()
     {
         // EIRP = (E · d)² / 30 = (10 · 3)² / 30
-        Assert.Equal(30, FarField.RequiredEirp(10, 3), 1e-9);
+        Assert.Equal(30, FarField.RequiredEirpWatt(10, 3), 1e-9);
     }
 
     [Fact]
     public void RequiredEirpIsTheReverseOfTheFieldStrength()
     {
-        double eirp = FarField.RequiredEirp(electricFieldVoltPerMeter: 3, distanceMeter: 1);
+        double eirp = FarField.RequiredEirpWatt(electricFieldVoltPerMeter: 3, distanceMeter: 1);
 
-        Assert.Equal(3, FarField.ElectricFieldStrength(eirp, 1), 1e-12);
+        Assert.Equal(3, FarField.ElectricFieldStrengthVoltPerMeter(eirp, 1), 1e-12);
     }
 
     [Fact]
     public void AntennaInputPowerIsTheReverseOfTheEirp()
     {
-        double eirp = FarField.EffectiveIsotropicRadiatedPower(10, gainDbi: 6);
+        double eirp = FarField.EffectiveIsotropicRadiatedPowerWatt(10, gainDbi: 6);
 
-        Assert.Equal(10, FarField.AntennaInputPowerForEirp(eirp, gainDbi: 6), 1e-12);
+        Assert.Equal(10, FarField.AntennaInputPowerForEirpWatt(eirp, gainDbi: 6), 1e-12);
     }
 
     [Fact]
     public void DoublingTheDistanceHalvesTheFieldStrength()
     {
-        double near = FarField.ElectricFieldStrength(5, 2);
-        double far = FarField.ElectricFieldStrength(5, 4);
+        double near = FarField.ElectricFieldStrengthVoltPerMeter(5, 2);
+        double far = FarField.ElectricFieldStrengthVoltPerMeter(5, 4);
 
         Assert.Equal(near / 2, far, 1e-12);
     }
@@ -57,8 +57,8 @@ public class FarFieldTests
     [Fact]
     public void PowerDensityAndFieldStrengthMatchTheFreeSpaceImpedance()
     {
-        double powerDensity = FarField.PowerDensity(1, 1);
-        double field = FarField.ElectricFieldStrength(1, 1);
+        double powerDensity = FarField.PowerDensityWattPerSquareMeter(1, 1);
+        double field = FarField.ElectricFieldStrengthVoltPerMeter(1, 1);
 
         Assert.Equal(1 / (4 * Math.PI), powerDensity, 1e-12);
         Assert.Equal(field * field / PhysicalConstants.FreeSpaceImpedance, powerDensity, 1e-12);
@@ -67,7 +67,7 @@ public class FarFieldTests
     [Fact]
     public void OneVoltPerMeterCorrespondsToAbout2Point65MilliamperePerMeter()
     {
-        Assert.Equal(2.6526e-3, FarField.MagneticFieldStrength(1), 1e-7);
+        Assert.Equal(2.6526e-3, FarField.MagneticFieldStrengthAmperePerMeter(1), 1e-7);
     }
 
     [Fact]
@@ -81,7 +81,7 @@ public class FarFieldTests
     public void TheMagneticFieldLevelIs51Point53DecibelBelowTheElectricFieldLevel()
     {
         double electricField = FieldLevel.FromDecibelMicrovoltPerMeter(100);
-        double magneticField = FarField.MagneticFieldStrength(electricField);
+        double magneticField = FarField.MagneticFieldStrengthAmperePerMeter(electricField);
 
         Assert.Equal(48.47, FieldLevel.ToDecibelMicroamperePerMeter(magneticField), 0.01);
     }
@@ -101,7 +101,7 @@ public class FarFieldTests
     [InlineData(-3)]
     public void DistancesThatAreNotPositiveAreRejected(double distanceMeter)
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => FarField.ElectricFieldStrength(1, distanceMeter));
+        Assert.Throws<ArgumentOutOfRangeException>(() => FarField.ElectricFieldStrengthVoltPerMeter(1, distanceMeter));
     }
 
     [Fact]
@@ -122,5 +122,21 @@ public class FarFieldTests
     public void ToWattsOnlyAcceptsPowerUnits()
     {
         Assert.Throws<ArgumentException>(() => LevelConverter.ToWatts(1, LevelUnit.Volt));
+    }
+
+    [Fact]
+    public void ASmallAntennaHasItsReactiveNearFieldUpToLambdaOverTwoPi()
+    {
+        // 1 cm at λ = 1 m is small, so λ/2π = 0.159 m decides.
+        Assert.Equal(1 / (2 * Math.PI), FarField.ReactiveNearFieldLimitMeter(0.01, 1), 1e-12);
+    }
+
+    [Fact]
+    public void ALargeAntennaHasALargerReactiveNearField()
+    {
+        // D = 1 m at 1 GHz (λ = 0.3 m): 0.62 · √(1 / 0.3) = 1.132 m instead of λ/2π = 4.8 cm.
+        double wavelengthMeter = PhysicalConstants.SpeedOfLight / 1e9;
+
+        Assert.Equal(1.1324, FarField.ReactiveNearFieldLimitMeter(1, wavelengthMeter), 1e-3);
     }
 }

@@ -1,6 +1,6 @@
 @*
     A logarithmic distance axis with the three field regions around an antenna:
-    reactive near field up to λ/2π, radiating near field up to the start of the far field,
+    reactive near field up to its limit, radiating near field up to the start of the far field,
     and the far field beyond it. An optional distance is marked, so its region can be seen at a glance.
 *@
 
@@ -50,6 +50,18 @@
     public double WavelengthMeter { get; set; }
 
     /// <summary>
+    /// The outer limit of the reactive near field: λ/2π for a small antenna, about 0.62·√(D³/λ) for a large one.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public double ReactiveLimitMeter { get; set; }
+
+    /// <summary>
+    /// The formula that decides the reactive limit, shown above it, for example "λ/2π".
+    /// </summary>
+    [Parameter]
+    public string ReactiveLabel { get; set; } = "λ/2π";
+
+    /// <summary>
     /// Where the far field starts: the larger of λ and the Fraunhofer distance 2·D²/λ.
     /// </summary>
     [Parameter, EditorRequired]
@@ -89,7 +101,7 @@
 
     protected override void OnParametersSet()
     {
-        double reactiveLimit = FarField.ReactiveNearFieldLimit(WavelengthMeter);
+        double reactiveLimit = ReactiveLimitMeter;
 
         ChooseAxis(reactiveLimit);
         isDrawable = double.IsFinite(lowestDecade) && double.IsFinite(highestDecade);
@@ -106,15 +118,19 @@
             new Zone(X(FarFieldStartMeter), Width - Right, "far field", "region-far"),
         ];
 
-        limits = [new Limit(X(reactiveLimit), "λ/2π")];
+        limits = [new Limit(X(reactiveLimit), ReactiveLabel)];
 
-        // λ only gets its own label if it is clearly below the start of the far field,
-        // otherwise the two labels would overlap.
+        // λ only gets its own label if it is clearly below the start of the far field, otherwise the two
+        // labels would overlap. For a large antenna, λ lies inside the reactive near field and says nothing there.
         bool isFraunhoferDistanceDeciding = FarFieldStartMeter > 2 * WavelengthMeter;
 
         if (isFraunhoferDistanceDeciding)
         {
-            limits.Add(new Limit(X(WavelengthMeter), "λ"));
+            if (WavelengthMeter > reactiveLimit)
+            {
+                limits.Add(new Limit(X(WavelengthMeter), "λ"));
+            }
+
             limits.Add(new Limit(X(FarFieldStartMeter), "2D²/λ"));
         }
         else
@@ -127,7 +143,7 @@
     }
 
     /// <summary>
-    /// The axis covers whole decades from below λ/2π, or the distance if it is smaller,
+    /// The axis covers whole decades from below the reactive limit, or the distance if it is smaller,
     /// up to beyond the start of the far field, or the distance if it is larger.
     /// </summary>
     private void ChooseAxis(double reactiveLimitMeter)

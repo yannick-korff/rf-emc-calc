@@ -169,7 +169,7 @@
 
         perMeterRows.Add(ResultRow.WithPrefix(CoaxialLine.CapacitancePerMeterFarad(impedanceOhm, permittivity), "F/m", "C'"));
         perMeterRows.Add(ResultRow.WithPrefix(CoaxialLine.InductancePerMeterHenry(impedanceOhm, permittivity), "H/m", "L'"));
-        perMeterRows.Add(ResultRow.WithPrefix(PropagationDelay.InCable(1, velocityFactor), "s/m", "Delay"));
+        perMeterRows.Add(ResultRow.WithPrefix(PropagationDelay.InCableSecond(1, velocityFactor), "s/m", "Delay"));
         perMeterRows.Add(ResultRow.Linear(velocityFactor, "", "VF"));
     }
 

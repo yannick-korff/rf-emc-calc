@@ -83,7 +83,7 @@
     /// <summary>
     /// Only used when there is a series circuit, so both L and C are given and greater than zero.
     /// </summary>
-    private double ResonanceHz => Reactance.ResonanceFrequency(InductanceHenry!.Value, CapacitanceFarad!.Value);
+    private double ResonanceHz => Reactance.ResonanceFrequencyHz(InductanceHenry!.Value, CapacitanceFarad!.Value);
 
     private bool canDraw;
     private FrequencyChartScale scale = null!;
@@ -146,14 +146,14 @@
 
         if (HasInductor)
         {
-            impedanceDecades.Add(Math.Log10(Reactance.OfInductor(lowestFrequencyHz, InductanceHenry!.Value)));
-            impedanceDecades.Add(Math.Log10(Reactance.OfInductor(highestFrequencyHz, InductanceHenry!.Value)));
+            impedanceDecades.Add(Math.Log10(Reactance.OfInductorOhm(lowestFrequencyHz, InductanceHenry!.Value)));
+            impedanceDecades.Add(Math.Log10(Reactance.OfInductorOhm(highestFrequencyHz, InductanceHenry!.Value)));
         }
 
         if (HasCapacitor)
         {
-            impedanceDecades.Add(Math.Log10(Reactance.OfCapacitor(lowestFrequencyHz, CapacitanceFarad!.Value)));
-            impedanceDecades.Add(Math.Log10(Reactance.OfCapacitor(highestFrequencyHz, CapacitanceFarad!.Value)));
+            impedanceDecades.Add(Math.Log10(Reactance.OfCapacitorOhm(lowestFrequencyHz, CapacitanceFarad!.Value)));
+            impedanceDecades.Add(Math.Log10(Reactance.OfCapacitorOhm(highestFrequencyHz, CapacitanceFarad!.Value)));
         }
 
         double top = Math.Ceiling(impedanceDecades.Max());
@@ -175,15 +175,15 @@
         double[] ends = [scale.LowestFrequencyHz, scale.HighestFrequencyHz];
 
         inductorPoints = HasInductor
-            ? ToPoints(ends, frequencyHz => Reactance.OfInductor(frequencyHz, InductanceHenry!.Value))
+            ? ToPoints(ends, frequencyHz => Reactance.OfInductorOhm(frequencyHz, InductanceHenry!.Value))
             : "";
 
         capacitorPoints = HasCapacitor
-            ? ToPoints(ends, frequencyHz => Reactance.OfCapacitor(frequencyHz, CapacitanceFarad!.Value))
+            ? ToPoints(ends, frequencyHz => Reactance.OfCapacitorOhm(frequencyHz, CapacitanceFarad!.Value))
             : "";
 
         seriesPoints = HasSeriesCircuit
-            ? ToPoints(SeriesFrequencies(), frequencyHz => Reactance.OfSeriesCircuit(frequencyHz, InductanceHenry!.Value, CapacitanceFarad!.Value))
+            ? ToPoints(SeriesFrequencies(), frequencyHz => Reactance.OfSeriesCircuitOhm(frequencyHz, InductanceHenry!.Value, CapacitanceFarad!.Value))
             : "";
     }
 
@@ -211,10 +211,10 @@
         }
 
         double impedanceOhm = HasSeriesCircuit
-            ? Reactance.OfSeriesCircuit(frequencyHz, InductanceHenry!.Value, CapacitanceFarad!.Value)
+            ? Reactance.OfSeriesCircuitOhm(frequencyHz, InductanceHenry!.Value, CapacitanceFarad!.Value)
             : HasInductor
-                ? Reactance.OfInductor(frequencyHz, InductanceHenry!.Value)
-                : Reactance.OfCapacitor(frequencyHz, CapacitanceFarad!.Value);
+                ? Reactance.OfInductorOhm(frequencyHz, InductanceHenry!.Value)
+                : Reactance.OfCapacitorOhm(frequencyHz, CapacitanceFarad!.Value);
 
         dot = (scale.X(frequencyHz), ImpedanceY(impedanceOhm));
     }

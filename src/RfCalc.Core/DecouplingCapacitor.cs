@@ -28,11 +28,11 @@ public sealed class DecouplingCapacitor
 
     public double EsrOhm { get; }
 
-    public double SelfResonanceHz => Reactance.ResonanceFrequency(EslHenry, CapacitanceFarad);
+    public double SelfResonanceHz => Reactance.ResonanceFrequencyHz(EslHenry, CapacitanceFarad);
 
     public Complex Impedance(double frequencyHz)
     {
-        double reactance = Reactance.OfInductor(frequencyHz, EslHenry) - Reactance.OfCapacitor(frequencyHz, CapacitanceFarad);
+        double reactance = Reactance.OfInductorOhm(frequencyHz, EslHenry) - Reactance.OfCapacitorOhm(frequencyHz, CapacitanceFarad);
         return new Complex(EsrOhm, reactance);
     }
 }

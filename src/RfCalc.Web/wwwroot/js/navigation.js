@@ -200,7 +200,7 @@ window.rfNavigation = (function () {
     }
 
     /**
-     * Scrolls to a card and lets its border light up for a moment, so the eye finds it.
+     * Scrolls to a card. Its green border as the selected card comes from Home.razor.
      * The card also gets the focus, so the Tab key continues in this card and not at the old place.
      * With "reduce motion" set in the system, the page jumps instead of scrolling smoothly.
      */
@@ -225,9 +225,14 @@ window.rfNavigation = (function () {
             scheduleCheck();
         }, jumpDurationMs + 50);
 
-        slot.classList.add("flash");
-        setTimeout(() => slot.classList.remove("flash"), 1200);
     }
 
-    return { init, scrollToCard, rememberFocus, restoreFocus };
+    /**
+     * A card was selected by a click into it, so the path shows it. It stays there while it is at the top.
+     */
+    function markShown(cardId) {
+        reportedCardId = cardId;
+    }
+
+    return { init, scrollToCard, markShown, rememberFocus, restoreFocus };
 })();

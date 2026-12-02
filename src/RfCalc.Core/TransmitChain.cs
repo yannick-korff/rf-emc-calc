@@ -41,7 +41,7 @@ public sealed class TransmitChain
         Guard.Finite(cableLossDb);
 
         double antennaInputPower = transmitPowerWatt / Decibel.ToPowerRatio(cableLossDb);
-        double eirp = FarField.EffectiveIsotropicRadiatedPower(antennaInputPower, gainDbi);
+        double eirp = FarField.EffectiveIsotropicRadiatedPowerWatt(antennaInputPower, gainDbi);
 
         return Create(transmitPowerWatt, antennaInputPower, eirp, distanceMeter);
     }
@@ -50,8 +50,8 @@ public sealed class TransmitChain
     {
         Guard.Finite(cableLossDb);
 
-        double eirp = FarField.RequiredEirp(electricFieldVoltPerMeter, distanceMeter);
-        double antennaInputPower = FarField.AntennaInputPowerForEirp(eirp, gainDbi);
+        double eirp = FarField.RequiredEirpWatt(electricFieldVoltPerMeter, distanceMeter);
+        double antennaInputPower = FarField.AntennaInputPowerForEirpWatt(eirp, gainDbi);
         double transmitPower = antennaInputPower * Decibel.ToPowerRatio(cableLossDb);
 
         return Create(transmitPower, antennaInputPower, eirp, distanceMeter);
@@ -59,7 +59,7 @@ public sealed class TransmitChain
 
     private static TransmitChain Create(double transmitPowerWatt, double antennaInputPowerWatt, double eirpWatt, double distanceMeter)
     {
-        double electricField = FarField.ElectricFieldStrength(eirpWatt, distanceMeter);
+        double electricField = FarField.ElectricFieldStrengthVoltPerMeter(eirpWatt, distanceMeter);
 
         return new TransmitChain
         {
@@ -68,8 +68,8 @@ public sealed class TransmitChain
             EirpWatt = eirpWatt,
             ErpWatt = eirpWatt / Decibel.ToPowerRatio(AntennaGain.DipoleGainDbi),
             ElectricFieldVoltPerMeter = electricField,
-            MagneticFieldAmperePerMeter = FarField.MagneticFieldStrength(electricField),
-            PowerDensityWattPerSquareMeter = FarField.PowerDensity(eirpWatt, distanceMeter),
+            MagneticFieldAmperePerMeter = FarField.MagneticFieldStrengthAmperePerMeter(electricField),
+            PowerDensityWattPerSquareMeter = FarField.PowerDensityWattPerSquareMeter(eirpWatt, distanceMeter),
         };
     }
 }

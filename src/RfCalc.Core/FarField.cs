@@ -16,7 +16,7 @@ public static class FarField
     /// The effective isotropic radiated power (EIRP) is the power that an isotropic
     /// antenna would need to produce the same field in the main direction.
     /// </summary>
-    public static double EffectiveIsotropicRadiatedPower(double antennaInputPowerWatt, double gainDbi)
+    public static double EffectiveIsotropicRadiatedPowerWatt(double antennaInputPowerWatt, double gainDbi)
     {
         Guard.Positive(antennaInputPowerWatt);
         Guard.Finite(gainDbi);
@@ -26,9 +26,9 @@ public static class FarField
 
     /// <summary>
     /// The power at the antenna input that is needed for the given EIRP.
-    /// This is the reverse of <see cref="EffectiveIsotropicRadiatedPower"/>.
+    /// This is the reverse of <see cref="EffectiveIsotropicRadiatedPowerWatt"/>.
     /// </summary>
-    public static double AntennaInputPowerForEirp(double eirpWatt, double gainDbi)
+    public static double AntennaInputPowerForEirpWatt(double eirpWatt, double gainDbi)
     {
         Guard.Positive(eirpWatt);
         Guard.Finite(gainDbi);
@@ -36,7 +36,7 @@ public static class FarField
         return eirpWatt / Decibel.ToPowerRatio(gainDbi);
     }
 
-    public static double PowerDensity(double eirpWatt, double distanceMeter)
+    public static double PowerDensityWattPerSquareMeter(double eirpWatt, double distanceMeter)
     {
         Guard.Positive(eirpWatt);
         Guard.Positive(distanceMeter);
@@ -44,9 +44,9 @@ public static class FarField
         return eirpWatt / (4 * Math.PI * distanceMeter * distanceMeter);
     }
 
-    public static double ElectricFieldStrength(double eirpWatt, double distanceMeter)
+    public static double ElectricFieldStrengthVoltPerMeter(double eirpWatt, double distanceMeter)
     {
-        double powerDensity = PowerDensity(eirpWatt, distanceMeter);
+        double powerDensity = PowerDensityWattPerSquareMeter(eirpWatt, distanceMeter);
 
         // S = E² / Z₀
         return Math.Sqrt(powerDensity * PhysicalConstants.FreeSpaceImpedance);
@@ -54,9 +54,9 @@ public static class FarField
 
     /// <summary>
     /// The EIRP that is needed for a target field strength at the given distance.
-    /// This is the reverse of <see cref="ElectricFieldStrength"/>: EIRP = (E · d)² / 30.
+    /// This is the reverse of <see cref="ElectricFieldStrengthVoltPerMeter"/>: EIRP = (E · d)² / 30.
     /// </summary>
-    public static double RequiredEirp(double electricFieldVoltPerMeter, double distanceMeter)
+    public static double RequiredEirpWatt(double electricFieldVoltPerMeter, double distanceMeter)
     {
         Guard.Positive(electricFieldVoltPerMeter);
         Guard.Positive(distanceMeter);
@@ -68,7 +68,7 @@ public static class FarField
     /// <summary>
     /// In the far field, E and H are linked by the free-space impedance: H = E / Z₀.
     /// </summary>
-    public static double MagneticFieldStrength(double electricFieldVoltPerMeter)
+    public static double MagneticFieldStrengthAmperePerMeter(double electricFieldVoltPerMeter)
     {
         Guard.Positive(electricFieldVoltPerMeter);
 
@@ -82,9 +82,9 @@ public static class FarField
     public static FieldRegion GetFieldRegion(double distanceMeter, double frequencyHz)
     {
         Guard.Positive(distanceMeter);
-        double wavelength = Wavelength.InFreeSpace(frequencyHz);
+        double wavelength = Wavelength.InFreeSpaceMeter(frequencyHz);
 
-        if (distanceMeter < ReactiveNearFieldLimit(wavelength))
+        if (distanceMeter < ReactiveNearFieldLimitMeter(wavelength))
         {
             return FieldRegion.ReactiveNearField;
         }
@@ -98,11 +98,30 @@ public static class FarField
     }
 
     /// <summary>
-    /// Below λ/2π, the reactive near field dominates.
+    /// The outer limit λ/2π of the reactive near field of a small antenna.
     /// </summary>
-    public static double ReactiveNearFieldLimit(double wavelengthMeter)
+    public static double ReactiveNearFieldLimitMeter(double wavelengthMeter)
     {
         return wavelengthMeter / (2 * Math.PI);
+    }
+
+    /// <summary>
+    /// The outer limit of the reactive near field of an antenna with the largest dimension D.
+    /// </summary>
+    /// <remarks>
+    /// In the reactive near field, energy is stored in the field and swings back and forth, mostly in E
+    /// for a short dipole and mostly in H for a loop. For a small antenna, this region ends at λ/2π.
+    /// For an antenna that is large compared to λ, it reaches farther, to about 0.62·√(D³/λ)
+    /// (Balanis, Antenna Theory). The larger of both is used, so the limit grows smoothly from
+    /// small to large antennas.
+    /// </remarks>
+    public static double ReactiveNearFieldLimitMeter(double antennaSizeMeter, double wavelengthMeter)
+    {
+        Guard.Positive(antennaSizeMeter);
+        Guard.Positive(wavelengthMeter);
+
+        double largeAntennaLimit = 0.62 * Math.Sqrt(antennaSizeMeter * antennaSizeMeter * antennaSizeMeter / wavelengthMeter);
+        return Math.Max(ReactiveNearFieldLimitMeter(wavelengthMeter), largeAntennaLimit);
     }
 
     /// <summary>
@@ -110,7 +129,7 @@ public static class FarField
     /// Beyond it, the path differences from the different parts of the antenna are small enough
     /// (below λ/16), so the antenna looks like a point source.
     /// </summary>
-    public static double FraunhoferDistance(double antennaSizeMeter, double wavelengthMeter)
+    public static double FraunhoferDistanceMeter(double antennaSizeMeter, double wavelengthMeter)
     {
         Guard.Positive(antennaSizeMeter);
         Guard.Positive(wavelengthMeter);
@@ -123,8 +142,8 @@ public static class FarField
     /// beyond the Fraunhofer distance of the antenna and at least one wavelength.
     /// For small antennas, λ decides, and for large antennas, 2·D² / λ decides.
     /// </summary>
-    public static double FarFieldStartDistance(double antennaSizeMeter, double wavelengthMeter)
+    public static double FarFieldStartDistanceMeter(double antennaSizeMeter, double wavelengthMeter)
     {
-        return Math.Max(FraunhoferDistance(antennaSizeMeter, wavelengthMeter), wavelengthMeter);
+        return Math.Max(FraunhoferDistanceMeter(antennaSizeMeter, wavelengthMeter), wavelengthMeter);
     }
 }

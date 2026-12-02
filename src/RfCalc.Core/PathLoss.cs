@@ -14,7 +14,7 @@ public static class PathLoss
     public static double FreeSpaceDb(double distanceMeter, double frequencyHz)
     {
         Guard.Positive(distanceMeter);
-        double wavelength = Wavelength.InFreeSpace(frequencyHz);
+        double wavelength = Wavelength.InFreeSpaceMeter(frequencyHz);
 
         return Decibel.FromAmplitudeRatio(4 * Math.PI * distanceMeter / wavelength);
     }

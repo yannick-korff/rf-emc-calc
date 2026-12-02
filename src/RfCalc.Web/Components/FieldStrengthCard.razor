@@ -24,7 +24,7 @@
         </label>
         <label>
             Unit
-            <select @bind="powerSymbol" @bind:after="Calculate">
+            <select @bind="powerUnit" @bind:after="Calculate">
                 @foreach (LevelUnit unit in PowerUnits)
                 {
                     <option value="@unit.Symbol">@unit.Symbol</option>
@@ -106,7 +106,7 @@
 
     private Direction direction = Direction.PowerToField;
     private string powerText = "10";
-    private string powerSymbol = LevelUnit.Watt.Symbol;
+    private string powerUnit = LevelUnit.Watt.Symbol;
     private string fieldText = "10";
     private string fieldUnit = VoltPerMeter;
     private string cableLossText = "0";
@@ -207,16 +207,16 @@
     private bool TryReadTransmitPower(out double transmitPowerWatt)
     {
         transmitPowerWatt = 0;
-        LevelUnit powerUnit = LevelUnit.FromSymbol(powerSymbol);
+        LevelUnit powerLevelUnit = LevelUnit.FromSymbol(powerUnit);
 
         if (!NumberFormatting.TryParse(powerText, out double power)
-            || !LevelConverter.IsValidValue(power, powerUnit))
+            || !LevelConverter.IsValidValue(power, powerLevelUnit))
         {
-            errorMessage = $"Please enter a valid power. Values in {powerUnit.Symbol} must be numbers, linear values greater than zero.";
+            errorMessage = $"Please enter a valid power. Values in {powerLevelUnit.Symbol} must be numbers, linear values greater than zero.";
             return false;
         }
 
-        transmitPowerWatt = LevelConverter.ToWatts(power, powerUnit);
+        transmitPowerWatt = LevelConverter.ToWatts(power, powerLevelUnit);
         return true;
     }
 
@@ -293,12 +293,12 @@
         }
 
         double frequencyHz = UnitOption.ToSi(frequencyMhz, "MHz", UnitOption.Frequency);
-        double wavelength = Wavelength.InFreeSpace(frequencyHz);
+        double wavelength = Wavelength.InFreeSpaceMeter(frequencyHz);
 
         switch (FarField.GetFieldRegion(distanceMeter, frequencyHz))
         {
             case FieldRegion.ReactiveNearField:
-                string limit = NumberFormatting.Format(FarField.ReactiveNearFieldLimit(wavelength), Scale.Linear);
+                string limit = NumberFormatting.Format(FarField.ReactiveNearFieldLimitMeter(wavelength), Scale.Linear);
                 warningMessage = $"The distance is below λ/2π ({limit} m). This is the reactive near field, the far-field formula does not apply.";
                 break;
 
@@ -329,7 +329,7 @@
     {
         ["direction"] = direction.ToString(),
         ["power"] = powerText,
-        ["powerUnit"] = powerSymbol,
+        ["powerUnit"] = powerUnit,
         ["field"] = fieldText,
         ["fieldUnit"] = fieldUnit,
         ["cableLoss"] = cableLossText,
@@ -343,7 +343,7 @@
     {
         direction = values.GetEnum("direction", direction);
         powerText = values.Get("power", powerText);
-        powerSymbol = values.GetLevelUnit("powerUnit", powerSymbol, PowerUnits);
+        powerUnit = values.GetLevelUnit("powerUnit", powerUnit, PowerUnits);
         fieldText = values.Get("field", fieldText);
         fieldUnit = values.GetOneOf("fieldUnit", fieldUnit, [VoltPerMeter, DecibelMicrovoltPerMeter]);
         cableLossText = values.Get("cableLoss", cableLossText);

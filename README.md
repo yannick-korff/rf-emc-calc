@@ -27,7 +27,7 @@ The following table gives an overview of the twenty-three calculators.
 | L matching network | Calculates the series and shunt elements that match a load R + jX to the source, usually 50 Ω. A Smith chart shows the path of each solution from the load into the center. |
 | Attenuator pad | Calculates the resistors of a π or T attenuator for a given attenuation and impedance, and how much the nearest E24 or E96 values deviate. |
 | Field strength and transmit power | Calculates the field strength from the transmit power, the cable loss, the antenna gain and the distance. The reverse direction gives the power that is needed for a target field strength. |
-| Near field and far field | Shows the limits λ/2π, λ and 2D²/λ and where the far field of an antenna with the size D starts. A distance axis shows the three field regions. |
+| Near field and far field | Shows the limit of the reactive near field (λ/2π, or 0.62·√(D³/λ) for large antennas), λ and 2D²/λ and where the far field of an antenna with the size D starts. A distance axis shows the three field regions. |
 | Free-space path loss | Calculates the loss between two antennas and the received power with the Friis equation. |
 | Antenna factor ↔ gain | Converts between the antenna factor and the antenna gain at a given frequency and impedance. |
 | Receiver reading → field strength | Corrects the reading of an EMI receiver by the antenna factor, the cable loss, an attenuator and a preamplifier, as it is done for radiated emission measurements. A waterfall chart shows how much each term adds. |
@@ -46,7 +46,9 @@ The bar at the top shows the path of the card in view, for example `~/rf-emc-cal
 - `share`: Copies a link that also holds all inputs of the card, for example `…/#lc-filter?type=BandPass&response=Chebyshev&order=3&frequency=433…`. Whoever opens it sees the same calculation. Every input has a name in the link, so old links still work when a card gets a new input. A missing or invalid value keeps the default of the card.
 - `☆`: Pins the card to the top of the page. The pinned cards are only saved in the own browser.
 
-The address in the browser only changes on a jump or a copied link, not while scrolling. So it always names exactly one card, even when several cards stand side by side.
+A click into a card selects it. The selected card keeps a green border, also after a link, a jump or the search, and `j`, `l` and the arrow keys go on from it.
+
+The address in the browser only changes on a jump, a click into a card or a copied link, not while scrolling. So it always names exactly one card, even when several cards stand side by side.
 
 | Key | Action |
 |---|---|
@@ -240,7 +242,14 @@ All values are in dB, dBm and dBi. In practical units, $`\mathrm{FSPL} = 20 \lg(
 
 ### Near field and far field
 
-The reactive near field dominates below $`\lambda / 2\pi`$. The far field starts where the distance is at least one wavelength and beyond the Fraunhofer distance of the antenna with the largest dimension $`D`$:
+In the reactive near field, energy is stored in the field and swings back and forth, mostly in E for a short dipole and in H for a loop. For a small antenna, it ends at $`\lambda / 2\pi`$. For an antenna that is large compared to the wavelength, it reaches farther (Balanis, Antenna Theory). The calculator uses the larger of both limits:
+
+```math
+d_\mathrm{R} = \max\left(\frac{\lambda}{2\pi},\ 0.62 \sqrt{\frac{D^3}{\lambda}}\right)
+ight)
+```
+
+The far field starts where the distance is at least one wavelength and beyond the Fraunhofer distance of the antenna with the largest dimension $`D`$:
 
 ```math
 d_\mathrm{F} = \frac{2 D^2}{\lambda}
@@ -393,7 +402,7 @@ The workflow is defined in `.github/workflows/pages.yml`. For the first deployme
 The calculations are textbook formulas for quick estimates. They do not replace calibrated measurements.
 
 - **Free space:** Reflections, for example from the ground or the walls of a chamber, are not taken into account.
-- **Near field:** The warning below λ/2π and λ is a rule of thumb for small antennas. For electrically large antennas, the far field only starts at about $`2D^2/\lambda`$. The field strength calculator does not check this, but the near and far field calculator shows it.
+- **Near field:** The warning below λ/2π and λ in the field strength calculator is a rule of thumb for small antennas. For electrically large antennas, the reactive near field reaches about $`0.62\sqrt{D^3/\lambda}`$ and the far field only starts at about $`2D^2/\lambda`$. The field strength calculator does not know the antenna size, but the near and far field calculator shows both.
 - **Cable presets:** The velocity factors are typical values. The exact value is given in the data sheet of the cable and can differ between manufacturers, especially for foam dielectrics.
 - **Antenna factors:** For accredited measurements, the calibrated antenna factor and cable loss tables of the actual equipment are used instead of calculated values.
 - **Free-space impedance:** In line with EMC practice, Z₀ = 120π Ω is used. The difference to the measured value of 376.73 Ω is below 0.01 dB.

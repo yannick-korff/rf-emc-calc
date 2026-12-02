@@ -188,7 +188,7 @@
         gainRows.Add(ResultRow.InDecibel(AntennaGain.DbiToDbd(gainDbi), GainUnit.Dbd));
         gainRows.Add(ResultRow.Linear(Decibel.ToPowerRatio(gainDbi), "linear"));
 
-        double wavelength = Wavelength.InFreeSpace(frequencyHz);
+        double wavelength = Wavelength.InFreeSpaceMeter(frequencyHz);
         wavelengthRows.Add(ResultRow.WithPrefix(wavelength, "m", "λ"));
         wavelengthRows.Add(ResultRow.WithPrefix(wavelength / 2, "m", "λ/2"));
     }

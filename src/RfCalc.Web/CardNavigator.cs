@@ -31,6 +31,17 @@ public sealed class CardNavigator(IJSRuntime js, NavigationManager navigation)
     public CardEntry? CurrentCard { get; private set; }
 
     /// <summary>
+    /// Raised when another card is selected, so its border lights up.
+    /// </summary>
+    public event Action? SelectedCardChanged;
+
+    /// <summary>
+    /// The card that was chosen last: by a link, a jump, the search or a click into it.
+    /// It keeps a green border, and "j" and "l" go on from it. Scrolling does not change it.
+    /// </summary>
+    public CardEntry? SelectedCard { get; private set; }
+
+    /// <summary>
     /// Pinned cards first, then all others, both in the order of the catalog. This is the order of the page.
     /// </summary>
     public IEnumerable<CardEntry> OrderedEntries =>
@@ -57,6 +68,37 @@ public sealed class CardNavigator(IJSRuntime js, NavigationManager navigation)
         CurrentCardChanged?.Invoke();
     }
 
+    // ---------- Selecting ----------
+
+    /// <summary>
+    /// Selects a card without scrolling, after a click into it. The path and the address follow.
+    /// </summary>
+    public async Task SelectAsync(string cardId)
+    {
+        if (SelectedCard?.Id == cardId || !SetSelectedCard(cardId))
+        {
+            return;
+        }
+
+        ShowCardInView(cardId);
+        await js.InvokeVoidAsync("rfNavigation.markShown", cardId);
+        await SetAddressAsync(cardId);
+    }
+
+    private bool SetSelectedCard(string cardId)
+    {
+        CardEntry? card = CardCatalog.All.FirstOrDefault(entry => entry.Id == cardId);
+
+        if (card is null)
+        {
+            return false;
+        }
+
+        SelectedCard = card;
+        SelectedCardChanged?.Invoke();
+        return true;
+    }
+
     // ---------- Jumping ----------
 
     /// <summary>
@@ -70,7 +112,7 @@ public sealed class CardNavigator(IJSRuntime js, NavigationManager navigation)
     /// </summary>
     public async Task JumpToAsync(string cardId, bool keepAddress = false)
     {
-        if (!CardCatalog.All.Any(entry => entry.Id == cardId))
+        if (!SetSelectedCard(cardId))
         {
             return;
         }
@@ -104,18 +146,21 @@ public sealed class CardNavigator(IJSRuntime js, NavigationManager navigation)
     }
 
     /// <summary>
-    /// Jumps to the next card (step 1) or the previous card (step -1) in the order of the page.
+    /// Jumps to the next card (step 1) or the previous card (step -1) in the order of the page,
+    /// starting from the selected card, or from the card in view if none is selected yet.
     /// At the very top of the page, the next card is the first one, and there is no previous one.
     /// </summary>
     public async Task JumpByAsync(int step)
     {
-        if (CurrentCard is null && step < 0)
+        CardEntry? startCard = SelectedCard ?? CurrentCard;
+
+        if (startCard is null && step < 0)
         {
             return;
         }
 
         List<CardEntry> entries = OrderedEntries.ToList();
-        int index = CurrentCard is null ? -1 : entries.IndexOf(CurrentCard);
+        int index = startCard is null ? -1 : entries.IndexOf(startCard);
         int nextIndex = Math.Clamp(index + step, 0, entries.Count - 1);
 
         await JumpToAsync(entries[nextIndex].Id);

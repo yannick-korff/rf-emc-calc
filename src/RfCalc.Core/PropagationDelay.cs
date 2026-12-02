@@ -9,12 +9,12 @@ namespace RfCalc.Core;
 /// </remarks>
 public static class PropagationDelay
 {
-    public static double InFreeSpace(double lengthMeter)
+    public static double InFreeSpaceSecond(double lengthMeter)
     {
-        return InCable(lengthMeter, velocityFactor: 1);
+        return InCableSecond(lengthMeter, velocityFactor: 1);
     }
 
-    public static double InCable(double lengthMeter, double velocityFactor)
+    public static double InCableSecond(double lengthMeter, double velocityFactor)
     {
         Guard.Positive(lengthMeter);
         VelocityFactor.Check(velocityFactor);

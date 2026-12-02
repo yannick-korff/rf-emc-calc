@@ -13,7 +13,7 @@
 
     <label>
         Unit
-        <select @bind="selectedSymbol" @bind:after="Calculate">
+        <select @bind="valueUnit" @bind:after="Calculate">
             @foreach (Quantity quantity in Enum.GetValues<Quantity>())
             {
                 <optgroup label="@quantity">
@@ -74,7 +74,7 @@
     // ---------- Inputs ----------
 
     private string valueText = "0";
-    private string selectedSymbol = LevelUnit.DecibelMilliwatt.Symbol;
+    private string valueUnit = LevelUnit.DecibelMilliwatt.Symbol;
     private string impedanceText = "50";
     private bool isAmplitudeModulated;
     private string modulationDepthText = NumberFormatting.FormatInput(AmplitudeModulation.ImmunityTestDepth * 100);
@@ -103,7 +103,7 @@
     {
         ClearResults();
 
-        LevelUnit inputUnit = LevelUnit.FromSymbol(selectedSymbol);
+        LevelUnit inputUnit = LevelUnit.FromSymbol(valueUnit);
 
         if (!TryReadInputs(inputUnit, out double value, out double impedanceOhm, out double modulationDepth))
         {
@@ -234,7 +234,7 @@
     public ShareValues SaveInputs() => new()
     {
         ["value"] = valueText,
-        ["unit"] = selectedSymbol,
+        ["unit"] = valueUnit,
         ["impedance"] = impedanceText,
         ["am"] = ShareValues.FromBool(isAmplitudeModulated),
         ["modulationDepth"] = modulationDepthText,
@@ -243,7 +243,7 @@
     public void LoadInputs(ShareValues values)
     {
         valueText = values.Get("value", valueText);
-        selectedSymbol = values.GetLevelUnit("unit", selectedSymbol, LevelUnit.All);
+        valueUnit = values.GetLevelUnit("unit", valueUnit, LevelUnit.All);
         impedanceText = values.Get("impedance", impedanceText);
         isAmplitudeModulated = values.GetBool("am", isAmplitudeModulated);
         modulationDepthText = values.Get("modulationDepth", modulationDepthText);

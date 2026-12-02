@@ -18,7 +18,7 @@ public class FilterTests
     public void OneKiloohmAnd100NanofaradHaveTheCornerAt1Point59Kilohertz()
     {
         Assert.Equal(1591.55, RcFilter.CornerFrequencyHz(1e3, 100e-9), 1e-2);
-        Assert.Equal(100e-9, RcFilter.CapacitanceForCorner(1591.549, 1e3), 1e-12);
+        Assert.Equal(100e-9, RcFilter.CapacitanceFaradForCorner(1591.549, 1e3), 1e-12);
     }
 
     [Fact]
@@ -119,7 +119,7 @@ public class FilterTests
 
         foreach (LadderBranch branch in design.Branches)
         {
-            double resonanceHz = Reactance.ResonanceFrequency(branch.InductanceHenry, branch.CapacitanceFarad);
+            double resonanceHz = Reactance.ResonanceFrequencyHz(branch.InductanceHenry, branch.CapacitanceFarad);
             Assert.Equal(10e6, resonanceHz, 1e-3);
         }
     }

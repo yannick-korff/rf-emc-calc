@@ -18,7 +18,7 @@ namespace RfCalc.Core;
 /// </remarks>
 public static class Reactance
 {
-    public static double OfInductor(double frequencyHz, double inductanceHenry)
+    public static double OfInductorOhm(double frequencyHz, double inductanceHenry)
     {
         Guard.Positive(frequencyHz);
         Guard.NotNegative(inductanceHenry);
@@ -29,7 +29,7 @@ public static class Reactance
     /// <summary>
     /// For C = 0, the capacitor is an open circuit, so its reactance is infinite.
     /// </summary>
-    public static double OfCapacitor(double frequencyHz, double capacitanceFarad)
+    public static double OfCapacitorOhm(double frequencyHz, double capacitanceFarad)
     {
         Guard.Positive(frequencyHz);
         Guard.NotNegative(capacitanceFarad);
@@ -46,16 +46,16 @@ public static class Reactance
     /// The magnitude of the impedance of L and C in series, |X_L − X_C|. Losses are not included,
     /// so it drops to zero at the resonance frequency.
     /// </summary>
-    public static double OfSeriesCircuit(double frequencyHz, double inductanceHenry, double capacitanceFarad)
+    public static double OfSeriesCircuitOhm(double frequencyHz, double inductanceHenry, double capacitanceFarad)
     {
-        return Math.Abs(OfInductor(frequencyHz, inductanceHenry) - OfCapacitor(frequencyHz, capacitanceFarad));
+        return Math.Abs(OfInductorOhm(frequencyHz, inductanceHenry) - OfCapacitorOhm(frequencyHz, capacitanceFarad));
     }
 
     /// <summary>
     /// Without inductance or without capacitance, there is no resonance at any finite frequency,
     /// so infinity is returned.
     /// </summary>
-    public static double ResonanceFrequency(double inductanceHenry, double capacitanceFarad)
+    public static double ResonanceFrequencyHz(double inductanceHenry, double capacitanceFarad)
     {
         Guard.NotNegative(inductanceHenry);
         Guard.NotNegative(capacitanceFarad);

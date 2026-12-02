@@ -36,7 +36,7 @@ public static class AntennaFactor
     {
         Guard.Positive(impedanceOhm);
 
-        double wavelength = Wavelength.InFreeSpace(frequencyHz);
+        double wavelength = Wavelength.InFreeSpaceMeter(frequencyHz);
         double apertureRatio = 4 * Math.PI * PhysicalConstants.FreeSpaceImpedance / impedanceOhm;
 
         return Decibel.FromAmplitudeRatio(1 / wavelength) + Decibel.FromPowerRatio(apertureRatio);

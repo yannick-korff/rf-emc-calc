@@ -391,7 +391,7 @@ body {
     position: relative;
 }
 
-/* A jump gives the card the focus. Instead of a focus ring, its border lights up (.flash). */
+/* A jump gives the card the focus. Instead of a focus ring, the selected card has a green border. */
 .card-slot:focus {
     outline: none;
 }
@@ -435,12 +435,15 @@ body {
     padding-right: 116px;
 }
 
-/* After a jump, the border of the card lights up for a moment. */
+/*
+ * The selected card keeps a green border: after a link, a jump, the search or a click into it.
+ * So it is always clear where "j" and "l" go on from.
+ */
 .card-slot .card {
     transition: border-color 0.3s;
 }
 
-.card-slot.flash .card {
+.card-slot.selected .card {
     border-color: var(--accent);
 }
 

@@ -248,8 +248,8 @@ else
         }
 
         double frequencyHz = UnitOption.ToSi(frequency, frequencyUnit, UnitOption.Frequency);
-        double freeSpaceWavelength = Wavelength.InFreeSpace(frequencyHz);
-        double cableWavelength = Wavelength.InCable(frequencyHz, velocityFactor);
+        double freeSpaceWavelength = Wavelength.InFreeSpaceMeter(frequencyHz);
+        double cableWavelength = Wavelength.InCableMeter(frequencyHz, velocityFactor);
 
         foreach ((string label, double divisor) in WavelengthFractions)
         {
@@ -272,16 +272,16 @@ else
             // If the length is λ/4, the full wavelength is four times the length.
             double wavelengthMeter = lengthMeter * divisor;
 
-            double freeSpaceFrequency = Wavelength.FrequencyForFreeSpaceWavelength(wavelengthMeter);
-            double cableFrequency = Wavelength.FrequencyForCableWavelength(wavelengthMeter, velocityFactor);
+            double freeSpaceFrequency = Wavelength.FrequencyHzForFreeSpaceWavelength(wavelengthMeter);
+            double cableFrequency = Wavelength.FrequencyHzForCableWavelength(wavelengthMeter, velocityFactor);
 
             freeSpaceRows.Add(ResultRow.WithPrefix(freeSpaceFrequency, "Hz", label));
             cableRows.Add(ResultRow.WithPrefix(cableFrequency, "Hz", label));
         }
 
         // The time the wave needs from one end of the length to the other.
-        freeSpaceRows.Add(ResultRow.WithPrefix(PropagationDelay.InFreeSpace(lengthMeter), "s", "Delay"));
-        cableRows.Add(ResultRow.WithPrefix(PropagationDelay.InCable(lengthMeter, velocityFactor), "s", "Delay"));
+        freeSpaceRows.Add(ResultRow.WithPrefix(PropagationDelay.InFreeSpaceSecond(lengthMeter), "s", "Delay"));
+        cableRows.Add(ResultRow.WithPrefix(PropagationDelay.InCableSecond(lengthMeter, velocityFactor), "s", "Delay"));
     }
 
     // ---------- Sharing ----------

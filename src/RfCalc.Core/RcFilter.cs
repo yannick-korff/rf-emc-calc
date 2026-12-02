@@ -24,7 +24,7 @@ public static class RcFilter
     /// <summary>
     /// The capacitor that gives the corner with the chosen resistor: C = 1 / (2π·f_c·R).
     /// </summary>
-    public static double CapacitanceForCorner(double cornerFrequencyHz, double resistanceOhm)
+    public static double CapacitanceFaradForCorner(double cornerFrequencyHz, double resistanceOhm)
     {
         Guard.Positive(cornerFrequencyHz);
         Guard.Positive(resistanceOhm);

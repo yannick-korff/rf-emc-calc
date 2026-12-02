@@ -159,7 +159,7 @@
         frequencyHz = UnitOption.ToSi(frequency, frequencyUnit, UnitOption.Frequency);
         dutyCycle = dutyCyclePercent / 100;
         // The input is the 10–90 % rise time, the trapezoid needs the whole edge from 0 to 100 %.
-        riseTimeSecond = TrapezoidSpectrum.WholeEdgeFromRiseTime(UnitOption.ToSi(riseTime, riseTimeUnit, UnitOption.Time));
+        riseTimeSecond = TrapezoidSpectrum.WholeEdgeSecondFromRiseTime(UnitOption.ToSi(riseTime, riseTimeUnit, UnitOption.Time));
 
         // The edges must fit into the pulse and into the pause, otherwise the signal is no trapezoid.
         double maximumRiseTimeSecond = TrapezoidSpectrum.MaximumRiseTimeSecond(frequencyHz, dutyCycle);
@@ -167,7 +167,7 @@
         if (riseTimeSecond > maximumRiseTimeSecond)
         {
             // The limit is shown as a 10–90 % value, like the input.
-            double maximumInputSecond = TrapezoidSpectrum.RiseTimeFromWholeEdge(maximumRiseTimeSecond);
+            double maximumInputSecond = TrapezoidSpectrum.RiseTimeSecondFromWholeEdge(maximumRiseTimeSecond);
             (string value, string unit) = NumberFormatting.FormatWithPrefix(maximumInputSecond, "s");
             errorMessage = $"The rise time is too long for this frequency and duty cycle. It can be at most {value} {unit}.";
             return false;

@@ -63,13 +63,13 @@ public class LevelAndNoiseTests
     [InlineData(1e6, -113.98)]
     public void TheThermalNoiseInTheCisprBandwidths(double bandwidthHz, double expectedDbm)
     {
-        Assert.Equal(expectedDbm, ThermalNoise.ThermalNoiseDbm(bandwidthHz), 1e-2);
+        Assert.Equal(expectedDbm, ThermalNoise.PowerDbm(bandwidthHz), 1e-2);
     }
 
     [Fact]
     public void TheNoiseFigureRaisesTheFloorByTheSameAmount()
     {
-        Assert.Equal(ThermalNoise.ThermalNoiseDbm(9e3) + 10, ThermalNoise.NoiseFloorDbm(9e3, 10), 1e-12);
+        Assert.Equal(ThermalNoise.PowerDbm(9e3) + 10, ThermalNoise.NoiseFloorDbm(9e3, 10), 1e-12);
     }
 
     [Fact]

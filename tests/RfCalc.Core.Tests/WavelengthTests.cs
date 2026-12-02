@@ -7,13 +7,13 @@ public class WavelengthTests
     [Fact]
     public void At300MegahertzTheFreeSpaceWavelengthIsAboutOneMeter()
     {
-        Assert.Equal(0.999308, Wavelength.InFreeSpace(300e6), 1e-6);
+        Assert.Equal(0.999308, Wavelength.InFreeSpaceMeter(300e6), 1e-6);
     }
 
     [Fact]
     public void At1GigahertzTheWavelengthInRg58IsAbout19Point8Centimeter()
     {
-        double wavelength = Wavelength.InCable(1e9, CablePreset.Rg58.VelocityFactor);
+        double wavelength = Wavelength.InCableMeter(1e9, CablePreset.Rg58.VelocityFactor);
 
         Assert.Equal(0.197863, wavelength, 1e-6);
     }
@@ -21,8 +21,8 @@ public class WavelengthTests
     [Fact]
     public void TheWavelengthInACableIsShorterByTheVelocityFactor()
     {
-        double freeSpace = Wavelength.InFreeSpace(100e6);
-        double inCable = Wavelength.InCable(100e6, 0.8);
+        double freeSpace = Wavelength.InFreeSpaceMeter(100e6);
+        double inCable = Wavelength.InCableMeter(100e6, 0.8);
 
         Assert.Equal(0.8 * freeSpace, inCable, 1e-12);
     }
@@ -35,8 +35,8 @@ public class WavelengthTests
     {
         const double frequencyHz = 433.92e6;
 
-        double wavelength = Wavelength.InCable(frequencyHz, velocityFactor);
-        double frequencyAgain = Wavelength.FrequencyForCableWavelength(wavelength, velocityFactor);
+        double wavelength = Wavelength.InCableMeter(frequencyHz, velocityFactor);
+        double frequencyAgain = Wavelength.FrequencyHzForCableWavelength(wavelength, velocityFactor);
 
         Assert.Equal(frequencyHz, frequencyAgain, 1e-3);
     }
@@ -44,7 +44,7 @@ public class WavelengthTests
     [Fact]
     public void AFreeSpaceWavelengthOf1MeterCorrespondsToAbout299Point79Megahertz()
     {
-        Assert.Equal(299.792458e6, Wavelength.FrequencyForFreeSpaceWavelength(1), 1e-3);
+        Assert.Equal(299.792458e6, Wavelength.FrequencyHzForFreeSpaceWavelength(1), 1e-3);
     }
 
     [Theory]
@@ -53,8 +53,8 @@ public class WavelengthTests
     [InlineData(double.NaN)]
     public void FrequenciesAndLengthsThatAreNotPositiveAreRejected(double value)
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => Wavelength.InFreeSpace(value));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Wavelength.FrequencyForFreeSpaceWavelength(value));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Wavelength.InFreeSpaceMeter(value));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Wavelength.FrequencyHzForFreeSpaceWavelength(value));
     }
 
     [Theory]
@@ -62,6 +62,6 @@ public class WavelengthTests
     [InlineData(1.2)]
     public void VelocityFactorsOutsideTheValidRangeAreRejected(double velocityFactor)
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => Wavelength.InCable(100e6, velocityFactor));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Wavelength.InCableMeter(100e6, velocityFactor));
     }
 }

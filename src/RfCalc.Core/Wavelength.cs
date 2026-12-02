@@ -7,12 +7,12 @@ namespace RfCalc.Core;
 /// </summary>
 public static class Wavelength
 {
-    public static double InFreeSpace(double frequencyHz)
+    public static double InFreeSpaceMeter(double frequencyHz)
     {
-        return InCable(frequencyHz, velocityFactor: 1);
+        return InCableMeter(frequencyHz, velocityFactor: 1);
     }
 
-    public static double InCable(double frequencyHz, double velocityFactor)
+    public static double InCableMeter(double frequencyHz, double velocityFactor)
     {
         Guard.Positive(frequencyHz);
         VelocityFactor.Check(velocityFactor);
@@ -20,12 +20,12 @@ public static class Wavelength
         return velocityFactor * PhysicalConstants.SpeedOfLight / frequencyHz;
     }
 
-    public static double FrequencyForFreeSpaceWavelength(double wavelengthMeter)
+    public static double FrequencyHzForFreeSpaceWavelength(double wavelengthMeter)
     {
-        return FrequencyForCableWavelength(wavelengthMeter, velocityFactor: 1);
+        return FrequencyHzForCableWavelength(wavelengthMeter, velocityFactor: 1);
     }
 
-    public static double FrequencyForCableWavelength(double wavelengthMeter, double velocityFactor)
+    public static double FrequencyHzForCableWavelength(double wavelengthMeter, double velocityFactor)
     {
         Guard.Positive(wavelengthMeter);
         VelocityFactor.Check(velocityFactor);

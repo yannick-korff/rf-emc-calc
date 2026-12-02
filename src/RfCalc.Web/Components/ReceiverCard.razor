@@ -12,7 +12,7 @@
     </label>
     <label>
         Unit
-        <select @bind="readingSymbol" @bind:after="Calculate">
+        <select @bind="readingUnit" @bind:after="Calculate">
             @foreach (LevelUnit unit in ReadingUnits)
             {
                 <option value="@unit.Symbol">@unit.Symbol</option>
@@ -71,7 +71,7 @@
     // ---------- Inputs ----------
 
     private string readingText = "40";
-    private string readingSymbol = LevelUnit.DecibelMicrovolt.Symbol;
+    private string readingUnit = LevelUnit.DecibelMicrovolt.Symbol;
     private string impedanceText = "50";
     private string antennaFactorText = "15";
     private string cableLossText = "2";
@@ -146,12 +146,12 @@
     private bool TryReadReading(out double readingDbuV)
     {
         readingDbuV = 0;
-        LevelUnit readingUnit = LevelUnit.FromSymbol(readingSymbol);
+        LevelUnit readingLevelUnit = LevelUnit.FromSymbol(readingUnit);
 
         if (!NumberFormatting.TryParse(readingText, out double reading)
-            || !LevelConverter.IsValidValue(reading, readingUnit))
+            || !LevelConverter.IsValidValue(reading, readingLevelUnit))
         {
-            errorMessage = $"Please enter a valid reading. Values in {readingUnit.Symbol} must be numbers, linear values greater than zero.";
+            errorMessage = $"Please enter a valid reading. Values in {readingLevelUnit.Symbol} must be numbers, linear values greater than zero.";
             return false;
         }
 
@@ -162,7 +162,7 @@
             return false;
         }
 
-        readingDbuV = LevelConverter.Convert(reading, readingUnit, LevelUnit.DecibelMicrovolt, impedanceOhm);
+        readingDbuV = LevelConverter.Convert(reading, readingLevelUnit, LevelUnit.DecibelMicrovolt, impedanceOhm);
         return true;
     }
 
@@ -182,7 +182,7 @@
     private void ShowResults(double fieldDbuVpm)
     {
         double electricField = FieldLevel.FromDecibelMicrovoltPerMeter(fieldDbuVpm);
-        double magneticField = FarField.MagneticFieldStrength(electricField);
+        double magneticField = FarField.MagneticFieldStrengthAmperePerMeter(electricField);
 
         electricFieldRows.Add(ResultRow.InDecibel(fieldDbuVpm, "dBµV/m", isHighlighted: true));
         electricFieldRows.Add(ResultRow.WithPrefix(electricField, "V/m"));
@@ -210,7 +210,7 @@
     public ShareValues SaveInputs() => new()
     {
         ["reading"] = readingText,
-        ["readingUnit"] = readingSymbol,
+        ["readingUnit"] = readingUnit,
         ["impedance"] = impedanceText,
         ["antennaFactor"] = antennaFactorText,
         ["cableLoss"] = cableLossText,
@@ -221,7 +221,7 @@
     public void LoadInputs(ShareValues values)
     {
         readingText = values.Get("reading", readingText);
-        readingSymbol = values.GetLevelUnit("readingUnit", readingSymbol, ReadingUnits);
+        readingUnit = values.GetLevelUnit("readingUnit", readingUnit, ReadingUnits);
         impedanceText = values.Get("impedance", impedanceText);
         antennaFactorText = values.Get("antennaFactor", antennaFactorText);
         cableLossText = values.Get("cableLoss", cableLossText);

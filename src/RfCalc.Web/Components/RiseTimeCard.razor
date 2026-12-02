@@ -89,7 +89,7 @@
                 return;
             }
 
-            riseTimeSecond = RiseTime.RiseTimeFromBandwidth(bandwidthHz);
+            riseTimeSecond = RiseTime.RiseTimeSecondFromBandwidth(bandwidthHz);
         }
 
         try
@@ -112,8 +112,8 @@
         bool isBandwidthSearched = direction == Direction.RiseTimeToBandwidth;
 
         resultRows.Add(ResultRow.WithPrefix(riseTimeSecond, "s", "Rise time", !isBandwidthSearched));
-        resultRows.Add(ResultRow.WithPrefix(RiseTime.BandwidthFromRiseTime(riseTimeSecond), "Hz", "Bandwidth 0.35/t_r", isBandwidthSearched));
-        resultRows.Add(ResultRow.WithPrefix(RiseTime.KneeFrequency(riseTimeSecond), "Hz", "Knee 0.5/t_r"));
+        resultRows.Add(ResultRow.WithPrefix(RiseTime.BandwidthHzFromRiseTime(riseTimeSecond), "Hz", "Bandwidth 0.35/t_r", isBandwidthSearched));
+        resultRows.Add(ResultRow.WithPrefix(RiseTime.KneeFrequencyHz(riseTimeSecond), "Hz", "Knee 0.5/t_r"));
     }
 
     // ---------- Sharing ----------

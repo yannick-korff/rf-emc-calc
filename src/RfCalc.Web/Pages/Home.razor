@@ -21,8 +21,10 @@
 {
     bool isPinned = Navigator.IsPinned(entry.Id);
 
-    <div class="card-slot" id="@entry.Id" data-group="@entry.Group" tabindex="-1" @key="entry.Id">
-        <div class="card-tools">
+    @* A click anywhere into the card selects it. The buttons at the top right do not, they only act. *@
+    <div class="@(IsSelected(entry) ? "card-slot selected" : "card-slot")" id="@entry.Id" data-group="@entry.Group"
+         tabindex="-1" @key="entry.Id" @onclick="() => Navigator.SelectAsync(entry.Id)">
+        <div class="card-tools" @onclick:stopPropagation="true">
             @* The names for screen readers contain the card, because every card has the same three buttons. *@
             <button class="card-tool" title="Copy the link to this calculator"
                     aria-label="Copy link to @entry.Title"
@@ -86,6 +88,8 @@
 
     protected override void OnInitialized()
     {
+        Navigator.SelectedCardChanged += OnSelectedCardChanged;
+
         // A link pasted into a tab where the page is already open only changes the part after the #,
         // so the page does not load again. The card is opened here instead.
         Navigation.LocationChanged += OnLocationChanged;
@@ -148,9 +152,17 @@
         await Navigator.JumpToAsync(cardId, keepAddress: true);
     }
 
+    private bool IsSelected(CardEntry entry) => Navigator.SelectedCard == entry;
+
+    private void OnSelectedCardChanged()
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
     public void Dispose()
     {
         Navigation.LocationChanged -= OnLocationChanged;
+        Navigator.SelectedCardChanged -= OnSelectedCardChanged;
     }
 
     private static bool IsShareable(CardEntry entry) => entry.ComponentType.IsAssignableTo(typeof(IShareableCard));

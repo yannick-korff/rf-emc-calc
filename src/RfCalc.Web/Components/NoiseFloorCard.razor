@@ -160,7 +160,7 @@
         floorRows.Add(ResultRow.InDecibel(noiseFloorDbuV, "dBµV", isHighlighted: true));
 
         detailRows.Add(ResultRow.InDecibel(ThermalNoise.DensityDbmPerHz, "dBm/Hz", "kT at 290 K"));
-        detailRows.Add(ResultRow.InDecibel(ThermalNoise.ThermalNoiseDbm(bandwidthHz), "dBm", "kTB"));
+        detailRows.Add(ResultRow.InDecibel(ThermalNoise.PowerDbm(bandwidthHz), "dBm", "kTB"));
         detailRows.Add(ResultRow.InDecibel(systemNoiseFigureDb, "dB", hasPreamplifier ? "System NF" : "NF"));
         detailRows.Add(ResultRow.Linear(ThermalNoise.NoiseTemperatureKelvin(systemNoiseFigureDb), "K", "Noise temp."));
     }

@@ -27,12 +27,12 @@ public static class EmiLineFilter
     public static double CommonModeCornerHz(double commonModeInductanceHenry, double yCapacitanceFarad)
     {
         // Both Y capacitors are in parallel for common-mode noise.
-        return Reactance.ResonanceFrequency(commonModeInductanceHenry, 2 * yCapacitanceFarad);
+        return Reactance.ResonanceFrequencyHz(commonModeInductanceHenry, 2 * yCapacitanceFarad);
     }
 
     public static double DifferentialModeCornerHz(double leakageInductanceHenry, double xCapacitanceFarad)
     {
-        return Reactance.ResonanceFrequency(leakageInductanceHenry, xCapacitanceFarad);
+        return Reactance.ResonanceFrequencyHz(leakageInductanceHenry, xCapacitanceFarad);
     }
 
     /// <summary>
@@ -55,13 +55,13 @@ public static class EmiLineFilter
     /// The current through one Y capacitor to PE at the mains voltage: I = U · 2π·f · C_Y.
     /// It flows as leakage current through the protective earth, which safety standards limit.
     /// </summary>
-    public static double LeakageCurrentAmpere(double mainsVoltageRms, double mainsFrequencyHz, double yCapacitanceFarad)
+    public static double LeakageCurrentAmpere(double mainsVoltageRmsVolt, double mainsFrequencyHz, double yCapacitanceFarad)
     {
-        Guard.Positive(mainsVoltageRms);
+        Guard.Positive(mainsVoltageRmsVolt);
         Guard.Positive(mainsFrequencyHz);
         Guard.Positive(yCapacitanceFarad);
 
-        return mainsVoltageRms * 2 * Math.PI * mainsFrequencyHz * yCapacitanceFarad;
+        return mainsVoltageRmsVolt * 2 * Math.PI * mainsFrequencyHz * yCapacitanceFarad;
     }
 
     /// <summary>
@@ -70,7 +70,7 @@ public static class EmiLineFilter
     /// </summary>
     public static double MaximumDischargeResistanceOhm(
         double xCapacitanceFarad,
-        double mainsVoltageRms,
+        double mainsVoltageRmsVolt,
         double safeVoltage,
         double dischargeTimeSecond)
     {
@@ -78,7 +78,7 @@ public static class EmiLineFilter
         Guard.Positive(safeVoltage);
         Guard.Positive(dischargeTimeSecond);
 
-        double peakVoltage = SineWave.PeakFromRms(mainsVoltageRms);
+        double peakVoltage = SineWave.PeakFromRms(mainsVoltageRmsVolt);
 
         if (safeVoltage >= peakVoltage)
         {
@@ -91,11 +91,11 @@ public static class EmiLineFilter
     /// <summary>
     /// The power the discharge resistor takes all the time while the device is on the mains.
     /// </summary>
-    public static double DischargeResistorPowerWatt(double mainsVoltageRms, double resistanceOhm)
+    public static double DischargeResistorPowerWatt(double mainsVoltageRmsVolt, double resistanceOhm)
     {
-        Guard.Positive(mainsVoltageRms);
+        Guard.Positive(mainsVoltageRmsVolt);
         Guard.Positive(resistanceOhm);
 
-        return mainsVoltageRms * mainsVoltageRms / resistanceOhm;
+        return mainsVoltageRmsVolt * mainsVoltageRmsVolt / resistanceOhm;
     }
 }

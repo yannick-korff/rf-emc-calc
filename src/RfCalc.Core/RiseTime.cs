@@ -19,19 +19,19 @@ public static class RiseTime
 
     public const double KneeFrequencyFactor = 0.5;
 
-    public static double BandwidthFromRiseTime(double riseTimeSecond)
+    public static double BandwidthHzFromRiseTime(double riseTimeSecond)
     {
         Guard.Positive(riseTimeSecond);
         return BandwidthRiseTimeProduct / riseTimeSecond;
     }
 
-    public static double RiseTimeFromBandwidth(double bandwidthHz)
+    public static double RiseTimeSecondFromBandwidth(double bandwidthHz)
     {
         Guard.Positive(bandwidthHz);
         return BandwidthRiseTimeProduct / bandwidthHz;
     }
 
-    public static double KneeFrequency(double riseTimeSecond)
+    public static double KneeFrequencyHz(double riseTimeSecond)
     {
         Guard.Positive(riseTimeSecond);
         return KneeFrequencyFactor / riseTimeSecond;

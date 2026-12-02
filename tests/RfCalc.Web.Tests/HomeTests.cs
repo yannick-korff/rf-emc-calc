@@ -27,4 +27,27 @@ public class HomeTests : BunitContext
             Assert.Equal(entry.Title, headings[0].TextContent.Trim());
         }
     }
+
+    [Fact]
+    public void AClickIntoACardSelectsItAndOnlyIt()
+    {
+        IRenderedComponent<Home> page = Render<Home>();
+
+        page.Find("#coax").Click();
+        page.Find("#rc-filter").Click();
+
+        Assert.Contains("selected", page.Find("#rc-filter").ClassList);
+        Assert.DoesNotContain("selected", page.Find("#coax").ClassList);
+        Assert.Single(page.FindAll(".card-slot.selected"));
+    }
+
+    [Fact]
+    public void AClickOnTheButtonsOfACardDoesNotSelectIt()
+    {
+        IRenderedComponent<Home> page = Render<Home>();
+
+        page.Find("#coax .card-tool[aria-pressed]").Click();
+
+        Assert.Empty(page.FindAll(".card-slot.selected"));
+    }
 }
