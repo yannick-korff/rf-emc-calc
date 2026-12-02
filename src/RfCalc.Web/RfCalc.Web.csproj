@@ -5,6 +5,18 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
+
+    <!--
+      All numbers are read and written with a decimal point, independent of the browser language
+      (see NumberFormatting.cs). So the app needs no language data, which saves about 200 KB per first visit.
+    -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+
+    <!--
+      GitHub Pages compresses the files itself and never serves the precompressed .br and .gz copies.
+      Without them, the upload is smaller, and no stale copy of index.html with the old base path is left.
+    -->
+    <CompressionEnabled>false</CompressionEnabled>
   </PropertyGroup>
 
   <ItemGroup>

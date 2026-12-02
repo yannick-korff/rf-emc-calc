@@ -365,7 +365,7 @@ The user interface only reads the inputs, calls the formulas in RfCalc.Core and 
 
 ## Development
 
-The .NET 10 SDK is needed. The app is started locally with:
+The .NET 10 SDK is needed, in the version from `global.json` or a newer patch of it. The build on GitHub uses the same version. The app is started locally with:
 
 ```bash
 dotnet run --project src/RfCalc.Web

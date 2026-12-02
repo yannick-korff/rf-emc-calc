@@ -9,10 +9,16 @@ on:
   pull_request:
   workflow_dispatch:
 
+# A new push cancels the older run of the same branch, including its deployment.
+# Otherwise the older run could finish last and publish the older version.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Only reading by default. The rights to publish are given to the deploy job alone,
+# so the tests of a pull request run without them.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 jobs:
   test:
@@ -20,23 +26,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The SDK version comes from global.json, so every run builds with the same SDK.
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 10.0.x
+          global-json-file: global.json
 
       - name: Run unit tests
         run: dotnet test RfCalc.slnx --configuration Release
 
   deploy:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: test
     runs-on: ubuntu-latest
 
-    # Only one deployment at a time. The group is set on this job only,
-    # so test runs of pull requests do not wait for or cancel a deployment.
-    concurrency:
-      group: pages
-      cancel-in-progress: false
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
 
     environment:
       name: github-pages
@@ -47,15 +53,19 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 10.0.x
+          global-json-file: global.json
 
       - name: Publish the Blazor app
         run: dotnet publish src/RfCalc.Web/RfCalc.Web.csproj --configuration Release --output publish
 
       # GitHub Pages serves the app from a sub path like /rf-emc-calc/ instead of /.
       # Blazor loads its files relative to the base path, so it has to match the repository name.
+      # sed changes nothing if the tag in index.html is written differently, so the result is checked.
+      # Without the check, the site would be published and only show the loading circle.
       - name: Set the base path to the repository name
-        run: sed -i 's|<base href="/" />|<base href="/${{ github.event.repository.name }}/" />|' publish/wwwroot/index.html
+        run: |
+          sed -i 's|<base href="/" />|<base href="/${{ github.event.repository.name }}/" />|' publish/wwwroot/index.html
+          grep -q '<base href="/${{ github.event.repository.name }}/" />' publish/wwwroot/index.html
 
       # Without this file, GitHub Pages ignores folders that start with an underscore,
       # which would hide the "_framework" folder of Blazor.
