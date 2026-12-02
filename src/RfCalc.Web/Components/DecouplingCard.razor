@@ -1,57 +1,46 @@
 @implements IShareableCard
 
-<section class="card">
-    <h2>Decoupling capacitors</h2>
-    <p class="hint">
-        Each capacitor has a series inductance (ESL) and resistance (ESR), so above its self-resonance it acts as an inductor.
-        In parallel, two capacitors form a resonant circuit between their self-resonances, where the impedance has a peak:
-        the anti-resonance. Only the ESR damps it. Leave C empty to skip a capacitor.
-    </p>
+<p class="hint">
+    Each capacitor has a series inductance (ESL) and resistance (ESR), so above its self-resonance it acts as an inductor.
+    In parallel, two capacitors form a resonant circuit between their self-resonances, where the impedance has a peak:
+    the anti-resonance. Only the ESR damps it. Leave C empty to skip a capacitor.
+</p>
 
-    @for (int index = 0; index < rows.Length; index++)
-    {
-        CapacitorInput row = rows[index];
-        <div class="input-row">
-            <label>
-                C@(index + 1)
-                <input inputmode="decimal" @bind="row.CapacitanceText" @bind:event="oninput" @bind:after="Calculate" />
-            </label>
-            <label>
-                Unit
-                <select @bind="row.CapacitanceUnit" @bind:after="Calculate">
-                    @foreach (UnitOption unit in UnitOption.Capacitance)
-                    {
-                        <option value="@unit.Symbol">@unit.Symbol</option>
-                    }
-                </select>
-            </label>
-            <label>
-                ESL (nH)
-                <input inputmode="decimal" @bind="row.EslText" @bind:event="oninput" @bind:after="Calculate" />
-            </label>
-            <label>
-                ESR (mΩ)
-                <input inputmode="decimal" @bind="row.EsrText" @bind:event="oninput" @bind:after="Calculate" />
-            </label>
-        </div>
-    }
+@for (int index = 0; index < rows.Length; index++)
+{
+    CapacitorInput row = rows[index];
+    <div class="input-row">
+        <label>
+            C@(index + 1)
+            <input inputmode="decimal" @bind="row.CapacitanceText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <UnitSelect Units="UnitOption.Capacitance" @bind-Value="row.CapacitanceUnit" @bind-Value:after="Calculate" />
+        <label>
+            ESL (nH)
+            <input inputmode="decimal" @bind="row.EslText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            ESR (mΩ)
+            <input inputmode="decimal" @bind="row.EsrText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+    </div>
+}
 
-    <p class="message" role="status">@errorMessage</p>
+<p class="message" role="status">@errorMessage</p>
 
-    @if (errorMessage is null)
-    {
-        <div class="result-groups">
-            <ResultGroup Title="Self-resonances" Rows="resonanceRows" />
+@if (errorMessage is null)
+{
+    <div class="result-groups">
+        <ResultGroup Title="Self-resonances" Rows="resonanceRows" />
 
-            @if (antiResonanceRows.Count > 0)
-            {
-                <ResultGroup Title="Anti-resonances" Rows="antiResonanceRows" />
-            }
-        </div>
+        @if (antiResonanceRows.Count > 0)
+        {
+            <ResultGroup Title="Anti-resonances" Rows="antiResonanceRows" />
+        }
+    </div>
 
-        <DecouplingChart Capacitors="capacitors" LowestDecade="lowestDecade" HighestDecade="highestDecade" AntiResonances="antiResonances" />
-    }
-</section>
+    <DecouplingChart Capacitors="capacitors" LowestDecade="lowestDecade" HighestDecade="highestDecade" AntiResonances="antiResonances" />
+}
 
 @code {
     /// <summary>

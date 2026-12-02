@@ -39,13 +39,14 @@ public class CardTests : BunitContext
 
     [Theory]
     [MemberData(nameof(CardIds))]
-    public void TheHeadingOfTheCardIsItsTitleInTheCatalog(string cardId)
+    public void ACardHasNoHeadingOfItsOwn(string cardId)
     {
+        // The page draws the heading from the catalog, so a second one in the card would show twice.
         CardEntry entry = CardCatalog.All.Single(card => card.Id == cardId);
 
         IRenderedComponent<DynamicComponent> card = RenderCard(entry);
 
-        Assert.Equal(entry.Title, card.Find("h2").TextContent.Trim());
+        Assert.Empty(card.FindAll("h2"));
     }
 
     [Theory]
@@ -104,7 +105,7 @@ public class CardTests : BunitContext
                 Exception? exception = Record.Exception(() => LoadInputs(card, new ShareValues { [name] = hostileValue }));
 
                 Assert.True(exception is null, $"{cardId}: {name}={hostileValue} throws {exception?.GetType().Name}: {exception?.Message}");
-                Assert.NotEmpty(card.Find("h2").TextContent);
+                Assert.NotEmpty(card.Markup);
             }
         }
     }
@@ -124,7 +125,7 @@ public class CardTests : BunitContext
 
         LoadInputs(card, ShareValues.Parse(inputs));
 
-        Assert.NotEmpty(card.Find("h2").TextContent);
+        Assert.NotEmpty(card.Markup);
     }
 
     // ---------- Helpers ----------

@@ -1,71 +1,52 @@
 @implements IShareableCard
 
-<section class="card">
-    <h2>Trapezoid spectrum</h2>
-    <p class="hint">
-        Spectrum of a clock or PWM signal. The envelope falls with 20 dB per decade above f₁ = 1/(π·τ)
-        and with 40 dB per decade above f₂ = 1/(π·t_r), so a slower edge reduces the emission at high frequencies.
-        Levels are RMS values, as a spectrum analyzer shows them.
-        The rise time is entered from 10 to 90 %, as datasheets give it. The formulas use the whole edge
-        t_r from 0 to 100 %, which is 1.25 times as long.
-    </p>
+<p class="hint">
+    Spectrum of a clock or PWM signal. The envelope falls with 20 dB per decade above f₁ = 1/(π·τ)
+    and with 40 dB per decade above f₂ = 1/(π·t_r), so a slower edge reduces the emission at high frequencies.
+    Levels are RMS values, as a spectrum analyzer shows them.
+    The rise time is entered from 10 to 90 %, as datasheets give it. The formulas use the whole edge
+    t_r from 0 to 100 %, which is 1.25 times as long.
+</p>
 
-    <div class="input-row">
-        <label>
-            Amplitude (V)
-            <input inputmode="decimal" @bind="amplitudeText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            Frequency
-            <input inputmode="decimal" @bind="frequencyText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            Unit
-            <select @bind="frequencyUnit" @bind:after="Calculate">
-                @foreach (UnitOption unit in UnitOption.Frequency)
-                {
-                    <option value="@unit.Symbol">@unit.Symbol</option>
-                }
-            </select>
-        </label>
+<div class="input-row">
+    <label>
+        Amplitude (V)
+        <input inputmode="decimal" @bind="amplitudeText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <label>
+        Frequency
+        <input inputmode="decimal" @bind="frequencyText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <UnitSelect Units="UnitOption.Frequency" @bind-Value="frequencyUnit" @bind-Value:after="Calculate" />
+</div>
+
+<div class="input-row">
+    <label>
+        Duty cycle (%)
+        <input inputmode="decimal" @bind="dutyCycleText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <label>
+        Rise time (10–90 %)
+        <input inputmode="decimal" @bind="riseTimeText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <UnitSelect Units="UnitOption.Time" @bind-Value="riseTimeUnit" @bind-Value:after="Calculate" />
+    <label>
+        Level at (MHz)
+        <input inputmode="decimal" @bind="checkFrequencyText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+</div>
+
+<p role="status" class="message @(warningMessage is not null ? "warning" : null)">@(errorMessage ?? warningMessage)</p>
+
+@if (errorMessage is null && spectrum is not null)
+{
+    <div class="result-groups">
+        <ResultGroup Title="Corner frequencies" Rows="cornerRows" />
+        <ResultGroup Title="Level (RMS)" Rows="levelRows" />
     </div>
 
-    <div class="input-row">
-        <label>
-            Duty cycle (%)
-            <input inputmode="decimal" @bind="dutyCycleText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            Rise time (10–90 %)
-            <input inputmode="decimal" @bind="riseTimeText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            Unit
-            <select @bind="riseTimeUnit" @bind:after="Calculate">
-                @foreach (UnitOption unit in UnitOption.Time)
-                {
-                    <option value="@unit.Symbol">@unit.Symbol</option>
-                }
-            </select>
-        </label>
-        <label>
-            Level at (MHz)
-            <input inputmode="decimal" @bind="checkFrequencyText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-    </div>
-
-    <p role="status" class="message @(warningMessage is not null ? "warning" : null)">@(errorMessage ?? warningMessage)</p>
-
-    @if (errorMessage is null && spectrum is not null)
-    {
-        <div class="result-groups">
-            <ResultGroup Title="Corner frequencies" Rows="cornerRows" />
-            <ResultGroup Title="Level (RMS)" Rows="levelRows" />
-        </div>
-
-        <SpectrumChart Spectrum="spectrum" MarkerFrequencyHz="checkFrequencyHz" />
-    }
-</section>
+    <SpectrumChart Spectrum="spectrum" MarkerFrequencyHz="checkFrequencyHz" />
+}
 
 @code {
 
@@ -158,9 +139,8 @@
             return false;
         }
 
-        if (!NumberFormatting.TryParsePositive(frequencyText, out double frequency))
+        if (!InputReader.TryReadPositive(frequencyText, "frequency", out double frequency, out errorMessage))
         {
-            errorMessage = "The frequency must be a number greater than zero.";
             return false;
         }
 
@@ -171,9 +151,8 @@
             return false;
         }
 
-        if (!NumberFormatting.TryParsePositive(riseTimeText, out double riseTime))
+        if (!InputReader.TryReadPositive(riseTimeText, "rise time", out double riseTime, out errorMessage))
         {
-            errorMessage = "The rise time must be a number greater than zero.";
             return false;
         }
 

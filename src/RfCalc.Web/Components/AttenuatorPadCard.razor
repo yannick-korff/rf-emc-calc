@@ -1,52 +1,49 @@
 @implements IShareableCard
 
-<section class="card">
-    <h2>Attenuator pad</h2>
-    <p class="hint">
-        Three resistors that lower the signal by a fixed amount and stay matched to Z₀ on both sides.
-        The standard values show how much the real pad deviates from the exact one.
-    </p>
+<p class="hint">
+    Three resistors that lower the signal by a fixed amount and stay matched to Z₀ on both sides.
+    The standard values show how much the real pad deviates from the exact one.
+</p>
 
-    <div class="input-row">
-        <label>
-            Attenuation (dB)
-            <input inputmode="decimal" @bind="attenuationText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            Impedance (Ω)
-            <input inputmode="decimal" list="impedance-presets" @bind="impedanceText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
+<div class="input-row">
+    <label>
+        Attenuation (dB)
+        <input inputmode="decimal" @bind="attenuationText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <label>
+        Impedance (Ω)
+        <input inputmode="decimal" list="impedance-presets" @bind="impedanceText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+</div>
+
+<div class="input-row">
+    <label>
+        Form
+        <select @bind="topology" @bind:after="Calculate">
+            <option value="@PadTopology.Pi">π pad</option>
+            <option value="@PadTopology.Tee">T pad</option>
+        </select>
+    </label>
+    <label>
+        Standard values
+        <select @bind="series" @bind:after="Calculate">
+            <option value="@ESeries.E24">E24 (5 %)</option>
+            <option value="@ESeries.E96">E96 (1 %)</option>
+        </select>
+    </label>
+</div>
+
+<pre class="schematic">@(topology == PadTopology.Pi ? PiSchematic : TeeSchematic)</pre>
+
+<p class="message" role="status">@errorMessage</p>
+
+@if (errorMessage is null)
+{
+    <div class="result-groups">
+        <ResultGroup Title="Exact" Rows="exactRows" />
+        <ResultGroup Title="@($"With {series} values")" Rows="standardRows" />
     </div>
-
-    <div class="input-row">
-        <label>
-            Form
-            <select @bind="topology" @bind:after="Calculate">
-                <option value="@PadTopology.Pi">π pad</option>
-                <option value="@PadTopology.Tee">T pad</option>
-            </select>
-        </label>
-        <label>
-            Standard values
-            <select @bind="series" @bind:after="Calculate">
-                <option value="@ESeries.E24">E24 (5 %)</option>
-                <option value="@ESeries.E96">E96 (1 %)</option>
-            </select>
-        </label>
-    </div>
-
-    <pre class="schematic">@(topology == PadTopology.Pi ? PiSchematic : TeeSchematic)</pre>
-
-    <p class="message" role="status">@errorMessage</p>
-
-    @if (errorMessage is null)
-    {
-        <div class="result-groups">
-            <ResultGroup Title="Exact" Rows="exactRows" />
-            <ResultGroup Title="@($"With {series} values")" Rows="standardRows" />
-        </div>
-    }
-</section>
+}
 
 @code {
     private const string PiSchematic =
@@ -93,9 +90,8 @@
             return;
         }
 
-        if (!NumberFormatting.TryParsePositive(impedanceText, out double impedanceOhm))
+        if (!InputReader.TryReadPositive(impedanceText, "impedance", out double impedanceOhm, out errorMessage))
         {
-            errorMessage = "The impedance must be a number greater than zero.";
             return;
         }
 

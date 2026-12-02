@@ -1,66 +1,63 @@
 @implements IShareableCard
 
-<section class="card">
-    <h2>Coax impedance</h2>
-    <p class="hint">
-        Z₀ = 60 Ω / √εr · ln(D/d), with the inner conductor diameter d and the inner diameter D of the outer conductor.
-        Only the ratio counts, so both diameters just need the same unit. Real cables deviate a little,
-        for example because of stranded conductors and foam dielectrics.
-    </p>
+<p class="hint">
+    Z₀ = 60 Ω / √εr · ln(D/d), with the inner conductor diameter d and the inner diameter D of the outer conductor.
+    Only the ratio counts, so both diameters just need the same unit. Real cables deviate a little,
+    for example because of stranded conductors and foam dielectrics.
+</p>
 
-    <div class="input-row">
-        <label>
-            Direction
-            <select @bind="direction" @bind:after="Calculate">
-                <option value="@Direction.GeometryToImpedance">Diameters → Z₀</option>
-                <option value="@Direction.ImpedanceToGeometry">Z₀ → outer diameter</option>
-            </select>
-        </label>
-        <label>
-            Dielectric εr
-            <input inputmode="decimal" list="dielectric-presets" @bind="permittivityText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-    </div>
+<div class="input-row">
+    <label>
+        Direction
+        <select @bind="direction" @bind:after="Calculate">
+            <option value="@Direction.GeometryToImpedance">Diameters → Z₀</option>
+            <option value="@Direction.ImpedanceToGeometry">Z₀ → outer diameter</option>
+        </select>
+    </label>
+    <label>
+        Dielectric εr
+        <input inputmode="decimal" list="dielectric-presets" @bind="permittivityText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+</div>
 
-    <datalist id="dielectric-presets">
-        <option value="1">Air</option>
-        <option value="1.4">Foam PE</option>
-        <option value="2.1">PTFE</option>
-        <option value="2.25">Solid PE</option>
-    </datalist>
+<datalist id="dielectric-presets">
+    <option value="1">Air</option>
+    <option value="1.4">Foam PE</option>
+    <option value="2.1">PTFE</option>
+    <option value="2.25">Solid PE</option>
+</datalist>
 
-    <div class="input-row">
-        <label>
-            Inner d (mm)
-            <input inputmode="decimal" @bind="innerDiameterText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
+<div class="input-row">
+    <label>
+        Inner d (mm)
+        <input inputmode="decimal" @bind="innerDiameterText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
 
-        @if (direction == Direction.GeometryToImpedance)
-        {
-            <label>
-                Outer D (mm)
-                <input inputmode="decimal" @bind="outerDiameterText" @bind:event="oninput" @bind:after="Calculate" />
-            </label>
-        }
-        else
-        {
-            <label>
-                Target Z₀ (Ω)
-                <input inputmode="decimal" list="impedance-presets" @bind="targetImpedanceText" @bind:event="oninput" @bind:after="Calculate" />
-            </label>
-        }
-    </div>
-
-    <p class="message" role="status">@errorMessage</p>
-
-    @if (errorMessage is null)
+    @if (direction == Direction.GeometryToImpedance)
     {
-        <div class="result-groups">
-            <ResultGroup Title="Line" Rows="lineRows" />
-            <ResultGroup Title="Per meter" Rows="perMeterRows" />
-        </div>
+        <label>
+            Outer D (mm)
+            <input inputmode="decimal" @bind="outerDiameterText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
     }
-</section>
+    else
+    {
+        <label>
+            Target Z₀ (Ω)
+            <input inputmode="decimal" list="impedance-presets" @bind="targetImpedanceText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+    }
+</div>
+
+<p class="message" role="status">@errorMessage</p>
+
+@if (errorMessage is null)
+{
+    <div class="result-groups">
+        <ResultGroup Title="Line" Rows="lineRows" />
+        <ResultGroup Title="Per meter" Rows="perMeterRows" />
+    </div>
+}
 
 @code {
     private enum Direction
@@ -101,9 +98,8 @@
             return;
         }
 
-        if (!NumberFormatting.TryParsePositive(innerDiameterText, out double innerDiameter))
+        if (!InputReader.TryReadPositive(innerDiameterText, "inner diameter", out double innerDiameter, out errorMessage))
         {
-            errorMessage = "The inner diameter must be a number greater than zero.";
             return;
         }
 
@@ -145,9 +141,8 @@
 
     private void CalculateOuterDiameter(double innerDiameter, double permittivity)
     {
-        if (!NumberFormatting.TryParsePositive(targetImpedanceText, out double impedanceOhm))
+        if (!InputReader.TryReadPositive(targetImpedanceText, "target impedance", out double impedanceOhm, out errorMessage))
         {
-            errorMessage = "The target impedance must be a number greater than zero.";
             return;
         }
 

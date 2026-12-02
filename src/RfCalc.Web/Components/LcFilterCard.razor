@@ -1,130 +1,103 @@
 @implements IShareableCard
 
-<section class="card">
-    <h2>LC filter design</h2>
-    <p class="hint">
-        Butterworth or Chebyshev filter as an LC ladder: the ladder starts with a shunt branch at the source
-        and alternates with series branches. For band-pass and band-stop, each branch holds an L and a C,
-        in series (L+C) or in parallel (L∥C), all tuned to f₀. For Chebyshev, the corner is the end of the
-        ripple band. The chart is calculated from the element values.
-    </p>
+<p class="hint">
+    Butterworth or Chebyshev filter as an LC ladder: the ladder starts with a shunt branch at the source
+    and alternates with series branches. For band-pass and band-stop, each branch holds an L and a C,
+    in series (L+C) or in parallel (L∥C), all tuned to f₀. For Chebyshev, the corner is the end of the
+    ripple band. The chart is calculated from the element values.
+</p>
 
+<div class="input-row">
+    <label>
+        Type
+        <select @bind="filterType" @bind:after="Calculate">
+            <option value="@FilterType.LowPass">Low-pass</option>
+            <option value="@FilterType.HighPass">High-pass</option>
+            <option value="@FilterType.BandPass">Band-pass</option>
+            <option value="@FilterType.BandStop">Band-stop</option>
+        </select>
+    </label>
+    <label>
+        Response
+        <select @bind="response" @bind:after="Calculate">
+            <option value="@FilterResponse.Butterworth">Butterworth</option>
+            <option value="@FilterResponse.Chebyshev">Chebyshev</option>
+        </select>
+    </label>
+    <label>
+        Order
+        <select @bind="order" @bind:after="Calculate">
+            @for (int value = 1; value <= LadderFilter.MaximumOrder; value++)
+            {
+                <option value="@value">@value</option>
+            }
+        </select>
+    </label>
+</div>
+
+@* At most three fields per row, so the rows stay tidy in a narrow card. *@
+<div class="input-row">
+    <label>
+        @(IsBandFilter ? "Center f₀" : "Corner f_c")
+        <input inputmode="decimal" @bind="frequencyText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <UnitSelect Units="UnitOption.Frequency" @bind-Value="frequencyUnit" @bind-Value:after="Calculate" />
+    <label>
+        Z₀ (Ω)
+        <input inputmode="decimal" list="impedance-presets" @bind="impedanceText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+</div>
+
+@if (IsBandFilter || response == FilterResponse.Chebyshev)
+{
     <div class="input-row">
-        <label>
-            Type
-            <select @bind="filterType" @bind:after="Calculate">
-                <option value="@FilterType.LowPass">Low-pass</option>
-                <option value="@FilterType.HighPass">High-pass</option>
-                <option value="@FilterType.BandPass">Band-pass</option>
-                <option value="@FilterType.BandStop">Band-stop</option>
-            </select>
-        </label>
-        <label>
-            Response
-            <select @bind="response" @bind:after="Calculate">
-                <option value="@FilterResponse.Butterworth">Butterworth</option>
-                <option value="@FilterResponse.Chebyshev">Chebyshev</option>
-            </select>
-        </label>
-        <label>
-            Order
-            <select @bind="order" @bind:after="Calculate">
-                @for (int value = 1; value <= LadderFilter.MaximumOrder; value++)
-                {
-                    <option value="@value">@value</option>
-                }
-            </select>
-        </label>
+        @if (IsBandFilter)
+        {
+            <label>
+                Bandwidth B
+                <input inputmode="decimal" @bind="bandwidthText" @bind:event="oninput" @bind:after="Calculate" />
+            </label>
+            <UnitSelect Units="UnitOption.Frequency" @bind-Value="bandwidthUnit" @bind-Value:after="Calculate" />
+        }
+        @if (response == FilterResponse.Chebyshev)
+        {
+            <label>
+                Ripple (dB)
+                <input inputmode="decimal" @bind="rippleText" @bind:event="oninput" @bind:after="Calculate" />
+            </label>
+        }
+    </div>
+}
+
+<div class="input-row">
+    <label>
+        Needed (dB)
+        <input inputmode="decimal" @bind="neededAttenuationText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <label>
+        At
+        <input inputmode="decimal" @bind="neededFrequencyText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <UnitSelect Units="UnitOption.Frequency" @bind-Value="neededFrequencyUnit" @bind-Value:after="Calculate" />
+</div>
+
+<p role="status" class="message @(warningMessage is not null ? "warning" : null)">@(errorMessage ?? warningMessage)</p>
+
+@if (errorMessage is null && design is not null)
+{
+    <div class="result-groups">
+        <ResultGroup Title="From source to load" Rows="elementRows" IsWide="true" />
+
+        @if (orderRows.Count > 0)
+        {
+            <ResultGroup Title="Required order" Rows="orderRows" />
+        }
     </div>
 
-    @* At most three fields per row, so the rows stay tidy in a narrow card. *@
-    <div class="input-row">
-        <label>
-            @(IsBandFilter ? "Center f₀" : "Corner f_c")
-            <input inputmode="decimal" @bind="frequencyText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            Unit
-            <select @bind="frequencyUnit" @bind:after="Calculate">
-                @foreach (UnitOption unit in UnitOption.Frequency)
-                {
-                    <option value="@unit.Symbol">@unit.Symbol</option>
-                }
-            </select>
-        </label>
-        <label>
-            Z₀ (Ω)
-            <input inputmode="decimal" list="impedance-presets" @bind="impedanceText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-    </div>
-
-    @if (IsBandFilter || response == FilterResponse.Chebyshev)
-    {
-        <div class="input-row">
-            @if (IsBandFilter)
-            {
-                <label>
-                    Bandwidth B
-                    <input inputmode="decimal" @bind="bandwidthText" @bind:event="oninput" @bind:after="Calculate" />
-                </label>
-                <label>
-                    Unit
-                    <select @bind="bandwidthUnit" @bind:after="Calculate">
-                        @foreach (UnitOption unit in UnitOption.Frequency)
-                        {
-                            <option value="@unit.Symbol">@unit.Symbol</option>
-                        }
-                    </select>
-                </label>
-            }
-            @if (response == FilterResponse.Chebyshev)
-            {
-                <label>
-                    Ripple (dB)
-                    <input inputmode="decimal" @bind="rippleText" @bind:event="oninput" @bind:after="Calculate" />
-                </label>
-            }
-        </div>
-    }
-
-    <div class="input-row">
-        <label>
-            Needed (dB)
-            <input inputmode="decimal" @bind="neededAttenuationText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            At
-            <input inputmode="decimal" @bind="neededFrequencyText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            Unit
-            <select @bind="neededFrequencyUnit" @bind:after="Calculate">
-                @foreach (UnitOption unit in UnitOption.Frequency)
-                {
-                    <option value="@unit.Symbol">@unit.Symbol</option>
-                }
-            </select>
-        </label>
-    </div>
-
-    <p role="status" class="message @(warningMessage is not null ? "warning" : null)">@(errorMessage ?? warningMessage)</p>
-
-    @if (errorMessage is null && design is not null)
-    {
-        <div class="result-groups">
-            <ResultGroup Title="From source to load" Rows="elementRows" IsWide="true" />
-
-            @if (orderRows.Count > 0)
-            {
-                <ResultGroup Title="Required order" Rows="orderRows" />
-            }
-        </div>
-
-        <AttenuationChart Curves="curves" LowestDecade="lowestDecade" HighestDecade="highestDecade"
-                          Markers="frequencyMarkers" DotFrequencyHz="neededFrequencyHz" DotLabel="Needed attenuation at"
-                          Description="Attenuation of the LC filter over the frequency." />
-    }
-</section>
+    <AttenuationChart Curves="curves" LowestDecade="lowestDecade" HighestDecade="highestDecade"
+                      Markers="frequencyMarkers" DotFrequencyHz="neededFrequencyHz" DotLabel="Needed attenuation at"
+                      Description="Attenuation of the LC filter over the frequency." />
+}
 
 @code {
     /// <summary>
@@ -219,9 +192,8 @@
 
         if (IsBandFilter)
         {
-            if (!NumberFormatting.TryParsePositive(bandwidthText, out double bandwidth))
+            if (!InputReader.TryReadPositive(bandwidthText, "bandwidth", out double bandwidth, out errorMessage))
             {
-                errorMessage = "The bandwidth must be a number greater than zero.";
                 return null;
             }
 

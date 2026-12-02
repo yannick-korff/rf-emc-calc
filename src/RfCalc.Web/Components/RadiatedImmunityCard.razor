@@ -1,64 +1,61 @@
 @implements IShareableCard
 
-<section class="card">
-    <h2>Radiated immunity power</h2>
-    <p class="hint">
-        Amplifier power for a radiated immunity test according to IEC 61000-4-3.
-        The test level is the field of the unmodulated carrier. With 80 % AM, the amplifier has to deliver 3.24 times the carrier power at the peak.
-    </p>
+<p class="hint">
+    Amplifier power for a radiated immunity test according to IEC 61000-4-3.
+    The test level is the field of the unmodulated carrier. With 80 % AM, the amplifier has to deliver 3.24 times the carrier power at the peak.
+</p>
 
-    <div class="input-row">
-        <label>
-            Test level (V/m)
-            <input inputmode="decimal" @bind="testLevelText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            AM depth (%)
-            <input inputmode="decimal" @bind="modulationDepthText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            Distance (m)
-            <input inputmode="decimal" @bind="distanceText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
+<div class="input-row">
+    <label>
+        Test level (V/m)
+        <input inputmode="decimal" @bind="testLevelText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <label>
+        AM depth (%)
+        <input inputmode="decimal" @bind="modulationDepthText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <label>
+        Distance (m)
+        <input inputmode="decimal" @bind="distanceText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+</div>
+
+<div class="input-row">
+    <label>
+        Antenna gain
+        <input inputmode="decimal" @bind="gainText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <label>
+        Unit
+        <select @bind="gainUnit" @bind:after="Calculate">
+            <option value="@GainUnit.Dbi">@GainUnit.Dbi</option>
+            <option value="@GainUnit.Dbd">@GainUnit.Dbd</option>
+        </select>
+    </label>
+    <label>
+        Cable loss (dB)
+        <input inputmode="decimal" @bind="cableLossText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <label>
+        Margin (dB)
+        <input inputmode="decimal" @bind="marginText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+</div>
+
+<p class="hint">
+    The margin covers what the free-space formula does not know: the field uniformity (0 to +6 dB),
+    the compression of the amplifier and the difference to the calibrated field.
+</p>
+
+<p class="message" role="status">@errorMessage</p>
+
+@if (errorMessage is null)
+{
+    <div class="result-groups">
+        <ResultGroup Title="Field" Rows="fieldRows" />
+        <ResultGroup Title="Amplifier output" Rows="powerRows" />
     </div>
-
-    <div class="input-row">
-        <label>
-            Antenna gain
-            <input inputmode="decimal" @bind="gainText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            Unit
-            <select @bind="gainUnit" @bind:after="Calculate">
-                <option value="@GainUnit.Dbi">@GainUnit.Dbi</option>
-                <option value="@GainUnit.Dbd">@GainUnit.Dbd</option>
-            </select>
-        </label>
-        <label>
-            Cable loss (dB)
-            <input inputmode="decimal" @bind="cableLossText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            Margin (dB)
-            <input inputmode="decimal" @bind="marginText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-    </div>
-
-    <p class="hint">
-        The margin covers what the free-space formula does not know: the field uniformity (0 to +6 dB),
-        the compression of the amplifier and the difference to the calibrated field.
-    </p>
-
-    <p class="message" role="status">@errorMessage</p>
-
-    @if (errorMessage is null)
-    {
-        <div class="result-groups">
-            <ResultGroup Title="Field" Rows="fieldRows" />
-            <ResultGroup Title="Amplifier output" Rows="powerRows" />
-        </div>
-    }
-</section>
+}
 
 @code {
 
@@ -126,9 +123,8 @@
     /// </summary>
     private Inputs? TryReadInputs()
     {
-        if (!NumberFormatting.TryParsePositive(testLevelText, out double testLevelVoltPerMeter))
+        if (!InputReader.TryReadPositive(testLevelText, "test level", out double testLevelVoltPerMeter, out errorMessage))
         {
-            errorMessage = "The test level must be a number greater than zero.";
             return null;
         }
 
@@ -139,27 +135,23 @@
             return null;
         }
 
-        if (!NumberFormatting.TryParsePositive(distanceText, out double distanceMeter))
+        if (!InputReader.TryReadPositive(distanceText, "distance", out double distanceMeter, out errorMessage))
         {
-            errorMessage = "The distance must be a number greater than zero.";
             return null;
         }
 
-        if (!NumberFormatting.TryParse(gainText, out double gain))
+        if (!InputReader.TryReadNumber(gainText, "antenna gain", out double gain, out errorMessage))
         {
-            errorMessage = "The antenna gain must be a number.";
             return null;
         }
 
-        if (!NumberFormatting.TryParse(cableLossText, out double cableLossDb))
+        if (!InputReader.TryReadNumber(cableLossText, "cable loss", out double cableLossDb, out errorMessage, hint: "Use 0 if there is no cable."))
         {
-            errorMessage = "The cable loss must be a number. Use 0 if there is no cable.";
             return null;
         }
 
-        if (!NumberFormatting.TryParse(marginText, out double marginDb))
+        if (!InputReader.TryReadNumber(marginText, "margin", out double marginDb, out errorMessage, hint: "Use 0 for no margin."))
         {
-            errorMessage = "The margin must be a number. Use 0 for no margin.";
             return null;
         }
 

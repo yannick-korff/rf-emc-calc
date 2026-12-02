@@ -5,14 +5,18 @@
 
 <PageTitle>RF EMC Calc</PageTitle>
 
+@* Tells a screen reader that a link was copied. The text is only for screen readers. *@
+<p class="visually-hidden" role="status">@announcement</p>
+
 @*
     Every card sits in a slot with its own ID, so it can be linked as …/#lc-filter.
     Pinned cards come first. @key keeps each card with its inputs when it moves to the top.
     tabindex="-1" lets a jump give the slot the focus, without adding it to the Tab order.
-*@
-@* Tells a screen reader that a link was copied. The text is only for screen readers. *@
-<p class="visually-hidden" role="status">@announcement</p>
 
+    The frame and the heading of a card are drawn here, with the title from the catalog.
+    So the search, the buttons and the heading always use the same title, and a card
+    component only contains its inputs and results.
+*@
 @foreach (CardEntry entry in Navigator.OrderedEntries)
 {
     bool isPinned = Navigator.IsPinned(entry.Id);
@@ -43,18 +47,19 @@
             </button>
         </div>
 
-        @* If a card fails anyway, only this card shows an error, and the rest of the page keeps working. *@
-        <ErrorBoundary>
-            <ChildContent>
-                <DynamicComponent Type="entry.ComponentType" @ref="cards[entry.Id]" />
-            </ChildContent>
-            <ErrorContent>
-                <section class="card">
-                    <h2>@entry.Title</h2>
+        <section class="card" aria-labelledby="@($"{entry.Id}-title")">
+            <h2 id="@($"{entry.Id}-title")">@entry.Title</h2>
+
+            @* If a card fails anyway, only this card shows an error, and the rest of the page keeps working. *@
+            <ErrorBoundary>
+                <ChildContent>
+                    <DynamicComponent Type="entry.ComponentType" @ref="cards[entry.Id]" />
+                </ChildContent>
+                <ErrorContent>
                     <p class="message">This calculator ran into an error. Please reload the page.</p>
-                </section>
-            </ErrorContent>
-        </ErrorBoundary>
+                </ErrorContent>
+            </ErrorBoundary>
+        </section>
     </div>
 }
 

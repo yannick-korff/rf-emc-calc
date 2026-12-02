@@ -1,77 +1,74 @@
 @implements IShareableCard
 
-<section class="card">
-    <h2>Level converter</h2>
-    <p class="hint">
-        Converts voltage, power and current levels between linear and logarithmic units.
-        All levels are RMS values of the unmodulated carrier. Click a result to copy it.
-    </p>
+<p class="hint">
+    Converts voltage, power and current levels between linear and logarithmic units.
+    All levels are RMS values of the unmodulated carrier. Click a result to copy it.
+</p>
 
-    <div class="input-row">
-        <label>
-            Value
-            <input inputmode="decimal" @bind="valueText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
+<div class="input-row">
+    <label>
+        Value
+        <input inputmode="decimal" @bind="valueText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
 
-        <label>
-            Unit
-            <select @bind="selectedSymbol" @bind:after="Calculate">
-                @foreach (Quantity quantity in Enum.GetValues<Quantity>())
-                {
-                    <optgroup label="@quantity">
-                        @foreach (LevelUnit unit in LevelUnit.All.Where(unit => unit.Quantity == quantity))
-                        {
-                            <option value="@unit.Symbol">@unit.Symbol</option>
-                        }
-                    </optgroup>
-                }
-            </select>
-        </label>
-
-        <label>
-            Impedance (Ω)
-            <input inputmode="decimal" list="impedance-presets" @bind="impedanceText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-    </div>
-
-    <div class="input-row">
-        <label class="checkbox">
-            <input type="checkbox" @bind="isAmplitudeModulated" @bind:after="Calculate" />
-            Amplitude modulation
-        </label>
-        <label>
-            Modulation depth (%)
-            <input inputmode="decimal" disabled="@(!isAmplitudeModulated)"
-                   @bind="modulationDepthText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-    </div>
-
-    <p class="message" role="status">@errorMessage</p>
-
-    @if (errorMessage is null)
-    {
-        <div class="result-groups">
+    <label>
+        Unit
+        <select @bind="selectedSymbol" @bind:after="Calculate">
             @foreach (Quantity quantity in Enum.GetValues<Quantity>())
             {
-                <ResultGroup Title="@quantity.ToString()" Rows="rowsByQuantity[quantity]" />
+                <optgroup label="@quantity">
+                    @foreach (LevelUnit unit in LevelUnit.All.Where(unit => unit.Quantity == quantity))
+                    {
+                        <option value="@unit.Symbol">@unit.Symbol</option>
+                    }
+                </optgroup>
             }
+        </select>
+    </label>
 
-            <ResultGroup Title="@peakTitle" Rows="peakRows" />
+    <label>
+        Impedance (Ω)
+        <input inputmode="decimal" list="impedance-presets" @bind="impedanceText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+</div>
 
-            @if (isAmplitudeModulated)
-            {
-                <ResultGroup Title="Average with AM" Rows="averageRows" />
-            }
-        </div>
+<div class="input-row">
+    <label class="checkbox">
+        <input type="checkbox" @bind="isAmplitudeModulated" @bind:after="Calculate" />
+        Amplitude modulation
+    </label>
+    <label>
+        Modulation depth (%)
+        <input inputmode="decimal" disabled="@(!isAmplitudeModulated)"
+               @bind="modulationDepthText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+</div>
 
-        <p class="hint">
-            Peak values assume a sinusoidal carrier, so the peak is √2 times the RMS value.
-            PEP is the peak envelope power, the power averaged over one RF period at the highest point of the envelope.
-        </p>
+<p class="message" role="status">@errorMessage</p>
 
-        <AmWaveformChart CarrierRmsVolt="chartCarrierVolts" ModulationDepth="chartModulationDepth" />
-    }
-</section>
+@if (errorMessage is null)
+{
+    <div class="result-groups">
+        @foreach (Quantity quantity in Enum.GetValues<Quantity>())
+        {
+            <ResultGroup Title="@quantity.ToString()" Rows="rowsByQuantity[quantity]" />
+        }
+
+        <ResultGroup Title="@peakTitle" Rows="peakRows" />
+
+        @if (isAmplitudeModulated)
+        {
+            <ResultGroup Title="Average with AM" Rows="averageRows" />
+        }
+    </div>
+
+    <p class="hint">
+        Peak values assume a sinusoidal carrier, so the peak is √2 times the RMS value.
+        PEP is the peak envelope power, the power averaged over one RF period at the highest point of the envelope.
+    </p>
+
+    <AmWaveformChart CarrierRmsVolt="chartCarrierVolts" ModulationDepth="chartModulationDepth" />
+}
 
 @code {
     // ---------- Inputs ----------

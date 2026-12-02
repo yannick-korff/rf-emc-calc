@@ -1,66 +1,63 @@
 @implements IShareableCard
 
-<section class="card">
-    <h2>VSWR ↔ return loss</h2>
-    <p class="hint">
-        VSWR, return loss and the reflection coefficient |Γ| describe the same mismatch.
-        One of them, or the load impedance, is enough to calculate the others.
-    </p>
+<p class="hint">
+    VSWR, return loss and the reflection coefficient |Γ| describe the same mismatch.
+    One of them, or the load impedance, is enough to calculate the others.
+</p>
 
+<div class="input-row">
+    <label>
+        Input
+        <select @bind="inputKind" @bind:after="OnInputKindChanged">
+            <option value="@InputKind.Vswr">VSWR</option>
+            <option value="@InputKind.ReturnLoss">Return loss (dB)</option>
+            <option value="@InputKind.ReflectionCoefficient">Reflection coefficient |Γ|</option>
+            <option value="@InputKind.LoadImpedance">Load impedance (Ω)</option>
+        </select>
+    </label>
+
+    @if (inputKind != InputKind.LoadImpedance)
+    {
+        <label>
+            Value
+            <input inputmode="decimal" @bind="valueText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+    }
+</div>
+
+@if (inputKind == InputKind.LoadImpedance)
+{
     <div class="input-row">
         <label>
-            Input
-            <select @bind="inputKind" @bind:after="OnInputKindChanged">
-                <option value="@InputKind.Vswr">VSWR</option>
-                <option value="@InputKind.ReturnLoss">Return loss (dB)</option>
-                <option value="@InputKind.ReflectionCoefficient">Reflection coefficient |Γ|</option>
-                <option value="@InputKind.LoadImpedance">Load impedance (Ω)</option>
-            </select>
+            Load R (Ω)
+            <input inputmode="decimal" @bind="loadResistanceText" @bind:event="oninput" @bind:after="Calculate" />
         </label>
+        <label>
+            Load jX (Ω)
+            <input inputmode="decimal" @bind="loadReactanceText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            Line Z₀ (Ω)
+            <input inputmode="decimal" list="impedance-presets" @bind="lineImpedanceText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+    </div>
+    <p class="hint">Z = R + jX. A positive X is inductive, a negative X is capacitive.</p>
+}
 
-        @if (inputKind != InputKind.LoadImpedance)
-        {
-            <label>
-                Value
-                <input inputmode="decimal" @bind="valueText" @bind:event="oninput" @bind:after="Calculate" />
-            </label>
-        }
+<p class="message" role="status">@errorMessage</p>
+
+@if (errorMessage is null)
+{
+    <div class="result-groups">
+        <ResultGroup Title="Mismatch" Rows="mismatchRows" />
+        <ResultGroup Title="Power" Rows="powerRows" />
     </div>
 
-    @if (inputKind == InputKind.LoadImpedance)
+    @if (currentReflection is not null)
     {
-        <div class="input-row">
-            <label>
-                Load R (Ω)
-                <input inputmode="decimal" @bind="loadResistanceText" @bind:event="oninput" @bind:after="Calculate" />
-            </label>
-            <label>
-                Load jX (Ω)
-                <input inputmode="decimal" @bind="loadReactanceText" @bind:event="oninput" @bind:after="Calculate" />
-            </label>
-            <label>
-                Line Z₀ (Ω)
-                <input inputmode="decimal" list="impedance-presets" @bind="lineImpedanceText" @bind:event="oninput" @bind:after="Calculate" />
-            </label>
-        </div>
-        <p class="hint">Z = R + jX. A positive X is inductive, a negative X is capacitive.</p>
+        <SmithChart Magnitude="currentReflection.Magnitude" Load="loadReflection" />
     }
-
-    <p class="message" role="status">@errorMessage</p>
-
-    @if (errorMessage is null)
-    {
-        <div class="result-groups">
-            <ResultGroup Title="Mismatch" Rows="mismatchRows" />
-            <ResultGroup Title="Power" Rows="powerRows" />
-        </div>
-
-        @if (currentReflection is not null)
-        {
-            <SmithChart Magnitude="currentReflection.Magnitude" Load="loadReflection" />
-        }
-    }
-</section>
+}
 
 @code {
     private enum InputKind
@@ -197,9 +194,8 @@
             return null;
         }
 
-        if (!NumberFormatting.TryParse(loadReactanceText, out double loadReactanceOhm))
+        if (!InputReader.TryReadNumber(loadReactanceText, "load reactance X", out double loadReactanceOhm, out errorMessage, hint: "It is 0 for a purely resistive load."))
         {
-            errorMessage = "The load reactance X must be a number. It is 0 for a purely resistive load.";
             return null;
         }
 

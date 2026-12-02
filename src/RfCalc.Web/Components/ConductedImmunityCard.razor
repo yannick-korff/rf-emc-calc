@@ -1,62 +1,59 @@
 @implements IShareableCard
 
-<section class="card">
-    <h2>Conducted immunity power</h2>
-    <p class="hint">
-        Amplifier power for a conducted immunity test according to IEC 61000-4-6. The test level U₀ is the
-        open-circuit voltage of a 150 Ω source. The amplifier sees it through the attenuator as a 50 Ω source,
-        so it delivers (U₀/2)²/50 times the attenuation. With 80 % AM, the peak is 3.24 times the carrier power.
-    </p>
+<p class="hint">
+    Amplifier power for a conducted immunity test according to IEC 61000-4-6. The test level U₀ is the
+    open-circuit voltage of a 150 Ω source. The amplifier sees it through the attenuator as a 50 Ω source,
+    so it delivers (U₀/2)²/50 times the attenuation. With 80 % AM, the peak is 3.24 times the carrier power.
+</p>
 
-    <div class="input-row">
-        <label>
-            Test level U₀ (V)
-            <input inputmode="decimal" @bind="testLevelText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            AM depth (%)
-            <input inputmode="decimal" @bind="modulationDepthText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
+<div class="input-row">
+    <label>
+        Test level U₀ (V)
+        <input inputmode="decimal" @bind="testLevelText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <label>
+        AM depth (%)
+        <input inputmode="decimal" @bind="modulationDepthText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+</div>
+
+<div class="input-row">
+    <label>
+        Attenuator (dB)
+        <input inputmode="decimal" @bind="attenuatorText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <label>
+        Margin (dB)
+        <input inputmode="decimal" @bind="marginText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <label>
+        EUT impedance (Ω)
+        <input inputmode="decimal" list="eut-impedance-presets" @bind="eutImpedanceText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+</div>
+
+<datalist id="eut-impedance-presets">
+    <option value="150"></option>
+    <option value="50"></option>
+    <option value="300"></option>
+</datalist>
+
+<p class="hint">
+    The margin covers the cable loss and the deviation of the real CDN from the ideal 150 Ω.
+    The standard assumes an EUT with 150 Ω. A real EUT has its own common-mode impedance:
+    a lower one gets less voltage, but more current.
+</p>
+
+<p class="message" role="status">@errorMessage</p>
+
+@if (errorMessage is null)
+{
+    <div class="result-groups">
+        <ResultGroup Title="Calibration (carrier)" Rows="calibrationRows" />
+        <ResultGroup Title="@eutTitle" Rows="eutRows" />
+        <ResultGroup Title="Amplifier output" Rows="powerRows" />
     </div>
-
-    <div class="input-row">
-        <label>
-            Attenuator (dB)
-            <input inputmode="decimal" @bind="attenuatorText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            Margin (dB)
-            <input inputmode="decimal" @bind="marginText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            EUT impedance (Ω)
-            <input inputmode="decimal" list="eut-impedance-presets" @bind="eutImpedanceText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-    </div>
-
-    <datalist id="eut-impedance-presets">
-        <option value="150"></option>
-        <option value="50"></option>
-        <option value="300"></option>
-    </datalist>
-
-    <p class="hint">
-        The margin covers the cable loss and the deviation of the real CDN from the ideal 150 Ω.
-        The standard assumes an EUT with 150 Ω. A real EUT has its own common-mode impedance:
-        a lower one gets less voltage, but more current.
-    </p>
-
-    <p class="message" role="status">@errorMessage</p>
-
-    @if (errorMessage is null)
-    {
-        <div class="result-groups">
-            <ResultGroup Title="Calibration (carrier)" Rows="calibrationRows" />
-            <ResultGroup Title="@eutTitle" Rows="eutRows" />
-            <ResultGroup Title="Amplifier output" Rows="powerRows" />
-        </div>
-    }
-</section>
+}
 
 @code {
     // ---------- Inputs ----------
@@ -103,9 +100,8 @@
             return;
         }
 
-        if (!NumberFormatting.TryParse(marginText, out double marginDb))
+        if (!InputReader.TryReadNumber(marginText, "margin", out double marginDb, out errorMessage, hint: "Use 0 for no margin."))
         {
-            errorMessage = "The margin must be a number. Use 0 for no margin.";
             return;
         }
 

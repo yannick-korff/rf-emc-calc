@@ -1,68 +1,65 @@
 @implements IShareableCard
 
-<section class="card">
-    <h2>Antenna factor ↔ gain</h2>
-    <p class="hint">
-        Converts between the antenna factor and the gain of an antenna at a given frequency.
-        At 50 Ω, AF [dB/m] = 20·lg(f / MHz) − G [dBi] − 29.77 applies.
-    </p>
+<p class="hint">
+    Converts between the antenna factor and the gain of an antenna at a given frequency.
+    At 50 Ω, AF [dB/m] = 20·lg(f / MHz) − G [dBi] − 29.77 applies.
+</p>
 
-    <div class="input-row">
+<div class="input-row">
+    <label>
+        Direction
+        <select @bind="direction" @bind:after="Calculate">
+            <option value="@Direction.GainToAntennaFactor">Gain → antenna factor</option>
+            <option value="@Direction.AntennaFactorToGain">Antenna factor → gain</option>
+        </select>
+    </label>
+</div>
+
+<div class="input-row">
+    @if (direction == Direction.GainToAntennaFactor)
+    {
         <label>
-            Direction
-            <select @bind="direction" @bind:after="Calculate">
-                <option value="@Direction.GainToAntennaFactor">Gain → antenna factor</option>
-                <option value="@Direction.AntennaFactorToGain">Antenna factor → gain</option>
+            Gain
+            <input inputmode="decimal" @bind="gainText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            Unit
+            <select @bind="gainUnit" @bind:after="Calculate">
+                <option value="@GainUnit.Dbi">@GainUnit.Dbi</option>
+                <option value="@GainUnit.Dbd">@GainUnit.Dbd</option>
             </select>
         </label>
-    </div>
-
-    <div class="input-row">
-        @if (direction == Direction.GainToAntennaFactor)
-        {
-            <label>
-                Gain
-                <input inputmode="decimal" @bind="gainText" @bind:event="oninput" @bind:after="Calculate" />
-            </label>
-            <label>
-                Unit
-                <select @bind="gainUnit" @bind:after="Calculate">
-                    <option value="@GainUnit.Dbi">@GainUnit.Dbi</option>
-                    <option value="@GainUnit.Dbd">@GainUnit.Dbd</option>
-                </select>
-            </label>
-        }
-        else
-        {
-            <label>
-                Antenna factor (dB/m)
-                <input inputmode="decimal" @bind="antennaFactorText" @bind:event="oninput" @bind:after="Calculate" />
-            </label>
-        }
-    </div>
-
-    <div class="input-row">
-        <label>
-            Frequency (MHz)
-            <input inputmode="decimal" @bind="frequencyText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            Impedance (Ω)
-            <input inputmode="decimal" list="impedance-presets" @bind="impedanceText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-    </div>
-
-    <p class="message" role="status">@errorMessage</p>
-
-    @if (errorMessage is null)
-    {
-        <div class="result-groups">
-            <ResultGroup Title="Antenna factor" Rows="antennaFactorRows" />
-            <ResultGroup Title="Gain" Rows="gainRows" />
-            <ResultGroup Title="Wavelength" Rows="wavelengthRows" />
-        </div>
     }
-</section>
+    else
+    {
+        <label>
+            Antenna factor (dB/m)
+            <input inputmode="decimal" @bind="antennaFactorText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+    }
+</div>
+
+<div class="input-row">
+    <label>
+        Frequency (MHz)
+        <input inputmode="decimal" @bind="frequencyText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <label>
+        Impedance (Ω)
+        <input inputmode="decimal" list="impedance-presets" @bind="impedanceText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+</div>
+
+<p class="message" role="status">@errorMessage</p>
+
+@if (errorMessage is null)
+{
+    <div class="result-groups">
+        <ResultGroup Title="Antenna factor" Rows="antennaFactorRows" />
+        <ResultGroup Title="Gain" Rows="gainRows" />
+        <ResultGroup Title="Wavelength" Rows="wavelengthRows" />
+    </div>
+}
 
 @code {
     private enum Direction
@@ -144,16 +141,15 @@
         frequencyHz = 0;
         impedanceOhm = 0;
 
-        if (!NumberFormatting.TryParsePositive(frequencyText, out double frequencyMhz))
+        if (!InputReader.TryReadPositive(frequencyText, "frequency", out double frequencyMhz, out errorMessage))
         {
-            errorMessage = "The frequency must be a number greater than zero.";
             return false;
         }
 
         if (!NumberFormatting.TryParse(impedanceText, out impedanceOhm)
             || !LevelConverter.IsValidImpedance(impedanceOhm))
         {
-            errorMessage = "The impedance must be a positive number.";
+            errorMessage = "The impedance must be a number greater than zero.";
             return false;
         }
 

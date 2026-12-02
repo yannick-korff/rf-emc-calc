@@ -1,96 +1,93 @@
 @implements IShareableCard
 
-<section class="card">
-    <h2>Field strength and transmit power</h2>
-    <p class="hint">
-        Free-space far-field estimate: E = √(30 · P · G) / d.
-        The gain includes the antenna efficiency, so the directivity alone would give a too high field.
-    </p>
+<p class="hint">
+    Free-space far-field estimate: E = √(30 · P · G) / d.
+    The gain includes the antenna efficiency, so the directivity alone would give a too high field.
+</p>
 
-    <div class="input-row">
-        <label>
-            Direction
-            <select @bind="direction" @bind:after="Calculate">
-                <option value="@Direction.PowerToField">Transmit power → field strength</option>
-                <option value="@Direction.FieldToPower">Field strength → required power</option>
-            </select>
-        </label>
-    </div>
+<div class="input-row">
+    <label>
+        Direction
+        <select @bind="direction" @bind:after="Calculate">
+            <option value="@Direction.PowerToField">Transmit power → field strength</option>
+            <option value="@Direction.FieldToPower">Field strength → required power</option>
+        </select>
+    </label>
+</div>
 
-    <div class="input-row">
-        @if (direction == Direction.PowerToField)
-        {
-            <label>
-                Transmit power
-                <input inputmode="decimal" @bind="powerText" @bind:event="oninput" @bind:after="Calculate" />
-            </label>
-            <label>
-                Unit
-                <select @bind="powerSymbol" @bind:after="Calculate">
-                    @foreach (LevelUnit unit in PowerUnits)
-                    {
-                        <option value="@unit.Symbol">@unit.Symbol</option>
-                    }
-                </select>
-            </label>
-        }
-        else
-        {
-            <label>
-                Target field strength
-                <input inputmode="decimal" @bind="fieldText" @bind:event="oninput" @bind:after="Calculate" />
-            </label>
-            <label>
-                Unit
-                <select @bind="fieldUnit" @bind:after="Calculate">
-                    <option value="@VoltPerMeter">@VoltPerMeter</option>
-                    <option value="@DecibelMicrovoltPerMeter">@DecibelMicrovoltPerMeter</option>
-                </select>
-            </label>
-        }
+<div class="input-row">
+    @if (direction == Direction.PowerToField)
+    {
         <label>
-            Cable loss (dB)
-            <input inputmode="decimal" @bind="cableLossText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-    </div>
-
-    <div class="input-row">
-        <label>
-            Antenna gain
-            <input inputmode="decimal" @bind="gainText" @bind:event="oninput" @bind:after="Calculate" />
+            Transmit power
+            <input inputmode="decimal" @bind="powerText" @bind:event="oninput" @bind:after="Calculate" />
         </label>
         <label>
             Unit
-            <select @bind="gainUnit" @bind:after="Calculate">
-                <option value="@GainUnit.Dbi">@GainUnit.Dbi</option>
-                <option value="@GainUnit.Dbd">@GainUnit.Dbd</option>
+            <select @bind="powerSymbol" @bind:after="Calculate">
+                @foreach (LevelUnit unit in PowerUnits)
+                {
+                    <option value="@unit.Symbol">@unit.Symbol</option>
+                }
             </select>
         </label>
-        <label>
-            Distance (m)
-            <input inputmode="decimal" @bind="distanceText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-    </div>
-
-    <div class="input-row">
-        <label>
-            Frequency (MHz, optional, for the near-field check)
-            <input inputmode="decimal" @bind="frequencyText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-    </div>
-
-    <p role="status" class="message @(warningMessage is not null ? "warning" : null)">@(errorMessage ?? warningMessage)</p>
-
-    @if (errorMessage is null)
-    {
-        <div class="result-groups">
-            <ResultGroup Title="Electric field" Rows="electricFieldRows" />
-            <ResultGroup Title="Magnetic field" Rows="magneticFieldRows" />
-            <ResultGroup Title="Power density" Rows="powerDensityRows" />
-            <ResultGroup Title="Power" Rows="powerRows" />
-        </div>
     }
-</section>
+    else
+    {
+        <label>
+            Target field strength
+            <input inputmode="decimal" @bind="fieldText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            Unit
+            <select @bind="fieldUnit" @bind:after="Calculate">
+                <option value="@VoltPerMeter">@VoltPerMeter</option>
+                <option value="@DecibelMicrovoltPerMeter">@DecibelMicrovoltPerMeter</option>
+            </select>
+        </label>
+    }
+    <label>
+        Cable loss (dB)
+        <input inputmode="decimal" @bind="cableLossText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+</div>
+
+<div class="input-row">
+    <label>
+        Antenna gain
+        <input inputmode="decimal" @bind="gainText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <label>
+        Unit
+        <select @bind="gainUnit" @bind:after="Calculate">
+            <option value="@GainUnit.Dbi">@GainUnit.Dbi</option>
+            <option value="@GainUnit.Dbd">@GainUnit.Dbd</option>
+        </select>
+    </label>
+    <label>
+        Distance (m)
+        <input inputmode="decimal" @bind="distanceText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+</div>
+
+<div class="input-row">
+    <label>
+        Frequency (MHz, optional, for the near-field check)
+        <input inputmode="decimal" @bind="frequencyText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+</div>
+
+<p role="status" class="message @(warningMessage is not null ? "warning" : null)">@(errorMessage ?? warningMessage)</p>
+
+@if (errorMessage is null)
+{
+    <div class="result-groups">
+        <ResultGroup Title="Electric field" Rows="electricFieldRows" />
+        <ResultGroup Title="Magnetic field" Rows="magneticFieldRows" />
+        <ResultGroup Title="Power density" Rows="powerDensityRows" />
+        <ResultGroup Title="Power" Rows="powerRows" />
+    </div>
+}
 
 @code {
     private enum Direction
@@ -192,9 +189,8 @@
             return false;
         }
 
-        if (!NumberFormatting.TryParse(gainText, out double gain))
+        if (!InputReader.TryReadNumber(gainText, "antenna gain", out double gain, out errorMessage))
         {
-            errorMessage = "The antenna gain must be a number.";
             return false;
         }
 

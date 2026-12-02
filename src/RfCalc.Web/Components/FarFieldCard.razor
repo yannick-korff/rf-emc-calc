@@ -1,65 +1,46 @@
 @implements IShareableCard
 
-<section class="card">
-    <h2>Near field and far field</h2>
-    <p class="hint">
-        Below λ/2π, the reactive near field dominates. The far field starts beyond one wavelength
-        and beyond the Fraunhofer distance 2·D²/λ, where D is the largest dimension of the antenna.
-        For large antennas at high frequencies, 2·D²/λ decides.
-    </p>
+<p class="hint">
+    Below λ/2π, the reactive near field dominates. The far field starts beyond one wavelength
+    and beyond the Fraunhofer distance 2·D²/λ, where D is the largest dimension of the antenna.
+    For large antennas at high frequencies, 2·D²/λ decides.
+</p>
 
-    <div class="input-row">
-        <label>
-            Frequency
-            <input inputmode="decimal" @bind="frequencyText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            Unit
-            <select @bind="frequencyUnit" @bind:after="Calculate">
-                @foreach (UnitOption unit in UnitOption.Frequency)
-                {
-                    <option value="@unit.Symbol">@unit.Symbol</option>
-                }
-            </select>
-        </label>
-        <label>
-            Antenna size D
-            <input inputmode="decimal" @bind="antennaSizeText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            Unit
-            <select @bind="antennaSizeUnit" @bind:after="Calculate">
-                @foreach (UnitOption unit in UnitOption.Length)
-                {
-                    <option value="@unit.Symbol">@unit.Symbol</option>
-                }
-            </select>
-        </label>
+<div class="input-row">
+    <label>
+        Frequency
+        <input inputmode="decimal" @bind="frequencyText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <UnitSelect Units="UnitOption.Frequency" @bind-Value="frequencyUnit" @bind-Value:after="Calculate" />
+    <label>
+        Antenna size D
+        <input inputmode="decimal" @bind="antennaSizeText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <UnitSelect Units="UnitOption.Length" @bind-Value="antennaSizeUnit" @bind-Value:after="Calculate" />
+</div>
+
+<div class="input-row">
+    <label>
+        Distance (m, optional, for the check)
+        <input inputmode="decimal" @bind="distanceText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+</div>
+
+<p role="status" class="message @(warningMessage is not null ? "warning" : null)">@(errorMessage ?? warningMessage)</p>
+
+@if (errorMessage is null)
+{
+    <div class="result-groups">
+        <ResultGroup Title="Limits" Rows="limitRows" />
     </div>
 
-    <div class="input-row">
-        <label>
-            Distance (m, optional, for the check)
-            <input inputmode="decimal" @bind="distanceText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-    </div>
+    <FieldRegionChart WavelengthMeter="chartWavelengthMeter" FarFieldStartMeter="chartFarFieldStartMeter" DistanceMeter="chartDistanceMeter" />
 
-    <p role="status" class="message @(warningMessage is not null ? "warning" : null)">@(errorMessage ?? warningMessage)</p>
-
-    @if (errorMessage is null)
+    @if (regionText is not null)
     {
-        <div class="result-groups">
-            <ResultGroup Title="Limits" Rows="limitRows" />
-        </div>
-
-        <FieldRegionChart WavelengthMeter="chartWavelengthMeter" FarFieldStartMeter="chartFarFieldStartMeter" DistanceMeter="chartDistanceMeter" />
-
-        @if (regionText is not null)
-        {
-            <p class="formula">@regionText</p>
-        }
+        <p class="formula">@regionText</p>
     }
-</section>
+}
 
 @code {
     // ---------- Inputs ----------
@@ -91,15 +72,13 @@
     {
         ClearResults();
 
-        if (!NumberFormatting.TryParsePositive(frequencyText, out double frequency))
+        if (!InputReader.TryReadPositive(frequencyText, "frequency", out double frequency, out errorMessage))
         {
-            errorMessage = "The frequency must be a number greater than zero.";
             return;
         }
 
-        if (!NumberFormatting.TryParsePositive(antennaSizeText, out double antennaSize))
+        if (!InputReader.TryReadPositive(antennaSizeText, "antenna size", out double antennaSize, out errorMessage))
         {
-            errorMessage = "The antenna size must be a number greater than zero.";
             return;
         }
 

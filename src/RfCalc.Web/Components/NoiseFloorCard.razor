@@ -1,59 +1,48 @@
 @implements IShareableCard
 
-<section class="card">
-    <h2>Receiver noise floor</h2>
-    <p class="hint">
-        Noise floor = −174 dBm/Hz + 10·lg(RBW) + NF. With a preamplifier, the noise figures combine with
-        the Friis formula. Peak and quasi-peak detectors show more than this RMS noise.
-    </p>
+<p class="hint">
+    Noise floor = −174 dBm/Hz + 10·lg(RBW) + NF. With a preamplifier, the noise figures combine with
+    the Friis formula. Peak and quasi-peak detectors show more than this RMS noise.
+</p>
 
-    <div class="input-row">
-        <label>
-            RBW
-            <input inputmode="decimal" @bind="bandwidthText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            Unit
-            <select @bind="bandwidthUnit" @bind:after="Calculate">
-                @foreach (UnitOption unit in UnitOption.Frequency)
-                {
-                    <option value="@unit.Symbol">@unit.Symbol</option>
-                }
-            </select>
-        </label>
-        <label>
-            Receiver NF (dB)
-            <input inputmode="decimal" @bind="receiverNoiseFigureText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
+<div class="input-row">
+    <label>
+        RBW
+        <input inputmode="decimal" @bind="bandwidthText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <UnitSelect Units="UnitOption.Frequency" @bind-Value="bandwidthUnit" @bind-Value:after="Calculate" />
+    <label>
+        Receiver NF (dB)
+        <input inputmode="decimal" @bind="receiverNoiseFigureText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+</div>
+
+<div class="input-row">
+    <label class="checkbox">
+        <input type="checkbox" @bind="hasPreamplifier" @bind:after="Calculate" />
+        Preamplifier
+    </label>
+    <label>
+        Preamp gain (dB)
+        <input inputmode="decimal" disabled="@(!hasPreamplifier)"
+               @bind="preampGainText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <label>
+        Preamp NF (dB)
+        <input inputmode="decimal" disabled="@(!hasPreamplifier)"
+               @bind="preampNoiseFigureText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+</div>
+
+<p class="message" role="status">@errorMessage</p>
+
+@if (errorMessage is null)
+{
+    <div class="result-groups">
+        <ResultGroup Title="Noise floor" Rows="floorRows" />
+        <ResultGroup Title="Details" Rows="detailRows" />
     </div>
-
-    <div class="input-row">
-        <label class="checkbox">
-            <input type="checkbox" @bind="hasPreamplifier" @bind:after="Calculate" />
-            Preamplifier
-        </label>
-        <label>
-            Preamp gain (dB)
-            <input inputmode="decimal" disabled="@(!hasPreamplifier)"
-                   @bind="preampGainText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            Preamp NF (dB)
-            <input inputmode="decimal" disabled="@(!hasPreamplifier)"
-                   @bind="preampNoiseFigureText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-    </div>
-
-    <p class="message" role="status">@errorMessage</p>
-
-    @if (errorMessage is null)
-    {
-        <div class="result-groups">
-            <ResultGroup Title="Noise floor" Rows="floorRows" />
-            <ResultGroup Title="Details" Rows="detailRows" />
-        </div>
-    }
-</section>
+}
 
 @code {
     /// <summary>
@@ -87,9 +76,8 @@
         detailRows = [];
         errorMessage = null;
 
-        if (!NumberFormatting.TryParsePositive(bandwidthText, out double bandwidth))
+        if (!InputReader.TryReadPositive(bandwidthText, "RBW", out double bandwidth, out errorMessage))
         {
-            errorMessage = "The RBW must be a number greater than zero.";
             return;
         }
 

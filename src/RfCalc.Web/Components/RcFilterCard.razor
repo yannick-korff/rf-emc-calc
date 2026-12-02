@@ -1,121 +1,86 @@
 @implements IShareableCard
 
-<section class="card">
-    <h2>RC filter</h2>
-    <p class="hint">
-        RC low-pass or high-pass of the first order: f_c = 1/(2π·R·C), and 20 dB per decade beyond the corner.
-        A frequency alone does not fix R and C, so R is chosen and C follows, with the nearest standard value.
-    </p>
+<p class="hint">
+    RC low-pass or high-pass of the first order: f_c = 1/(2π·R·C), and 20 dB per decade beyond the corner.
+    A frequency alone does not fix R and C, so R is chosen and C follows, with the nearest standard value.
+</p>
 
-    <div class="input-row">
-        <label>
-            Type
-            <select @bind="filterType" @bind:after="Calculate">
-                <option value="@FilterType.LowPass">Low-pass</option>
-                <option value="@FilterType.HighPass">High-pass</option>
-            </select>
-        </label>
-        <label>
-            Direction
-            <select @bind="direction" @bind:after="Calculate">
-                <option value="@Direction.FrequencyToComponents">f_c → C</option>
-                <option value="@Direction.ComponentsToFrequency">R, C → f_c</option>
-            </select>
-        </label>
-    </div>
+<div class="input-row">
+    <label>
+        Type
+        <select @bind="filterType" @bind:after="Calculate">
+            <option value="@FilterType.LowPass">Low-pass</option>
+            <option value="@FilterType.HighPass">High-pass</option>
+        </select>
+    </label>
+    <label>
+        Direction
+        <select @bind="direction" @bind:after="Calculate">
+            <option value="@Direction.FrequencyToComponents">f_c → C</option>
+            <option value="@Direction.ComponentsToFrequency">R, C → f_c</option>
+        </select>
+    </label>
+</div>
 
-    <pre class="schematic">@(filterType == FilterType.LowPass ? LowPassSchematic : HighPassSchematic)</pre>
+<pre class="schematic">@(filterType == FilterType.LowPass ? LowPassSchematic : HighPassSchematic)</pre>
 
-    <div class="input-row">
-        @if (direction == Direction.FrequencyToComponents)
-        {
-            <label>
-                Corner f_c
-                <input inputmode="decimal" @bind="cornerText" @bind:event="oninput" @bind:after="Calculate" />
-            </label>
-            <label>
-                Unit
-                <select @bind="cornerUnit" @bind:after="Calculate">
-                    @foreach (UnitOption unit in UnitOption.Frequency)
-                    {
-                        <option value="@unit.Symbol">@unit.Symbol</option>
-                    }
-                </select>
-            </label>
-        }
-        <label>
-            R
-            <input inputmode="decimal" @bind="resistanceText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            Unit
-            <select @bind="resistanceUnit" @bind:after="Calculate">
-                @foreach (UnitOption unit in UnitOption.Resistance)
-                {
-                    <option value="@unit.Symbol">@unit.Symbol</option>
-                }
-            </select>
-        </label>
-    </div>
-
-    <div class="input-row">
-        @if (direction == Direction.FrequencyToComponents)
-        {
-            <label>
-                Standard values
-                <select @bind="series" @bind:after="Calculate">
-                    <option value="@ESeries.E24">E24 (5 %)</option>
-                    <option value="@ESeries.E96">E96 (1 %)</option>
-                </select>
-            </label>
-        }
-        else
-        {
-            <label>
-                C
-                <input inputmode="decimal" @bind="capacitanceText" @bind:event="oninput" @bind:after="Calculate" />
-            </label>
-            <label>
-                Unit
-                <select @bind="capacitanceUnit" @bind:after="Calculate">
-                    @foreach (UnitOption unit in UnitOption.Capacitance)
-                    {
-                        <option value="@unit.Symbol">@unit.Symbol</option>
-                    }
-                </select>
-            </label>
-        }
-        <label>
-            Attenuation at
-            <input inputmode="decimal" @bind="checkFrequencyText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            Unit
-            <select @bind="checkFrequencyUnit" @bind:after="Calculate">
-                @foreach (UnitOption unit in UnitOption.Frequency)
-                {
-                    <option value="@unit.Symbol">@unit.Symbol</option>
-                }
-            </select>
-        </label>
-    </div>
-
-    <p class="message" role="status">@errorMessage</p>
-
-    @if (errorMessage is null)
+<div class="input-row">
+    @if (direction == Direction.FrequencyToComponents)
     {
-        <div class="result-groups">
-            <ResultGroup Title="Filter" Rows="filterRows" />
-        </div>
-
-        @if (curves.Count > 0)
-        {
-            <AttenuationChart Curves="curves" LowestDecade="lowestDecade" HighestDecade="highestDecade"
-                              Markers="cornerMarkers" DotFrequencyHz="chartCheckFrequencyHz" DotLabel="Attenuation at"
-                              Description="Attenuation of the RC filter over the frequency." />
-        }
+        <label>
+            Corner f_c
+            <input inputmode="decimal" @bind="cornerText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <UnitSelect Units="UnitOption.Frequency" @bind-Value="cornerUnit" @bind-Value:after="Calculate" />
     }
-</section>
+    <label>
+        R
+        <input inputmode="decimal" @bind="resistanceText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <UnitSelect Units="UnitOption.Resistance" @bind-Value="resistanceUnit" @bind-Value:after="Calculate" />
+</div>
+
+<div class="input-row">
+    @if (direction == Direction.FrequencyToComponents)
+    {
+        <label>
+            Standard values
+            <select @bind="series" @bind:after="Calculate">
+                <option value="@ESeries.E24">E24 (5 %)</option>
+                <option value="@ESeries.E96">E96 (1 %)</option>
+            </select>
+        </label>
+    }
+    else
+    {
+        <label>
+            C
+            <input inputmode="decimal" @bind="capacitanceText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <UnitSelect Units="UnitOption.Capacitance" @bind-Value="capacitanceUnit" @bind-Value:after="Calculate" />
+    }
+    <label>
+        Attenuation at
+        <input inputmode="decimal" @bind="checkFrequencyText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <UnitSelect Units="UnitOption.Frequency" @bind-Value="checkFrequencyUnit" @bind-Value:after="Calculate" />
+</div>
+
+<p class="message" role="status">@errorMessage</p>
+
+@if (errorMessage is null)
+{
+    <div class="result-groups">
+        <ResultGroup Title="Filter" Rows="filterRows" />
+    </div>
+
+    @if (curves.Count > 0)
+    {
+        <AttenuationChart Curves="curves" LowestDecade="lowestDecade" HighestDecade="highestDecade"
+                          Markers="cornerMarkers" DotFrequencyHz="chartCheckFrequencyHz" DotLabel="Attenuation at"
+                          Description="Attenuation of the RC filter over the frequency." />
+    }
+}
 
 @code {
     private enum Direction
@@ -181,8 +146,8 @@
         curves = [];
         errorMessage = null;
 
-        if (!TryReadPositive(resistanceText, resistanceUnit, UnitOption.Resistance, "R", out double resistanceOhm)
-            || !TryReadPositive(checkFrequencyText, checkFrequencyUnit, UnitOption.Frequency, "frequency for the attenuation", out double checkFrequencyHz))
+        if (!InputReader.TryReadPositive(resistanceText, resistanceUnit, UnitOption.Resistance, "R", out double resistanceOhm, out errorMessage)
+            || !InputReader.TryReadPositive(checkFrequencyText, checkFrequencyUnit, UnitOption.Frequency, "frequency for the attenuation", out double checkFrequencyHz, out errorMessage))
         {
             return;
         }
@@ -235,7 +200,7 @@
     /// </summary>
     private double? DesignCapacitor(double resistanceOhm)
     {
-        if (!TryReadPositive(cornerText, cornerUnit, UnitOption.Frequency, "corner frequency", out double cornerHz))
+        if (!InputReader.TryReadPositive(cornerText, cornerUnit, UnitOption.Frequency, "corner frequency", out double cornerHz, out errorMessage))
         {
             return null;
         }
@@ -256,7 +221,7 @@
     /// </summary>
     private double? AnalyzeComponents(double resistanceOhm)
     {
-        if (!TryReadPositive(capacitanceText, capacitanceUnit, UnitOption.Capacitance, "C", out double capacitanceFarad))
+        if (!InputReader.TryReadPositive(capacitanceText, capacitanceUnit, UnitOption.Capacitance, "C", out double capacitanceFarad, out errorMessage))
         {
             return null;
         }
@@ -267,19 +232,6 @@
         return cornerHz;
     }
 
-    private bool TryReadPositive(string text, string unit, UnitOption[] units, string name, out double siValue)
-    {
-        siValue = 0;
-
-        if (!NumberFormatting.TryParsePositive(text, out double value))
-        {
-            errorMessage = $"The {name} must be a number greater than zero.";
-            return false;
-        }
-
-        siValue = UnitOption.ToSi(value, unit, units);
-        return true;
-    }
 
     // ---------- Sharing ----------
 

@@ -1,42 +1,39 @@
 @implements IShareableCard
 
-<section class="card">
-    <h2>dB level sum</h2>
-    <p class="hint">
-        Levels in dB cannot be added directly. Uncorrelated signals like noise add their powers,
-        so 0 dBm + 0 dBm = 3 dBm. Both levels must be in the same unit, for example dBm or dBµV.
-    </p>
+<p class="hint">
+    Levels in dB cannot be added directly. Uncorrelated signals like noise add their powers,
+    so 0 dBm + 0 dBm = 3 dBm. Both levels must be in the same unit, for example dBm or dBµV.
+</p>
 
-    <div class="input-row">
-        <label>
-            Operation
-            <select @bind="operation" @bind:after="Calculate">
-                <option value="@Operation.Add">Add two levels</option>
-                <option value="@Operation.SubtractNoise">Take noise out of a reading</option>
-            </select>
-        </label>
+<div class="input-row">
+    <label>
+        Operation
+        <select @bind="operation" @bind:after="Calculate">
+            <option value="@Operation.Add">Add two levels</option>
+            <option value="@Operation.SubtractNoise">Take noise out of a reading</option>
+        </select>
+    </label>
+</div>
+
+<div class="input-row">
+    <label>
+        @(operation == Operation.Add ? "Level A (dB)" : "Reading (dB)")
+        <input inputmode="decimal" @bind="firstText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <label>
+        @(operation == Operation.Add ? "Level B (dB)" : "Noise floor (dB)")
+        <input inputmode="decimal" @bind="secondText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+</div>
+
+<p class="message" role="status">@errorMessage</p>
+
+@if (errorMessage is null)
+{
+    <div class="result-groups">
+        <ResultGroup Title="Result" Rows="resultRows" />
     </div>
-
-    <div class="input-row">
-        <label>
-            @(operation == Operation.Add ? "Level A (dB)" : "Reading (dB)")
-            <input inputmode="decimal" @bind="firstText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            @(operation == Operation.Add ? "Level B (dB)" : "Noise floor (dB)")
-            <input inputmode="decimal" @bind="secondText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-    </div>
-
-    <p class="message" role="status">@errorMessage</p>
-
-    @if (errorMessage is null)
-    {
-        <div class="result-groups">
-            <ResultGroup Title="Result" Rows="resultRows" />
-        </div>
-    }
-</section>
+}
 
 @code {
     private enum Operation

@@ -1,77 +1,50 @@
 @implements IShareableCard
 
-<section class="card">
-    <h2>Reactance and resonance</h2>
-    <p class="hint">
-        X_L = 2π·f·L and X_C = 1/(2π·f·C). A real capacitor has a small series inductance (ESL),
-        so above its resonance it acts as an inductor. Enter the ESL as L to see up to which frequency it decouples.
-        Fields can be left empty. L = 0 is an ideal capacitor, C = 0 an open circuit.
-    </p>
+<p class="hint">
+    X_L = 2π·f·L and X_C = 1/(2π·f·C). A real capacitor has a small series inductance (ESL),
+    so above its resonance it acts as an inductor. Enter the ESL as L to see up to which frequency it decouples.
+    Fields can be left empty. L = 0 is an ideal capacitor, C = 0 an open circuit.
+</p>
 
-    <div class="input-row">
-        <label>
-            Frequency
-            <input inputmode="decimal" @bind="frequencyText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            Unit
-            <select @bind="frequencyUnit" @bind:after="Calculate">
-                @foreach (UnitOption unit in UnitOption.Frequency)
-                {
-                    <option value="@unit.Symbol">@unit.Symbol</option>
-                }
-            </select>
-        </label>
+<div class="input-row">
+    <label>
+        Frequency
+        <input inputmode="decimal" @bind="frequencyText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <UnitSelect Units="UnitOption.Frequency" @bind-Value="frequencyUnit" @bind-Value:after="Calculate" />
+</div>
+
+<div class="input-row">
+    <label>
+        Inductance L
+        <input inputmode="decimal" @bind="inductanceText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <UnitSelect Units="UnitOption.Inductance" @bind-Value="inductanceUnit" @bind-Value:after="Calculate" />
+    <label>
+        Capacitance C
+        <input inputmode="decimal" @bind="capacitanceText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <UnitSelect Units="UnitOption.Capacitance" @bind-Value="capacitanceUnit" @bind-Value:after="Calculate" />
+</div>
+
+<p class="message" role="status">@errorMessage</p>
+
+@if (errorMessage is null)
+{
+    <div class="result-groups">
+        @if (reactanceRows.Count > 0)
+        {
+            <ResultGroup Title="Reactance" Rows="reactanceRows" />
+        }
+
+        @if (resonanceRows.Count > 0)
+        {
+            <ResultGroup Title="Resonance" Rows="resonanceRows" />
+        }
     </div>
 
-    <div class="input-row">
-        <label>
-            Inductance L
-            <input inputmode="decimal" @bind="inductanceText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            Unit
-            <select @bind="inductanceUnit" @bind:after="Calculate">
-                @foreach (UnitOption unit in UnitOption.Inductance)
-                {
-                    <option value="@unit.Symbol">@unit.Symbol</option>
-                }
-            </select>
-        </label>
-        <label>
-            Capacitance C
-            <input inputmode="decimal" @bind="capacitanceText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            Unit
-            <select @bind="capacitanceUnit" @bind:after="Calculate">
-                @foreach (UnitOption unit in UnitOption.Capacitance)
-                {
-                    <option value="@unit.Symbol">@unit.Symbol</option>
-                }
-            </select>
-        </label>
-    </div>
-
-    <p class="message" role="status">@errorMessage</p>
-
-    @if (errorMessage is null)
-    {
-        <div class="result-groups">
-            @if (reactanceRows.Count > 0)
-            {
-                <ResultGroup Title="Reactance" Rows="reactanceRows" />
-            }
-
-            @if (resonanceRows.Count > 0)
-            {
-                <ResultGroup Title="Resonance" Rows="resonanceRows" />
-            }
-        </div>
-
-        <ImpedanceChart InductanceHenry="chartInductanceHenry" CapacitanceFarad="chartCapacitanceFarad" FrequencyHz="chartFrequencyHz" />
-    }
-</section>
+    <ImpedanceChart InductanceHenry="chartInductanceHenry" CapacitanceFarad="chartCapacitanceFarad" FrequencyHz="chartFrequencyHz" />
+}
 
 @code {
     // ---------- Inputs ----------

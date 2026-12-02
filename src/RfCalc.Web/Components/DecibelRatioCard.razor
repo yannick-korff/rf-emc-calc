@@ -1,37 +1,34 @@
 @implements IShareableCard
 
-<section class="card">
-    <h2>dB ↔ ratio</h2>
-    <p class="hint">
-        Power quantities use 10·lg, amplitude quantities like voltage, current and field strength use 20·lg.
-        So 3 dB is a factor of 2 in power, but only a factor of 1.41 in voltage.
-    </p>
+<p class="hint">
+    Power quantities use 10·lg, amplitude quantities like voltage, current and field strength use 20·lg.
+    So 3 dB is a factor of 2 in power, but only a factor of 1.41 in voltage.
+</p>
 
-    <div class="input-row">
-        <label>
-            Input
-            <select @bind="inputKind" @bind:after="OnInputKindChanged">
-                <option value="@InputKind.Decibel">dB</option>
-                <option value="@InputKind.PowerRatio">Power ratio</option>
-                <option value="@InputKind.AmplitudeRatio">Voltage ratio</option>
-            </select>
-        </label>
-        <label>
-            Value
-            <input inputmode="decimal" @bind="valueText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
+<div class="input-row">
+    <label>
+        Input
+        <select @bind="inputKind" @bind:after="OnInputKindChanged">
+            <option value="@InputKind.Decibel">dB</option>
+            <option value="@InputKind.PowerRatio">Power ratio</option>
+            <option value="@InputKind.AmplitudeRatio">Voltage ratio</option>
+        </select>
+    </label>
+    <label>
+        Value
+        <input inputmode="decimal" @bind="valueText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+</div>
+
+<p class="message" role="status">@errorMessage</p>
+
+@if (errorMessage is null)
+{
+    <div class="result-groups">
+        <ResultGroup Title="Ratio" Rows="ratioRows" />
+        <ResultGroup Title="Percent" Rows="percentRows" />
     </div>
-
-    <p class="message" role="status">@errorMessage</p>
-
-    @if (errorMessage is null)
-    {
-        <div class="result-groups">
-            <ResultGroup Title="Ratio" Rows="ratioRows" />
-            <ResultGroup Title="Percent" Rows="percentRows" />
-        </div>
-    }
-</section>
+}
 
 @code {
     private enum InputKind

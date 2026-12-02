@@ -1,128 +1,93 @@
 @implements IShareableCard
 
-<section class="card">
-    <h2>EMI line filter</h2>
-    <p class="hint">
-        Mains filter with a current-compensated choke, X and Y capacitors. Common-mode noise sees the full choke
-        and both Y capacitors in parallel, differential-mode noise only the leakage inductance and the X capacitor.
-        Above each corner, the attenuation rises with about 40 dB per decade. This is an idealized estimate.
-        Real filters lose attenuation above a few MHz.
-        Datasheets give the leakage inductance either for the whole differential-mode loop or per winding.
-        Per winding counts twice, because the differential-mode current flows through both windings.
-    </p>
+<p class="hint">
+    Mains filter with a current-compensated choke, X and Y capacitors. Common-mode noise sees the full choke
+    and both Y capacitors in parallel, differential-mode noise only the leakage inductance and the X capacitor.
+    Above each corner, the attenuation rises with about 40 dB per decade. This is an idealized estimate.
+    Real filters lose attenuation above a few MHz.
+    Datasheets give the leakage inductance either for the whole differential-mode loop or per winding.
+    Per winding counts twice, because the differential-mode current flows through both windings.
+</p>
 
-    <pre class="schematic">@Schematic</pre>
+<pre class="schematic">@Schematic</pre>
 
-    <div class="input-row">
-        <label>
-            Choke L_CM
-            <input inputmode="decimal" @bind="chokeText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            Unit
-            <select @bind="chokeUnit" @bind:after="Calculate">
-                @foreach (UnitOption unit in UnitOption.Inductance)
-                {
-                    <option value="@unit.Symbol">@unit.Symbol</option>
-                }
-            </select>
-        </label>
-        <label>
-            Leakage (% of L_CM)
-            <input inputmode="decimal" @bind="leakagePercentText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            Leakage given
-            <select @bind="leakageBasis" @bind:after="Calculate">
-                <option value="@LeakageBasis.WholeLoop">for the whole loop</option>
-                <option value="@LeakageBasis.PerWinding">per winding</option>
-            </select>
-        </label>
+<div class="input-row">
+    <label>
+        Choke L_CM
+        <input inputmode="decimal" @bind="chokeText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <UnitSelect Units="UnitOption.Inductance" @bind-Value="chokeUnit" @bind-Value:after="Calculate" />
+    <label>
+        Leakage (% of L_CM)
+        <input inputmode="decimal" @bind="leakagePercentText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <label>
+        Leakage given
+        <select @bind="leakageBasis" @bind:after="Calculate">
+            <option value="@LeakageBasis.WholeLoop">for the whole loop</option>
+            <option value="@LeakageBasis.PerWinding">per winding</option>
+        </select>
+    </label>
+</div>
+
+<div class="input-row">
+    <label>
+        Cx
+        <input inputmode="decimal" @bind="xCapacitanceText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <UnitSelect Units="UnitOption.Capacitance" @bind-Value="xCapacitanceUnit" @bind-Value:after="Calculate" />
+    <label>
+        Cy (each)
+        <input inputmode="decimal" @bind="yCapacitanceText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <UnitSelect Units="UnitOption.Capacitance" @bind-Value="yCapacitanceUnit" @bind-Value:after="Calculate" />
+</div>
+
+<div class="input-row">
+    <label>
+        Check at
+        <input inputmode="decimal" @bind="checkFrequencyText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <UnitSelect Units="UnitOption.Frequency" @bind-Value="checkFrequencyUnit" @bind-Value:after="Calculate" />
+</div>
+
+<div class="input-row">
+    <label>
+        Mains (V)
+        <input inputmode="decimal" @bind="mainsVoltageText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <label>
+        Mains (Hz)
+        <input inputmode="decimal" @bind="mainsFrequencyText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <label>
+        Discharge to (V)
+        <input inputmode="decimal" @bind="safeVoltageText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <label>
+        Within (s)
+        <input inputmode="decimal" @bind="dischargeTimeText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+</div>
+
+<p class="hint">
+    Leakage current and discharge are limited by safety standards. Take the limits from the product standard of your device.
+</p>
+
+<p class="message" role="status">@errorMessage</p>
+
+@if (errorMessage is null)
+{
+    <div class="result-groups">
+        <ResultGroup Title="Corners" Rows="cornerRows" />
+        <ResultGroup Title="@attenuationTitle" Rows="attenuationRows" />
+        <ResultGroup Title="Safety" Rows="safetyRows" />
     </div>
 
-    <div class="input-row">
-        <label>
-            Cx
-            <input inputmode="decimal" @bind="xCapacitanceText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            Unit
-            <select @bind="xCapacitanceUnit" @bind:after="Calculate">
-                @foreach (UnitOption unit in UnitOption.Capacitance)
-                {
-                    <option value="@unit.Symbol">@unit.Symbol</option>
-                }
-            </select>
-        </label>
-        <label>
-            Cy (each)
-            <input inputmode="decimal" @bind="yCapacitanceText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            Unit
-            <select @bind="yCapacitanceUnit" @bind:after="Calculate">
-                @foreach (UnitOption unit in UnitOption.Capacitance)
-                {
-                    <option value="@unit.Symbol">@unit.Symbol</option>
-                }
-            </select>
-        </label>
-    </div>
-
-    <div class="input-row">
-        <label>
-            Check at
-            <input inputmode="decimal" @bind="checkFrequencyText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            Unit
-            <select @bind="checkFrequencyUnit" @bind:after="Calculate">
-                @foreach (UnitOption unit in UnitOption.Frequency)
-                {
-                    <option value="@unit.Symbol">@unit.Symbol</option>
-                }
-            </select>
-        </label>
-    </div>
-
-    <div class="input-row">
-        <label>
-            Mains (V)
-            <input inputmode="decimal" @bind="mainsVoltageText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            Mains (Hz)
-            <input inputmode="decimal" @bind="mainsFrequencyText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            Discharge to (V)
-            <input inputmode="decimal" @bind="safeVoltageText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            Within (s)
-            <input inputmode="decimal" @bind="dischargeTimeText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-    </div>
-
-    <p class="hint">
-        Leakage current and discharge are limited by safety standards. Take the limits from the product standard of your device.
-    </p>
-
-    <p class="message" role="status">@errorMessage</p>
-
-    @if (errorMessage is null)
-    {
-        <div class="result-groups">
-            <ResultGroup Title="Corners" Rows="cornerRows" />
-            <ResultGroup Title="@attenuationTitle" Rows="attenuationRows" />
-            <ResultGroup Title="Safety" Rows="safetyRows" />
-        </div>
-
-        <AttenuationChart Curves="curves" LowestDecade="lowestDecade" HighestDecade="highestDecade"
-                          Markers="cornerMarkers" DotFrequencyHz="checkFrequencyHz" DotLabel="Check frequency"
-                          Description="Idealized common-mode and differential-mode attenuation of the line filter." />
-    }
-</section>
+    <AttenuationChart Curves="curves" LowestDecade="lowestDecade" HighestDecade="highestDecade"
+                      Markers="cornerMarkers" DotFrequencyHz="checkFrequencyHz" DotLabel="Check frequency"
+                      Description="Idealized common-mode and differential-mode attenuation of the line filter." />
+}
 
 @code {
     private const string Schematic =
@@ -193,10 +158,10 @@
         safetyRows = [];
         errorMessage = null;
 
-        if (!TryReadPositive(chokeText, chokeUnit, UnitOption.Inductance, "choke inductance", out double chokeHenry)
-            || !TryReadPositive(xCapacitanceText, xCapacitanceUnit, UnitOption.Capacitance, "X capacitance", out double xFarad)
-            || !TryReadPositive(yCapacitanceText, yCapacitanceUnit, UnitOption.Capacitance, "Y capacitance", out double yFarad)
-            || !TryReadPositive(checkFrequencyText, checkFrequencyUnit, UnitOption.Frequency, "check frequency", out checkFrequencyHz))
+        if (!InputReader.TryReadPositive(chokeText, chokeUnit, UnitOption.Inductance, "choke inductance", out double chokeHenry, out errorMessage)
+            || !InputReader.TryReadPositive(xCapacitanceText, xCapacitanceUnit, UnitOption.Capacitance, "X capacitance", out double xFarad, out errorMessage)
+            || !InputReader.TryReadPositive(yCapacitanceText, yCapacitanceUnit, UnitOption.Capacitance, "Y capacitance", out double yFarad, out errorMessage)
+            || !InputReader.TryReadPositive(checkFrequencyText, checkFrequencyUnit, UnitOption.Frequency, "check frequency", out checkFrequencyHz, out errorMessage))
         {
             return;
         }
@@ -244,19 +209,6 @@
         }
     }
 
-    private bool TryReadPositive(string text, string unit, UnitOption[] units, string name, out double siValue)
-    {
-        siValue = 0;
-
-        if (!NumberFormatting.TryParsePositive(text, out double value))
-        {
-            errorMessage = $"The {name} must be a number greater than zero.";
-            return false;
-        }
-
-        siValue = UnitOption.ToSi(value, unit, units);
-        return true;
-    }
 
     // ---------- Showing the results ----------
 

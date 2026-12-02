@@ -1,68 +1,65 @@
 @implements IShareableCard
 
-<section class="card">
-    <h2>Receiver reading → field strength</h2>
-    <p class="hint">
-        Radiated emission measurement: the receiver reading is corrected by the antenna factor
-        and by everything between the antenna and the receiver.
-    </p>
+<p class="hint">
+    Radiated emission measurement: the receiver reading is corrected by the antenna factor
+    and by everything between the antenna and the receiver.
+</p>
 
-    <div class="input-row">
-        <label>
-            Reading
-            <input inputmode="decimal" @bind="readingText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            Unit
-            <select @bind="readingSymbol" @bind:after="Calculate">
-                @foreach (LevelUnit unit in ReadingUnits)
-                {
-                    <option value="@unit.Symbol">@unit.Symbol</option>
-                }
-            </select>
-        </label>
-        <label>
-            Impedance (Ω)
-            <input inputmode="decimal" list="impedance-presets" @bind="impedanceText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
+<div class="input-row">
+    <label>
+        Reading
+        <input inputmode="decimal" @bind="readingText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <label>
+        Unit
+        <select @bind="readingSymbol" @bind:after="Calculate">
+            @foreach (LevelUnit unit in ReadingUnits)
+            {
+                <option value="@unit.Symbol">@unit.Symbol</option>
+            }
+        </select>
+    </label>
+    <label>
+        Impedance (Ω)
+        <input inputmode="decimal" list="impedance-presets" @bind="impedanceText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+</div>
+
+<div class="input-row">
+    <label>
+        Antenna factor (dB/m)
+        <input inputmode="decimal" @bind="antennaFactorText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <label>
+        Cable loss (dB)
+        <input inputmode="decimal" @bind="cableLossText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+</div>
+
+<div class="input-row">
+    <label>
+        Attenuator (dB)
+        <input inputmode="decimal" @bind="attenuatorText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <label>
+        Preamplifier gain (dB)
+        <input inputmode="decimal" @bind="preampGainText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+</div>
+
+<p class="message" role="status">@errorMessage</p>
+
+@if (errorMessage is null)
+{
+    <div class="result-groups">
+        <ResultGroup Title="Electric field" Rows="electricFieldRows" />
+        <ResultGroup Title="Magnetic field (far field)" Rows="magneticFieldRows" />
     </div>
 
-    <div class="input-row">
-        <label>
-            Antenna factor (dB/m)
-            <input inputmode="decimal" @bind="antennaFactorText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            Cable loss (dB)
-            <input inputmode="decimal" @bind="cableLossText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-    </div>
+    <p class="formula">@formula</p>
 
-    <div class="input-row">
-        <label>
-            Attenuator (dB)
-            <input inputmode="decimal" @bind="attenuatorText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            Preamplifier gain (dB)
-            <input inputmode="decimal" @bind="preampGainText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-    </div>
-
-    <p class="message" role="status">@errorMessage</p>
-
-    @if (errorMessage is null)
-    {
-        <div class="result-groups">
-            <ResultGroup Title="Electric field" Rows="electricFieldRows" />
-            <ResultGroup Title="Magnetic field (far field)" Rows="magneticFieldRows" />
-        </div>
-
-        <p class="formula">@formula</p>
-
-        <LevelWaterfallChart Steps="budgetSteps" />
-    }
-</section>
+    <LevelWaterfallChart Steps="budgetSteps" />
+}
 
 @code {
     /// <summary>

@@ -1,66 +1,47 @@
 @implements IShareableCard
 
-<section class="card">
-    <h2>Rise time ↔ bandwidth</h2>
-    <p class="hint">
-        BW = 0.35 / t_r applies to systems with one dominant pole, like most oscilloscopes.
-        So a scope with 200 MHz shows no edge faster than about 1.75 ns.
-    </p>
+<p class="hint">
+    BW = 0.35 / t_r applies to systems with one dominant pole, like most oscilloscopes.
+    So a scope with 200 MHz shows no edge faster than about 1.75 ns.
+</p>
 
-    <div class="input-row">
-        <label>
-            Direction
-            <select @bind="direction" @bind:after="Calculate">
-                <option value="@Direction.RiseTimeToBandwidth">Rise time → bandwidth</option>
-                <option value="@Direction.BandwidthToRiseTime">Bandwidth → rise time</option>
-            </select>
-        </label>
-    </div>
+<div class="input-row">
+    <label>
+        Direction
+        <select @bind="direction" @bind:after="Calculate">
+            <option value="@Direction.RiseTimeToBandwidth">Rise time → bandwidth</option>
+            <option value="@Direction.BandwidthToRiseTime">Bandwidth → rise time</option>
+        </select>
+    </label>
+</div>
 
-    <div class="input-row">
-        @if (direction == Direction.RiseTimeToBandwidth)
-        {
-            <label>
-                Rise time (10–90 %)
-                <input inputmode="decimal" @bind="riseTimeText" @bind:event="oninput" @bind:after="Calculate" />
-            </label>
-            <label>
-                Unit
-                <select @bind="riseTimeUnit" @bind:after="Calculate">
-                    @foreach (UnitOption unit in UnitOption.Time)
-                    {
-                        <option value="@unit.Symbol">@unit.Symbol</option>
-                    }
-                </select>
-            </label>
-        }
-        else
-        {
-            <label>
-                Bandwidth (3 dB)
-                <input inputmode="decimal" @bind="bandwidthText" @bind:event="oninput" @bind:after="Calculate" />
-            </label>
-            <label>
-                Unit
-                <select @bind="bandwidthUnit" @bind:after="Calculate">
-                    @foreach (UnitOption unit in UnitOption.Frequency)
-                    {
-                        <option value="@unit.Symbol">@unit.Symbol</option>
-                    }
-                </select>
-            </label>
-        }
-    </div>
-
-    <p class="message" role="status">@errorMessage</p>
-
-    @if (errorMessage is null)
+<div class="input-row">
+    @if (direction == Direction.RiseTimeToBandwidth)
     {
-        <div class="result-groups">
-            <ResultGroup Title="Result" Rows="resultRows" />
-        </div>
+        <label>
+            Rise time (10–90 %)
+            <input inputmode="decimal" @bind="riseTimeText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <UnitSelect Units="UnitOption.Time" @bind-Value="riseTimeUnit" @bind-Value:after="Calculate" />
     }
-</section>
+    else
+    {
+        <label>
+            Bandwidth (3 dB)
+            <input inputmode="decimal" @bind="bandwidthText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <UnitSelect Units="UnitOption.Frequency" @bind-Value="bandwidthUnit" @bind-Value:after="Calculate" />
+    }
+</div>
+
+<p class="message" role="status">@errorMessage</p>
+
+@if (errorMessage is null)
+{
+    <div class="result-groups">
+        <ResultGroup Title="Result" Rows="resultRows" />
+    </div>
+}
 
 @code {
     private enum Direction
@@ -96,28 +77,15 @@
 
         if (direction == Direction.RiseTimeToBandwidth)
         {
-            if (!NumberFormatting.TryParsePositive(riseTimeText, out double riseTime))
+            if (!InputReader.TryReadPositive(riseTimeText, riseTimeUnit, UnitOption.Time, "rise time", out riseTimeSecond, out errorMessage))
             {
-                errorMessage = "The rise time must be a number greater than zero.";
                 return;
             }
-
-            riseTimeSecond = UnitOption.ToSi(riseTime, riseTimeUnit, UnitOption.Time);
         }
         else
         {
-            if (!NumberFormatting.TryParsePositive(bandwidthText, out double bandwidth))
+            if (!InputReader.TryReadPositive(bandwidthText, bandwidthUnit, UnitOption.Frequency, "bandwidth", out double bandwidthHz, out errorMessage))
             {
-                errorMessage = "The bandwidth must be a number greater than zero.";
-                return;
-            }
-
-            double bandwidthHz = UnitOption.ToSi(bandwidth, bandwidthUnit, UnitOption.Frequency);
-
-            // Extreme inputs like 1e308 GHz overflow to infinity in Hz.
-            if (!double.IsFinite(bandwidthHz))
-            {
-                errorMessage = "The inputs are outside the range that can be calculated.";
                 return;
             }
 

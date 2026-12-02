@@ -1,66 +1,47 @@
 @implements IShareableCard
 
-<section class="card">
-    <h2>Free-space path loss</h2>
-    <p class="hint">
-        Loss between two antennas in free space: FSPL = 20·lg(4π·d/λ).
-        The received power is the transmit power plus both antenna gains minus the path loss.
-    </p>
+<p class="hint">
+    Loss between two antennas in free space: FSPL = 20·lg(4π·d/λ).
+    The received power is the transmit power plus both antenna gains minus the path loss.
+</p>
 
-    <div class="input-row">
-        <label>
-            Frequency
-            <input inputmode="decimal" @bind="frequencyText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            Unit
-            <select @bind="frequencyUnit" @bind:after="Calculate">
-                @foreach (UnitOption unit in UnitOption.Frequency)
-                {
-                    <option value="@unit.Symbol">@unit.Symbol</option>
-                }
-            </select>
-        </label>
-        <label>
-            Distance
-            <input inputmode="decimal" @bind="distanceText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            Unit
-            <select @bind="distanceUnit" @bind:after="Calculate">
-                @foreach (UnitOption unit in UnitOption.Length)
-                {
-                    <option value="@unit.Symbol">@unit.Symbol</option>
-                }
-            </select>
-        </label>
+<div class="input-row">
+    <label>
+        Frequency
+        <input inputmode="decimal" @bind="frequencyText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <UnitSelect Units="UnitOption.Frequency" @bind-Value="frequencyUnit" @bind-Value:after="Calculate" />
+    <label>
+        Distance
+        <input inputmode="decimal" @bind="distanceText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <UnitSelect Units="UnitOption.Length" @bind-Value="distanceUnit" @bind-Value:after="Calculate" />
+</div>
+
+<div class="input-row">
+    <label>
+        Transmit power (dBm)
+        <input inputmode="decimal" @bind="transmitPowerText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <label>
+        Tx gain (dBi)
+        <input inputmode="decimal" @bind="transmitGainText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <label>
+        Rx gain (dBi)
+        <input inputmode="decimal" @bind="receiveGainText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+</div>
+
+<p role="status" class="message @(warningMessage is not null ? "warning" : null)">@(errorMessage ?? warningMessage)</p>
+
+@if (errorMessage is null)
+{
+    <div class="result-groups">
+        <ResultGroup Title="Path loss" Rows="lossRows" />
+        <ResultGroup Title="Received power" Rows="receivedRows" />
     </div>
-
-    <div class="input-row">
-        <label>
-            Transmit power (dBm)
-            <input inputmode="decimal" @bind="transmitPowerText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            Tx gain (dBi)
-            <input inputmode="decimal" @bind="transmitGainText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            Rx gain (dBi)
-            <input inputmode="decimal" @bind="receiveGainText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-    </div>
-
-    <p role="status" class="message @(warningMessage is not null ? "warning" : null)">@(errorMessage ?? warningMessage)</p>
-
-    @if (errorMessage is null)
-    {
-        <div class="result-groups">
-            <ResultGroup Title="Path loss" Rows="lossRows" />
-            <ResultGroup Title="Received power" Rows="receivedRows" />
-        </div>
-    }
-</section>
+}
 
 @code {
     // ---------- Inputs ----------
@@ -133,15 +114,13 @@
     /// </summary>
     private Inputs? TryReadInputs()
     {
-        if (!NumberFormatting.TryParsePositive(frequencyText, out double frequency))
+        if (!InputReader.TryReadPositive(frequencyText, "frequency", out double frequency, out errorMessage))
         {
-            errorMessage = "The frequency must be a number greater than zero.";
             return null;
         }
 
-        if (!NumberFormatting.TryParsePositive(distanceText, out double distance))
+        if (!InputReader.TryReadPositive(distanceText, "distance", out double distance, out errorMessage))
         {
-            errorMessage = "The distance must be a number greater than zero.";
             return null;
         }
 

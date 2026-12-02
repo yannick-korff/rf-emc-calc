@@ -1,109 +1,90 @@
 @implements IShareableCard
 
-<section class="card">
-    <h2>Wavelength and frequency</h2>
-    <p class="hint">
-        Converts between frequency and wavelength in free space or in a cable.
-        In a cable, the wave is slower by the velocity factor, so the wavelength is shorter.
-    </p>
+<p class="hint">
+    Converts between frequency and wavelength in free space or in a cable.
+    In a cable, the wave is slower by the velocity factor, so the wavelength is shorter.
+</p>
 
+<div class="input-row">
+    <label>
+        Direction
+        <select @bind="direction" @bind:after="Calculate">
+            <option value="@Direction.FrequencyToWavelength">Frequency → wavelength</option>
+            <option value="@Direction.WavelengthToFrequency">Length → frequency, delay</option>
+        </select>
+    </label>
+    <label>
+        Medium
+        <select @bind="medium" @bind:after="Calculate">
+            <option value="@Medium.FreeSpace">Free space</option>
+            <option value="@Medium.Cable">Cable</option>
+        </select>
+    </label>
+</div>
+
+@if (direction == Direction.FrequencyToWavelength)
+{
     <div class="input-row">
         <label>
-            Direction
-            <select @bind="direction" @bind:after="Calculate">
-                <option value="@Direction.FrequencyToWavelength">Frequency → wavelength</option>
-                <option value="@Direction.WavelengthToFrequency">Length → frequency, delay</option>
+            Frequency
+            <input inputmode="decimal" @bind="frequencyText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <UnitSelect Units="UnitOption.Frequency" @bind-Value="frequencyUnit" @bind-Value:after="Calculate" />
+    </div>
+}
+else
+{
+    <div class="input-row">
+        <label>
+            Length
+            <input inputmode="decimal" @bind="lengthText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <UnitSelect Units="UnitOption.Length" @bind-Value="lengthUnit" @bind-Value:after="Calculate" />
+    </div>
+}
+
+@if (medium == Medium.Cable)
+{
+    <div class="input-row">
+        <label class="wide">
+            Cable
+            <select @bind="selectedCableName" @bind:after="ApplyCablePreset">
+                @foreach (CablePreset preset in CablePreset.All)
+                {
+                    <option value="@preset.Name">@preset.Name</option>
+                }
+                <option value="@CustomCableName">@CustomCableName</option>
             </select>
         </label>
         <label>
-            Medium
-            <select @bind="medium" @bind:after="Calculate">
-                <option value="@Medium.FreeSpace">Free space</option>
-                <option value="@Medium.Cable">Cable</option>
-            </select>
+            Velocity factor
+            <input inputmode="decimal" @bind="velocityFactorText" @bind:event="oninput" @bind:after="OnVelocityFactorChanged" />
+        </label>
+        <label>
+            Permittivity εr
+            <input inputmode="decimal" @bind="permittivityText" @bind:event="oninput" @bind:after="OnPermittivityChanged" />
         </label>
     </div>
+}
 
-    @if (direction == Direction.FrequencyToWavelength)
+<p class="message" role="status">@errorMessage</p>
+
+@if (errorMessage is null)
+{
+    @if (direction == Direction.WavelengthToFrequency)
     {
-        <div class="input-row">
-            <label>
-                Frequency
-                <input inputmode="decimal" @bind="frequencyText" @bind:event="oninput" @bind:after="Calculate" />
-            </label>
-            <label>
-                Unit
-                <select @bind="frequencyUnit" @bind:after="Calculate">
-                    @foreach (UnitOption unit in UnitOption.Frequency)
-                    {
-                        <option value="@unit.Symbol">@unit.Symbol</option>
-                    }
-                </select>
-            </label>
-        </div>
-    }
-    else
-    {
-        <div class="input-row">
-            <label>
-                Length
-                <input inputmode="decimal" @bind="lengthText" @bind:event="oninput" @bind:after="Calculate" />
-            </label>
-            <label>
-                Unit
-                <select @bind="lengthUnit" @bind:after="Calculate">
-                    @foreach (UnitOption unit in UnitOption.Length)
-                    {
-                        <option value="@unit.Symbol">@unit.Symbol</option>
-                    }
-                </select>
-            </label>
-        </div>
+        <p class="hint">Frequency at which the length equals λ, λ/2 or λ/4, and the time the wave needs for the length.</p>
     }
 
-    @if (medium == Medium.Cable)
-    {
-        <div class="input-row">
-            <label class="wide">
-                Cable
-                <select @bind="selectedCableName" @bind:after="ApplyCablePreset">
-                    @foreach (CablePreset preset in CablePreset.All)
-                    {
-                        <option value="@preset.Name">@preset.Name</option>
-                    }
-                    <option value="@CustomCableName">@CustomCableName</option>
-                </select>
-            </label>
-            <label>
-                Velocity factor
-                <input inputmode="decimal" @bind="velocityFactorText" @bind:event="oninput" @bind:after="OnVelocityFactorChanged" />
-            </label>
-            <label>
-                Permittivity εr
-                <input inputmode="decimal" @bind="permittivityText" @bind:event="oninput" @bind:after="OnPermittivityChanged" />
-            </label>
-        </div>
-    }
+    <div class="result-groups">
+        <ResultGroup Title="Free space" Rows="freeSpaceRows" />
 
-    <p class="message" role="status">@errorMessage</p>
-
-    @if (errorMessage is null)
-    {
-        @if (direction == Direction.WavelengthToFrequency)
+        @if (medium == Medium.Cable)
         {
-            <p class="hint">Frequency at which the length equals λ, λ/2 or λ/4, and the time the wave needs for the length.</p>
+            <ResultGroup Title="@cableTitle" Rows="cableRows" />
         }
-
-        <div class="result-groups">
-            <ResultGroup Title="Free space" Rows="freeSpaceRows" />
-
-            @if (medium == Medium.Cable)
-            {
-                <ResultGroup Title="@cableTitle" Rows="cableRows" />
-            }
-        </div>
-    }
-</section>
+    </div>
+}
 
 @code {
     private enum Direction
@@ -261,9 +242,8 @@
 
     private void CalculateWavelengths(double velocityFactor)
     {
-        if (!NumberFormatting.TryParsePositive(frequencyText, out double frequency))
+        if (!InputReader.TryReadPositive(frequencyText, "frequency", out double frequency, out errorMessage))
         {
-            errorMessage = "The frequency must be a number greater than zero.";
             return;
         }
 
@@ -280,9 +260,8 @@
 
     private void CalculateFrequencies(double velocityFactor)
     {
-        if (!NumberFormatting.TryParsePositive(lengthText, out double length))
+        if (!InputReader.TryReadPositive(lengthText, "length", out double length, out errorMessage))
         {
-            errorMessage = "The length must be a number greater than zero.";
             return;
         }
 

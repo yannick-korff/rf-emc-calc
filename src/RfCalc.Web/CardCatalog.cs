@@ -8,7 +8,7 @@ namespace RfCalc.Web;
 /// <remarks>
 /// The ID is the anchor in the URL, for example "lc-filter" in …/rf-emc-calc/#lc-filter,
 /// so it should not change once the page is online, or saved links would break.
-/// The title must match the heading of the card, because the search finds cards by it.
+/// The title is the heading of the card on the page, and the search finds cards by it.
 /// </remarks>
 public sealed class CardEntry
 {

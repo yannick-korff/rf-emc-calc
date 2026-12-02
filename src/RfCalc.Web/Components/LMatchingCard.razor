@@ -2,69 +2,58 @@
 
 @using System.Numerics
 
-<section class="card">
-    <h2>L matching network</h2>
-    <p class="hint">
-        Matches a load Z = R + jX to the source with one series and one shunt element.
-        There are usually two solutions. The elements are listed from the source to the load.
-    </p>
+<p class="hint">
+    Matches a load Z = R + jX to the source with one series and one shunt element.
+    There are usually two solutions. The elements are listed from the source to the load.
+</p>
 
-    <div class="input-row">
-        <label>
-            Load R (Ω)
-            <input inputmode="decimal" @bind="loadResistanceText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            Load jX (Ω)
-            <input inputmode="decimal" @bind="loadReactanceText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            Source Z₀ (Ω)
-            <input inputmode="decimal" list="impedance-presets" @bind="sourceResistanceText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-    </div>
+<div class="input-row">
+    <label>
+        Load R (Ω)
+        <input inputmode="decimal" @bind="loadResistanceText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <label>
+        Load jX (Ω)
+        <input inputmode="decimal" @bind="loadReactanceText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <label>
+        Source Z₀ (Ω)
+        <input inputmode="decimal" list="impedance-presets" @bind="sourceResistanceText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+</div>
 
-    <div class="input-row">
-        <label>
-            Frequency
-            <input inputmode="decimal" @bind="frequencyText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            Unit
-            <select @bind="frequencyUnit" @bind:after="Calculate">
-                @foreach (UnitOption unit in UnitOption.Frequency)
-                {
-                    <option value="@unit.Symbol">@unit.Symbol</option>
-                }
-            </select>
-        </label>
-    </div>
+<div class="input-row">
+    <label>
+        Frequency
+        <input inputmode="decimal" @bind="frequencyText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <UnitSelect Units="UnitOption.Frequency" @bind-Value="frequencyUnit" @bind-Value:after="Calculate" />
+</div>
 
-    <p class="message" role="status">@errorMessage</p>
+<p class="message" role="status">@errorMessage</p>
 
-    @if (errorMessage is null)
+@if (errorMessage is null)
+{
+    @if (isAlreadyMatched)
     {
-        @if (isAlreadyMatched)
-        {
-            <p class="formula">The load already equals the source, so no network is needed.</p>
-        }
-        else
-        {
-            <div class="result-groups">
-                @for (int index = 0; index < solutionRows.Count; index++)
-                {
-                    <ResultGroup Title="@($"Solution {index + 1}")" Rows="solutionRows[index]" />
-                }
-            </div>
-
-            <SmithChart Load="loadReflection" Paths="smithPaths" />
-            <p class="hint">
-                Each element moves the load along a circle: a series element along a circle of constant resistance,
-                a shunt element along a circle of constant conductance. The open dot is the point between the two elements.
-            </p>
-        }
+        <p class="formula">The load already equals the source, so no network is needed.</p>
     }
-</section>
+    else
+    {
+        <div class="result-groups">
+            @for (int index = 0; index < solutionRows.Count; index++)
+            {
+                <ResultGroup Title="@($"Solution {index + 1}")" Rows="solutionRows[index]" />
+            }
+        </div>
+
+        <SmithChart Load="loadReflection" Paths="smithPaths" />
+        <p class="hint">
+            Each element moves the load along a circle: a series element along a circle of constant resistance,
+            a shunt element along a circle of constant conductance. The open dot is the point between the two elements.
+        </p>
+    }
+}
 
 @code {
     // ---------- Inputs ----------
@@ -109,15 +98,13 @@
             return;
         }
 
-        if (!NumberFormatting.TryParsePositive(sourceResistanceText, out double sourceResistanceOhm))
+        if (!InputReader.TryReadPositive(sourceResistanceText, "source impedance", out double sourceResistanceOhm, out errorMessage))
         {
-            errorMessage = "The source impedance must be a number greater than zero.";
             return;
         }
 
-        if (!NumberFormatting.TryParsePositive(frequencyText, out double frequency))
+        if (!InputReader.TryReadPositive(frequencyText, "frequency", out double frequency, out errorMessage))
         {
-            errorMessage = "The frequency must be a number greater than zero.";
             return;
         }
 
