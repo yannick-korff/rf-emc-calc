@@ -51,7 +51,7 @@
         </label>
     </div>
 
-    <p class="message @(warningMessage is not null ? "warning" : null)">@(errorMessage ?? warningMessage)</p>
+    <p role="status" class="message @(warningMessage is not null ? "warning" : null)">@(errorMessage ?? warningMessage)</p>
 
     @if (errorMessage is null)
     {

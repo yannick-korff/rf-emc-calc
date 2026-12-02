@@ -2,7 +2,8 @@
  * The parts of the navigation that Blazor cannot do on its own:
  * - finding the card at the top of the view while scrolling,
  * - listening to the keys on the whole page,
- * - scrolling smoothly to a card.
+ * - scrolling smoothly to a card,
+ * - keeping the focus inside an open window and giving it back when the window closes.
  * Everything else, like the path, the shortcuts, the pins and the links, is C# in CardNavigator.cs
  * and NavigationShell.razor. This file only reports to it and scrolls.
  */
@@ -91,6 +92,28 @@ window.rfNavigation = (function () {
     }
 
     /**
+     * Keeps the Tab key inside an open window (search or help), so the focus does not move to the
+     * page behind it. After the last element, Tab goes back to the first one, and the other way round.
+     */
+    function keepFocusInWindow(event) {
+        const panel = document.querySelector(".overlay-panel");
+
+        if (panel === null) {
+            return;
+        }
+
+        const focusable = [...panel.querySelectorAll("input, button")];
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        const isLeaving = event.shiftKey ? document.activeElement === first : document.activeElement === last;
+
+        if (isLeaving || !panel.contains(document.activeElement)) {
+            event.preventDefault();
+            (event.shiftKey ? last : first)?.focus();
+        }
+    }
+
+    /**
      * Passes every key to C#, which decides what it does. Only the default action of the browser has to
      * be stopped here, because that is not possible later: Ctrl+K and "/" open the own search of some browsers.
      */
@@ -101,11 +124,17 @@ window.rfNavigation = (function () {
             return;
         }
 
+        if (event.key === "Tab") {
+            keepFocusInWindow(event);
+            return;
+        }
+
         const isTyping = isTypingIn(event.target);
         const hasCommandKey = event.ctrlKey || event.metaKey;
 
+        // Ctrl+Shift+K is left to the browser, Firefox opens its console with it.
         const isSearchKey = hasCommandKey
-            ? event.key.toLowerCase() === "k"
+            ? event.key.toLowerCase() === "k" && !event.shiftKey
             : event.key === "/" && !isTyping && !event.altKey;
 
         if (isSearchKey) {
@@ -116,6 +145,21 @@ window.rfNavigation = (function () {
     }
 
     // ---------- Called by C# ----------
+
+    // The element that had the focus before a window opened, so closing the window gives it back.
+    let focusBeforeWindow = null;
+
+    function rememberFocus() {
+        focusBeforeWindow = document.activeElement;
+    }
+
+    function restoreFocus() {
+        if (focusBeforeWindow instanceof HTMLElement && document.contains(focusBeforeWindow)) {
+            focusBeforeWindow.focus({ preventScroll: true });
+        }
+
+        focusBeforeWindow = null;
+    }
 
     function init(shellReference) {
         shell = shellReference;
@@ -158,5 +202,5 @@ window.rfNavigation = (function () {
         setTimeout(() => slot.classList.remove("flash"), 1200);
     }
 
-    return { init, scrollToCard };
+    return { init, scrollToCard, rememberFocus, restoreFocus };
 })();

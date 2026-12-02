@@ -3,6 +3,7 @@
  * and only a few colors. More calculators fit on the screen at the same time.
  *
  * Colors are defined once and switched for dark mode, so every rule below works in both themes.
+ * Text has a contrast of at least 4.5:1 and the borders of input fields at least 3:1 (WCAG AA).
  */
 :root {
     color-scheme: light dark;
@@ -11,6 +12,7 @@
     --text: #1c1c1c;
     --muted: #6b6b6b;
     --line: #d6d6d2;
+    --field-border: #8a8a85;
     --accent: #0a7d32;
     --highlight: #e6f2e9;
     --error: #b3261e;
@@ -23,8 +25,9 @@
         --background: #0d0f0e;
         --card: #121514;
         --text: #d7dcd8;
-        --muted: #7d857f;
+        --muted: #868e88;
         --line: #262b28;
+        --field-border: #5c655f;
         --accent: #4ade80;
         --highlight: #16241b;
         --error: #ff7b72;
@@ -34,6 +37,21 @@
 
 * {
     box-sizing: border-box;
+}
+
+/* When the focus moves to a field with Tab, the page scrolls so the field is not hidden behind the bar. */
+html {
+    scroll-padding-top: 48px;
+}
+
+/* Text only for screen readers, for example "Copied" after a click. */
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
 }
 
 body {
@@ -91,6 +109,7 @@ body {
 /* A prompt sign in front of the title, as in a terminal. */
 .page-header h1::before {
     content: "$ ";
+    content: "$ " / "";
     color: var(--accent);
 }
 
@@ -161,6 +180,11 @@ body {
 
 .nav-path .path-link:hover {
     text-decoration: underline;
+}
+
+.nav-path .path-link:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
 }
 
 .nav-actions {
@@ -245,8 +269,26 @@ body {
 }
 
 .search-group,
-.search-empty {
+.search-count {
     color: var(--muted);
+}
+
+.search-count {
+    margin: 6px 0 0;
+    font-size: 0.8rem;
+}
+
+/* The title of a window with its close button at the right. */
+.overlay-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 8px;
+}
+
+.overlay-head .overlay-title {
+    margin: 0;
 }
 
 .search-group {
@@ -419,8 +461,10 @@ body {
     font-weight: 700;
 }
 
+/* The prefix is decoration, so screen readers skip it (the empty text after the slash). */
 .card h2::before {
     content: "# ";
+    content: "# " / "";
     color: var(--accent);
 }
 
@@ -467,7 +511,7 @@ select {
     font: inherit;
     color: var(--text);
     background: var(--background);
-    border: 1px solid var(--line);
+    border: 1px solid var(--field-border);
     border-radius: 0;
 }
 
@@ -577,6 +621,17 @@ td.value {
 
 td.value.copied {
     color: var(--accent);
+}
+
+/* The value is a button, so it can be copied with the keyboard, but it looks like plain text. */
+.value-button {
+    padding: 0;
+    border: none;
+    background: none;
+    font: inherit;
+    color: inherit;
+    text-align: right;
+    cursor: copy;
 }
 
 @media (hover: hover) {
@@ -978,6 +1033,7 @@ tr.highlighted td.unit::after {
         --text: #1c1c1c;
         --muted: #555555;
         --line: #c8c8c4;
+        --field-border: #8a8a85;
         --accent: #0a7d32;
         --highlight: #e6f2e9;
         --error: #b3261e;

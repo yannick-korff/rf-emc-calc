@@ -30,34 +30,42 @@
     </span>
 </nav>
 
+@*
+    The search is a combobox for screen readers: the input field keeps the focus, and the arrow keys
+    move the selection in the list. aria-activedescendant tells the screen reader which entry is selected.
+*@
 @if (isSearchOpen)
 {
     <div class="overlay" @onclick="CloseAll">
-        <div class="overlay-panel" @onclick:stopPropagation="true">
+        <div class="overlay-panel" role="dialog" aria-modal="true" aria-label="Search the calculators"
+             @onclick:stopPropagation="true">
             <div class="search-field">
-                <span class="search-prompt">&gt;</span>
+                <span class="search-prompt" aria-hidden="true">&gt;</span>
                 <input @ref="searchInput" placeholder="Search calculators, for example vswr or filter"
+                       role="combobox" aria-label="Search calculators" aria-expanded="true"
+                       aria-controls="search-results" aria-autocomplete="list"
+                       aria-activedescendant="@(matches.Count > 0 ? $"search-result-{selectedIndex}" : null)"
                        @bind="query" @bind:event="oninput" @bind:after="OnQueryChanged" @onkeydown="OnSearchKeyDown" />
             </div>
 
-            <ul class="search-results">
+            <ul class="search-results" id="search-results" role="listbox" aria-label="Calculators">
                 @for (int index = 0; index < matches.Count; index++)
                 {
                     CardEntry entry = matches[index];
                     int position = index;
+                    bool isSelected = position == selectedIndex;
 
-                    <li class="@(position == selectedIndex ? "selected" : null)"
+                    <li id="search-result-@position" role="option" aria-selected="@(isSelected ? "true" : "false")"
+                        class="@(isSelected ? "selected" : null)"
                         @onclick="() => JumpTo(entry.Id)" @onmouseenter="() => selectedIndex = position">
-                        <span class="search-arrow">@(position == selectedIndex ? "→" : " ")</span>
+                        <span class="search-arrow" aria-hidden="true">@(isSelected ? "→" : " ")</span>
                         @entry.Title <span class="search-group">@entry.Group</span>
                     </li>
                 }
-
-                @if (matches.Count == 0)
-                {
-                    <li class="search-empty">No calculator found.</li>
-                }
             </ul>
+
+            @* Read out after each change of the query, for example "3 calculators found". *@
+            <p class="search-count" role="status">@ResultCountText</p>
         </div>
     </div>
 }
@@ -65,8 +73,12 @@
 @if (isHelpOpen)
 {
     <div class="overlay" @onclick="CloseAll">
-        <div class="overlay-panel" @onclick:stopPropagation="true">
-            <h3 class="overlay-title">## keyboard shortcuts</h3>
+        <div class="overlay-panel" role="dialog" aria-modal="true" aria-labelledby="help-title"
+             @onclick:stopPropagation="true">
+            <div class="overlay-head">
+                <h2 class="overlay-title" id="help-title"><span aria-hidden="true">## </span>keyboard shortcuts</h2>
+                <button class="nav-button" @ref="helpCloseButton" @onclick="CloseAll">close (Esc)</button>
+            </div>
             <table class="shortcut-table">
                 <tr><td>/</td><td>search, also Ctrl+K</td></tr>
                 <tr><td>1 … 7</td><td>jump to a group: @string.Join(", ", CardCatalog.Groups)</td></tr>
@@ -86,7 +98,8 @@
         <line x1="10" y1="10" x2="14.5" y2="14.5" />
     </svg>
 </button>
-<button class="menu-button" title="Groups" aria-label="Groups" @onclick="ToggleMenu">@(isMenuOpen ? "×" : "≡")</button>
+<button class="menu-button" title="Groups" aria-label="Groups" aria-expanded="@(isMenuOpen ? "true" : "false")"
+        @onclick="ToggleMenu">@(isMenuOpen ? "×" : "≡")</button>
 
 @if (isMenuOpen)
 {
@@ -101,15 +114,24 @@
 @code {
     private DotNetObjectReference<NavigationShell>? reference;
     private ElementReference searchInput;
+    private ElementReference helpCloseButton;
 
     private bool isSearchOpen;
     private bool isHelpOpen;
     private bool isMenuOpen;
     private bool shouldFocusSearch;
+    private bool shouldFocusHelp;
 
     private string query = "";
     private IReadOnlyList<CardEntry> matches = CardCatalog.All;
     private int selectedIndex;
+
+    private string ResultCountText => matches.Count switch
+    {
+        0 => "No calculator found.",
+        1 => "1 calculator found.",
+        _ => $"{matches.Count} calculators found.",
+    };
 
     protected override void OnInitialized()
     {
@@ -124,11 +146,17 @@
             await JS.InvokeVoidAsync("rfNavigation.init", reference);
         }
 
-        // The input field exists only after the window was rendered, so it is focused here.
+        // The window exists only after it was rendered, so it gets the focus here.
         if (shouldFocusSearch)
         {
             shouldFocusSearch = false;
             await searchInput.FocusAsync();
+        }
+
+        if (shouldFocusHelp)
+        {
+            shouldFocusHelp = false;
+            await helpCloseButton.FocusAsync();
         }
     }
 
@@ -154,7 +182,7 @@
     {
         if (key == "Escape")
         {
-            CloseAll();
+            await CloseAll();
             return;
         }
 
@@ -165,7 +193,7 @@
 
         if (hasCommandKey && key.Equals("k", StringComparison.OrdinalIgnoreCase))
         {
-            OpenSearch();
+            await OpenSearch();
             return;
         }
 
@@ -183,11 +211,11 @@
         switch (key)
         {
             case "/":
-                OpenSearch();
+                await OpenSearch();
                 break;
 
             case "?":
-                OpenHelp();
+                await OpenHelp();
                 break;
 
             case "j":
@@ -202,9 +230,11 @@
 
     // ---------- Windows ----------
 
-    private void OpenSearch()
+    private bool IsWindowOpen => isSearchOpen || isHelpOpen;
+
+    private async Task OpenSearch()
     {
-        CloseAll();
+        await PrepareWindow();
         query = "";
         matches = CardCatalog.All;
         selectedIndex = 0;
@@ -213,25 +243,49 @@
         StateHasChanged();
     }
 
-    private void OpenHelp()
+    private async Task OpenHelp()
     {
-        CloseAll();
+        await PrepareWindow();
         isHelpOpen = true;
+        shouldFocusHelp = true;
         StateHasChanged();
     }
 
-    private void CloseAll()
+    /// <summary>
+    /// Before a window opens, the browser remembers which element has the focus, so closing the window
+    /// gives the focus back there. If another window is already open, its remembered focus is kept.
+    /// </summary>
+    private async Task PrepareWindow()
     {
+        if (!IsWindowOpen)
+        {
+            await JS.InvokeVoidAsync("rfNavigation.rememberFocus");
+        }
+
+        isSearchOpen = false;
+        isHelpOpen = false;
+        isMenuOpen = false;
+    }
+
+    private async Task CloseAll()
+    {
+        bool wasWindowOpen = IsWindowOpen;
+
         isSearchOpen = false;
         isHelpOpen = false;
         isMenuOpen = false;
         StateHasChanged();
+
+        if (wasWindowOpen)
+        {
+            await JS.InvokeVoidAsync("rfNavigation.restoreFocus");
+        }
     }
 
-    private void ToggleMenu()
+    private async Task ToggleMenu()
     {
         bool wasOpen = isMenuOpen;
-        CloseAll();
+        await CloseAll();
         isMenuOpen = !wasOpen;
     }
 
@@ -263,7 +317,7 @@
                 break;
 
             case "Escape":
-                CloseAll();
+                await CloseAll();
                 break;
         }
     }
@@ -272,20 +326,20 @@
 
     private async Task JumpTo(string cardId)
     {
-        CloseAll();
+        await CloseAll();
         await Navigator.JumpToAsync(cardId);
     }
 
     private async Task JumpToGroup(string group)
     {
-        CloseAll();
+        await CloseAll();
         await Navigator.JumpToGroupAsync(group);
     }
 
     // Every jump closes the open windows first, so the page never scrolls behind them.
     private async Task JumpBy(int step)
     {
-        CloseAll();
+        await CloseAll();
         await Navigator.JumpByAsync(step);
     }
 

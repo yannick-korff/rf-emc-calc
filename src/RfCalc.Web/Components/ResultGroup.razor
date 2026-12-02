@@ -10,13 +10,18 @@
                 {
                     <td class="label">@row.Label</td>
                 }
-                <td class="value @(row == copiedRow ? "copied" : null)"
-                    title="Click to copy"
-                    @onclick="() => CopyToClipboard(row)">@row.Value</td>
+                @* A button, so the value can also be copied with the keyboard (Tab, then Enter or Space). *@
+                <td class="value @(row == copiedRow ? "copied" : null)">
+                    <button class="value-button" title="Click to copy" aria-label="Copy @row.Value @row.Unit"
+                            @onclick="() => CopyToClipboard(row)">@row.Value</button>
+                </td>
                 <td class="unit">@row.Unit</td>
             </tr>
         }
     </table>
+
+    @* Tells a screen reader that the value was copied. The text is only for screen readers. *@
+    <span class="visually-hidden" role="status">@(copiedRow is null ? "" : "Copied")</span>
 </div>
 
 @code {

@@ -10,19 +10,26 @@
     Pinned cards come first. @key keeps each card with its inputs when it moves to the top.
     tabindex="-1" lets a jump give the slot the focus, without adding it to the Tab order.
 *@
+@* Tells a screen reader that a link was copied. The text is only for screen readers. *@
+<p class="visually-hidden" role="status">@announcement</p>
+
 @foreach (CardEntry entry in Navigator.OrderedEntries)
 {
     bool isPinned = Navigator.IsPinned(entry.Id);
 
     <div class="card-slot" id="@entry.Id" data-group="@entry.Group" tabindex="-1" @key="entry.Id">
         <div class="card-tools">
-            <button class="card-tool" title="Copy the link to this calculator" @onclick="() => CopyLink(entry, withInputs: false)">
+            @* The names for screen readers contain the card, because every card has the same three buttons. *@
+            <button class="card-tool" title="Copy the link to this calculator"
+                    aria-label="Copy link to @entry.Title"
+                    @onclick="() => CopyLink(entry, withInputs: false)">
                 @(IsCopied(entry, withInputs: false) ? "copied" : "link")
             </button>
 
             @if (IsShareable(entry))
             {
                 <button class="card-tool" title="Copy a link with all inputs, so others see the same calculation"
+                        aria-label="Share @entry.Title with all inputs"
                         @onclick="() => CopyLink(entry, withInputs: true)">
                     @(IsCopied(entry, withInputs: true) ? "copied" : "share")
                 </button>
@@ -30,6 +37,7 @@
 
             <button class="@(isPinned ? "card-tool pinned" : "card-tool")"
                     title="@(isPinned ? "Unpin this card" : "Pin this card to the top")"
+                    aria-label="Pin @entry.Title to the top" aria-pressed="@(isPinned ? "true" : "false")"
                     @onclick="() => Navigator.TogglePinAsync(entry.Id)">
                 @(isPinned ? "★" : "☆")
             </button>
@@ -65,6 +73,11 @@
     /// Counts the copies, so the timer of an earlier copy does not end the "copied" of a later one.
     /// </summary>
     private int copyCount;
+
+    /// <summary>
+    /// The text for screen readers after a copy, for example "Link to LC filter design copied".
+    /// </summary>
+    private string announcement = "";
 
     protected override void OnInitialized()
     {
@@ -155,6 +168,7 @@
         }
 
         copied = (entry.Id, withInputs);
+        announcement = withInputs ? $"Link to {entry.Title} with all inputs copied" : $"Link to {entry.Title} copied";
         int thisCopy = ++copyCount;
         StateHasChanged();
 
