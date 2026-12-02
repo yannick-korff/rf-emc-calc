@@ -2,160 +2,6 @@ using System.Numerics;
 
 namespace RfCalc.Core;
 
-public enum FilterResponse
-{
-    /// <summary>
-    /// Maximally flat in the passband. The corner frequency is the −3 dB point.
-    /// </summary>
-    Butterworth,
-
-    /// <summary>
-    /// A ripple in the passband for a steeper slope. The corner frequency is the end of the ripple band.
-    /// </summary>
-    Chebyshev,
-}
-
-public enum FilterType
-{
-    LowPass,
-    HighPass,
-    BandPass,
-    BandStop,
-}
-
-public enum ElementPosition
-{
-    Series,
-    Shunt,
-}
-
-/// <summary>
-/// What sits at one position of the ladder: a single inductor or capacitor for low-pass and
-/// high-pass, or an L and a C together for band-pass and band-stop.
-/// </summary>
-public enum BranchKind
-{
-    Inductor,
-    Capacitor,
-
-    /// <summary>
-    /// L and C in series. Its impedance is lowest at the resonance.
-    /// </summary>
-    SeriesResonator,
-
-    /// <summary>
-    /// L and C in parallel. Its impedance is highest at the resonance.
-    /// </summary>
-    ParallelResonator,
-}
-
-/// <summary>
-/// One position of a ladder filter, in series or to ground.
-/// </summary>
-public sealed class LadderBranch
-{
-    public LadderBranch(ElementPosition position, BranchKind kind, double inductanceHenry, double capacitanceFarad)
-    {
-        Position = position;
-        Kind = kind;
-        InductanceHenry = inductanceHenry;
-        CapacitanceFarad = capacitanceFarad;
-    }
-
-    public ElementPosition Position { get; }
-
-    public BranchKind Kind { get; }
-
-    /// <summary>
-    /// The inductance in henry. 0 for a single capacitor.
-    /// </summary>
-    public double InductanceHenry { get; }
-
-    /// <summary>
-    /// The capacitance in farad. 0 for a single inductor.
-    /// </summary>
-    public double CapacitanceFarad { get; }
-
-    public bool HasInductor => Kind != BranchKind.Capacitor;
-
-    public bool HasCapacitor => Kind != BranchKind.Inductor;
-
-    /// <summary>
-    /// The impedance, used for a series branch. A parallel resonator is calculated from its
-    /// admittance, which stays finite at the resonance.
-    /// </summary>
-    public Complex Impedance(double frequencyHz)
-    {
-        return Kind == BranchKind.ParallelResonator
-            ? 1 / Admittance(frequencyHz)
-            : InductorImpedance(frequencyHz) + CapacitorImpedance(frequencyHz);
-    }
-
-    /// <summary>
-    /// The admittance, used for a shunt branch. A series resonator is calculated from its
-    /// impedance, which stays finite at the resonance.
-    /// </summary>
-    public Complex Admittance(double frequencyHz)
-    {
-        if (Kind == BranchKind.SeriesResonator)
-        {
-            return 1 / Impedance(frequencyHz);
-        }
-
-        double angularFrequency = 2 * Math.PI * frequencyHz;
-        Complex inductorAdmittance = HasInductor ? new Complex(0, -1 / (angularFrequency * InductanceHenry)) : 0;
-        Complex capacitorAdmittance = HasCapacitor ? new Complex(0, angularFrequency * CapacitanceFarad) : 0;
-
-        return inductorAdmittance + capacitorAdmittance;
-    }
-
-    private Complex InductorImpedance(double frequencyHz)
-    {
-        return HasInductor ? new Complex(0, 2 * Math.PI * frequencyHz * InductanceHenry) : 0;
-    }
-
-    private Complex CapacitorImpedance(double frequencyHz)
-    {
-        return HasCapacitor ? new Complex(0, -1 / (2 * Math.PI * frequencyHz * CapacitanceFarad)) : 0;
-    }
-}
-
-/// <summary>
-/// What a ladder filter should do. For a low-pass and a high-pass, the frequency is the corner.
-/// For a band-pass and a band-stop, it is the center frequency, and the bandwidth is the width
-/// of the passband or stopband.
-/// </summary>
-public sealed record LadderFilterSpec(
-    FilterResponse Response,
-    FilterType Type,
-    int Order,
-    double FrequencyHz,
-    double BandwidthHz,
-    double ImpedanceOhm,
-    double RippleDb);
-
-/// <summary>
-/// The branches of a ladder filter from the source to the load, and the load resistance it is designed for.
-/// </summary>
-public sealed class LadderFilterDesign
-{
-    public LadderFilterDesign(IReadOnlyList<LadderBranch> branches, double sourceResistanceOhm, double loadResistanceOhm)
-    {
-        Branches = branches;
-        SourceResistanceOhm = sourceResistanceOhm;
-        LoadResistanceOhm = loadResistanceOhm;
-    }
-
-    public IReadOnlyList<LadderBranch> Branches { get; }
-
-    public double SourceResistanceOhm { get; }
-
-    /// <summary>
-    /// Equal to the source resistance, except for a Chebyshev filter of even order.
-    /// </summary>
-    public double LoadResistanceOhm { get; }
-}
-
 /// <summary>
 /// Designs LC ladder filters with Butterworth or Chebyshev response from the normalized
 /// low-pass prototype values g₁ … gₙ, and calculates their attenuation.
@@ -187,6 +33,20 @@ public static class LadderFilter
     public static bool IsBandFilter(FilterType type)
     {
         return type == FilterType.BandPass || type == FilterType.BandStop;
+    }
+
+    /// <summary>
+    /// The edges f₁ and f₂ of the band of a band-pass or band-stop. They lie symmetric to the center f₀
+    /// on a log scale, so f₁ · f₂ = f₀², and they are the bandwidth apart: f₂ − f₁ = B.
+    /// </summary>
+    public static (double LowerHz, double UpperHz) BandEdgesHz(double centerFrequencyHz, double bandwidthHz)
+    {
+        Guard.Positive(centerFrequencyHz);
+        Guard.Positive(bandwidthHz);
+
+        // From f₁ · (f₁ + B) = f₀², the positive solution of the quadratic equation.
+        double lowerHz = Math.Sqrt(bandwidthHz * bandwidthHz / 4 + centerFrequencyHz * centerFrequencyHz) - bandwidthHz / 2;
+        return (lowerHz, lowerHz + bandwidthHz);
     }
 
     /// <summary>

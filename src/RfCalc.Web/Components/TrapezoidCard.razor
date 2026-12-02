@@ -213,7 +213,7 @@
             return null;
         }
 
-        return frequencyMhz * 1e6;
+        return UnitOption.ToSi(frequencyMhz, "MHz", UnitOption.Frequency);
     }
 
     // ---------- Showing the results ----------

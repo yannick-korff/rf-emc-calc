@@ -277,4 +277,15 @@ public class FilterTests
         Assert.Equal(expectedFrequencyHz, peaks[0].FrequencyHz, expectedFrequencyHz * 1e-4);
         Assert.Equal(expectedPeakOhm, peaks[0].ImpedanceOhm, expectedPeakOhm * 1e-3);
     }
+
+    [Fact]
+    public void TheBandEdgesLieSymmetricToTheCenterOnALogScale()
+    {
+        // 100 MHz center and 20 MHz bandwidth: f₁ = √(10² + 100²) − 10 = 90.4988 MHz.
+        (double lowerHz, double upperHz) = LadderFilter.BandEdgesHz(100e6, 20e6);
+
+        Assert.Equal(90.4988e6, lowerHz, 1e2);
+        Assert.Equal(20e6, upperHz - lowerHz, 1e-3);
+        Assert.Equal(100e6 * 100e6, lowerHz * upperHz, 1e10);
+    }
 }

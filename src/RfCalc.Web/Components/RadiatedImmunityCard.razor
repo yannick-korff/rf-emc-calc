@@ -30,8 +30,8 @@
         <label>
             Unit
             <select @bind="gainUnit" @bind:after="Calculate">
-                <option value="@Dbi">@Dbi</option>
-                <option value="@Dbd">@Dbd</option>
+                <option value="@GainUnit.Dbi">@GainUnit.Dbi</option>
+                <option value="@GainUnit.Dbd">@GainUnit.Dbd</option>
             </select>
         </label>
         <label>
@@ -61,8 +61,6 @@
 </section>
 
 @code {
-    private const string Dbi = "dBi";
-    private const string Dbd = "dBd";
 
     // ---------- Inputs ----------
 
@@ -70,7 +68,7 @@
     private string modulationDepthText = "80";
     private string distanceText = "3";
     private string gainText = "6";
-    private string gainUnit = Dbi;
+    private string gainUnit = GainUnit.Dbi;
     private string cableLossText = "0";
     private string marginText = "0";
 
@@ -165,7 +163,7 @@
             return null;
         }
 
-        double gainDbi = gainUnit == Dbd ? AntennaGain.DbdToDbi(gain) : gain;
+        double gainDbi = GainUnit.ToDbi(gain, gainUnit);
 
         return new Inputs(testLevelVoltPerMeter, modulationDepthPercent / 100, distanceMeter, gainDbi, cableLossDb, marginDb);
     }
@@ -220,7 +218,7 @@
         modulationDepthText = values.Get("modulationDepth", modulationDepthText);
         distanceText = values.Get("distance", distanceText);
         gainText = values.Get("gain", gainText);
-        gainUnit = values.GetOneOf("gainUnit", gainUnit, [Dbi, Dbd]);
+        gainUnit = values.GetOneOf("gainUnit", gainUnit, GainUnit.All);
         cableLossText = values.Get("cableLoss", cableLossText);
         marginText = values.Get("margin", marginText);
 

@@ -114,7 +114,9 @@
     /// </param>
     private async Task OpenLinkedCard(string address, bool waitForLayout)
     {
-        (string? cardId, string? inputs) = CardNavigator.ReadAddress(address);
+        // The address comes from the start or from a navigation. NavigationManager.Uri does not see the
+        // addresses that CardNavigator sets itself, so it is only read at these two moments.
+        (string? cardId, string? inputs) = CardLink.Read(address);
 
         if (cardId is null || !cards.TryGetValue(cardId, out DynamicComponent? component))
         {
@@ -155,12 +157,14 @@
     /// </summary>
     private async Task CopyLink(CardEntry entry, bool withInputs)
     {
-        string hash = entry.Id;
+        ShareValues? inputs = null;
 
         if (withInputs && cards[entry.Id].Instance is IShareableCard card)
         {
-            hash += CardNavigator.InputsSeparator + card.SaveInputs().ToText();
+            inputs = card.SaveInputs();
         }
+
+        string hash = CardLink.Hash(entry.Id, inputs);
 
         if (!await Navigator.CopyLinkAsync(hash))
         {

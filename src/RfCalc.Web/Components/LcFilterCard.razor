@@ -355,13 +355,12 @@
 
             frequencyMarkers = [new ChartMarker(spec.FrequencyHz, "f₀")];
 
-            // The band edges f₁ and f₂ lie symmetric to f₀ on the log axis: f₁ · f₂ = f₀² and f₂ − f₁ = B.
-            // For a narrow band, their labels would sit on top of f₀, so they are only shown for wide bands.
+            // For a narrow band, the labels of the band edges would sit on top of f₀, so they are only shown for wide bands.
             if (fractionalBandwidth >= 0.3)
             {
-                double lowerEdgeHz = Math.Sqrt(spec.BandwidthHz * spec.BandwidthHz / 4 + spec.FrequencyHz * spec.FrequencyHz) - spec.BandwidthHz / 2;
+                (double lowerEdgeHz, double upperEdgeHz) = LadderFilter.BandEdgesHz(spec.FrequencyHz, spec.BandwidthHz);
                 frequencyMarkers.Add(new ChartMarker(lowerEdgeHz, "f₁"));
-                frequencyMarkers.Add(new ChartMarker(lowerEdgeHz + spec.BandwidthHz, "f₂"));
+                frequencyMarkers.Add(new ChartMarker(upperEdgeHz, "f₂"));
             }
         }
         else

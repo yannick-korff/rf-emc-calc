@@ -27,8 +27,8 @@
             <label>
                 Unit
                 <select @bind="gainUnit" @bind:after="Calculate">
-                    <option value="@Dbi">@Dbi</option>
-                    <option value="@Dbd">@Dbd</option>
+                    <option value="@GainUnit.Dbi">@GainUnit.Dbi</option>
+                    <option value="@GainUnit.Dbd">@GainUnit.Dbd</option>
                 </select>
             </label>
         }
@@ -71,14 +71,12 @@
         AntennaFactorToGain,
     }
 
-    private const string Dbi = "dBi";
-    private const string Dbd = "dBd";
 
     // ---------- Inputs ----------
 
     private Direction direction = Direction.GainToAntennaFactor;
     private string gainText = "0";
-    private string gainUnit = Dbi;
+    private string gainUnit = GainUnit.Dbi;
     private string antennaFactorText = "15";
     private string frequencyText = "100";
     private string impedanceText = "50";
@@ -159,7 +157,7 @@
             return false;
         }
 
-        frequencyHz = frequencyMhz * 1e6;
+        frequencyHz = UnitOption.ToSi(frequencyMhz, "MHz", UnitOption.Frequency);
         return true;
     }
 
@@ -172,7 +170,7 @@
             return false;
         }
 
-        gainDbi = gainUnit == Dbd ? AntennaGain.DbdToDbi(gain) : gain;
+        gainDbi = GainUnit.ToDbi(gain, gainUnit);
         return true;
     }
 
@@ -190,8 +188,8 @@
         antennaFactorRows.Add(ResultRow.InDecibel(antennaFactorDb, "dB/m", isHighlighted: isAntennaFactorSearched));
         antennaFactorRows.Add(ResultRow.Linear(Decibel.ToAmplitudeRatio(antennaFactorDb), "1/m"));
 
-        gainRows.Add(ResultRow.InDecibel(gainDbi, Dbi, isHighlighted: isGainSearched));
-        gainRows.Add(ResultRow.InDecibel(AntennaGain.DbiToDbd(gainDbi), Dbd));
+        gainRows.Add(ResultRow.InDecibel(gainDbi, GainUnit.Dbi, isHighlighted: isGainSearched));
+        gainRows.Add(ResultRow.InDecibel(AntennaGain.DbiToDbd(gainDbi), GainUnit.Dbd));
         gainRows.Add(ResultRow.Linear(Decibel.ToPowerRatio(gainDbi), "linear"));
 
         double wavelength = Wavelength.InFreeSpace(frequencyHz);
@@ -223,7 +221,7 @@
     {
         direction = values.GetEnum("direction", direction);
         gainText = values.Get("gain", gainText);
-        gainUnit = values.GetOneOf("gainUnit", gainUnit, [Dbi, Dbd]);
+        gainUnit = values.GetOneOf("gainUnit", gainUnit, GainUnit.All);
         antennaFactorText = values.Get("antennaFactor", antennaFactorText);
         frequencyText = values.Get("frequency", frequencyText);
         impedanceText = values.Get("impedance", impedanceText);

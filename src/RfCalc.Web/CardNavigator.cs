@@ -16,11 +16,6 @@ namespace RfCalc.Web;
 /// </remarks>
 public sealed class CardNavigator(IJSRuntime js, NavigationManager navigation)
 {
-    /// <summary>
-    /// In a shared link, the inputs follow the card ID after a "?": …/#lc-filter?type=BandPass&amp;order=3.
-    /// </summary>
-    public const char InputsSeparator = '?';
-
     private const string PinsStorageKey = "rf-emc-calc.pinned";
 
     private readonly HashSet<string> pinnedIds = [];
@@ -127,30 +122,6 @@ public sealed class CardNavigator(IJSRuntime js, NavigationManager navigation)
     }
 
     // ---------- Address and links ----------
-
-    /// <summary>
-    /// Reads the card and the shared inputs from an address, for example
-    /// …/#lc-filter?type=BandPass gives ("lc-filter", "type=BandPass").
-    /// </summary>
-    /// <remarks>
-    /// The address comes from the caller: NavigationManager.Uri is only up to date at the start and after
-    /// a navigation, because the address set by <see cref="SetAddressAsync"/> does not reach it.
-    /// </remarks>
-    public static (string? CardId, string? Inputs) ReadAddress(string address)
-    {
-        int hashIndex = address.IndexOf('#');
-
-        if (hashIndex < 0)
-        {
-            return (null, null);
-        }
-
-        string[] parts = address[(hashIndex + 1)..].Split(InputsSeparator, 2);
-        string cardId = Uri.UnescapeDataString(parts[0]);
-        string? inputs = parts.Length == 2 ? parts[1] : null;
-
-        return (cardId, inputs);
-    }
 
     /// <summary>
     /// Copies a link like …/#lc-filter or …/#lc-filter?type=BandPass and puts it into the address.

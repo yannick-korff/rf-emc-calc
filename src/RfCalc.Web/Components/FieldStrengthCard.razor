@@ -62,8 +62,8 @@
         <label>
             Unit
             <select @bind="gainUnit" @bind:after="Calculate">
-                <option value="@Dbi">@Dbi</option>
-                <option value="@Dbd">@Dbd</option>
+                <option value="@GainUnit.Dbi">@GainUnit.Dbi</option>
+                <option value="@GainUnit.Dbd">@GainUnit.Dbd</option>
             </select>
         </label>
         <label>
@@ -101,8 +101,6 @@
 
     private const string VoltPerMeter = "V/m";
     private const string DecibelMicrovoltPerMeter = "dBµV/m";
-    private const string Dbi = "dBi";
-    private const string Dbd = "dBd";
 
     private static readonly LevelUnit[] PowerUnits =
         LevelUnit.All.Where(unit => unit.Quantity == Quantity.Power).ToArray();
@@ -116,7 +114,7 @@
     private string fieldUnit = VoltPerMeter;
     private string cableLossText = "0";
     private string gainText = "6";
-    private string gainUnit = Dbi;
+    private string gainUnit = GainUnit.Dbi;
     private string distanceText = "3";
     private string frequencyText = "";
 
@@ -206,7 +204,7 @@
             return false;
         }
 
-        gainDbi = gainUnit == Dbd ? AntennaGain.DbdToDbi(gain) : gain;
+        gainDbi = GainUnit.ToDbi(gain, gainUnit);
         return true;
     }
 
@@ -298,7 +296,7 @@
             return;
         }
 
-        double frequencyHz = frequencyMhz * 1e6;
+        double frequencyHz = UnitOption.ToSi(frequencyMhz, "MHz", UnitOption.Frequency);
         double wavelength = Wavelength.InFreeSpace(frequencyHz);
 
         switch (FarField.GetFieldRegion(distanceMeter, frequencyHz))
@@ -354,7 +352,7 @@
         fieldUnit = values.GetOneOf("fieldUnit", fieldUnit, [VoltPerMeter, DecibelMicrovoltPerMeter]);
         cableLossText = values.Get("cableLoss", cableLossText);
         gainText = values.Get("gain", gainText);
-        gainUnit = values.GetOneOf("gainUnit", gainUnit, [Dbi, Dbd]);
+        gainUnit = values.GetOneOf("gainUnit", gainUnit, GainUnit.All);
         distanceText = values.Get("distance", distanceText);
         frequencyText = values.Get("frequency", frequencyText);
 
