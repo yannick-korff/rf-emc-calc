@@ -8,7 +8,7 @@ In the following, the available calculators, the formulas used and the structure
 
 ## Calculators
 
-The following table gives an overview of the seventeen calculators.
+The following table gives an overview of the nineteen calculators.
 
 | Calculator | Description |
 |---|---|
@@ -16,6 +16,7 @@ The following table gives an overview of the seventeen calculators.
 | dB ↔ ratio | Converts between dB and the linear ratio for power and for voltage, also in percent. |
 | dB level sum | Adds two levels in dB, uncorrelated and coherent, or takes the noise floor out of a reading. |
 | Wavelength and frequency | Converts between frequency and wavelength in free space or in a cable. λ, λ/2 and λ/4 are shown. For a given length, the propagation delay is shown as well. |
+| Coax impedance | Calculates the characteristic impedance of a coaxial line from its diameters and the dielectric, or the outer diameter for a target impedance, with C', L' and the delay per meter. |
 | Reactance and resonance | Calculates the reactance of an inductor and a capacitor, of both in series and their resonance frequency, for example for a decoupling capacitor with its ESL. A chart shows the impedance over the frequency. |
 | Rise time ↔ bandwidth | Converts between the 10–90 % rise time and the 3 dB bandwidth, for example to check whether an oscilloscope is fast enough. |
 | Field strength and transmit power | Calculates the field strength from the transmit power, the cable loss, the antenna gain and the distance. The reverse direction gives the power that is needed for a target field strength. |
@@ -28,6 +29,7 @@ The following table gives an overview of the seventeen calculators.
 | Antenna factor ↔ gain | Converts between the antenna factor and the antenna gain at a given frequency and impedance. |
 | VSWR ↔ return loss | Calculates VSWR, return loss, reflection coefficient and mismatch loss from one of these values or from the complex load impedance. A Smith chart shows the VSWR circle and the load. |
 | L matching network | Calculates the series and shunt elements that match a load R + jX to the source, usually 50 Ω. A Smith chart shows the path of each solution from the load into the center. |
+| Attenuator pad | Calculates the resistors of a π or T attenuator for a given attenuation and impedance, and how much the nearest E24 or E96 values deviate. |
 | Trapezoid spectrum | Shows the spectrum of a clock or PWM signal with its envelope and harmonics, calculated from amplitude, frequency, duty cycle and rise time. |
 
 All results can be copied with a click. A decimal comma is accepted as well as a decimal point.
@@ -88,6 +90,18 @@ In a cable, the wave is slower than in free space by the velocity factor $`\math
 ```
 
 The wave needs the time $`t = l / (\mathrm{VF} \cdot c_0)`$ for the length $`l`$, so 1 m of cable with a solid PE dielectric takes about 5 ns instead of 3.34 ns in free space.
+
+### Coax impedance
+
+The characteristic impedance of a coaxial line only depends on the ratio of the inner diameter $`D`$ of the outer conductor to the diameter $`d`$ of the inner conductor and on the dielectric:
+
+```math
+Z_0 = \frac{60\,\Omega}{\sqrt{\varepsilon_r}} \ln \frac{D}{d}, \qquad
+C' = \frac{\sqrt{\varepsilon_r}}{c_0 \, Z_0}, \qquad
+L' = \frac{Z_0 \sqrt{\varepsilon_r}}{c_0}
+```
+
+For 50 Ω, the ratio $`D/d`$ is about 2.3 with air and 3.5 with solid PE. Such a cable has about 100 pF/m and 250 nH/m.
 
 ### Reactance and resonance
 
@@ -236,6 +250,18 @@ B = \pm \frac{\sqrt{(Z_0 - R_L) / R_L}}{Z_0}
 ```
 
 A positive $`X`$ is an inductor and a negative $`X`$ a capacitor. For $`B`$, it is the other way round. The formulas follow Pozar, Microwave Engineering, chapter 5.1.
+
+### Attenuator pad
+
+A resistive attenuator with three resistors lowers the signal by $`A`$ in dB and stays matched to $`Z_0`$ on both sides. With the voltage ratio $`K = 10^{A/20}`$:
+
+```math
+\pi:\; R_s = Z_0 \frac{K^2 - 1}{2K}, \quad R_p = Z_0 \frac{K + 1}{K - 1}
+\qquad\qquad
+\mathrm{T}:\; R_s = Z_0 \frac{K - 1}{K + 1}, \quad R_p = Z_0 \frac{2K}{K^2 - 1}
+```
+
+For 10 dB at 50 Ω, the π pad has 71.2 Ω in series and 96.2 Ω to ground on each side. With standard resistor values, the attenuation and the input impedance deviate a little, which the calculator shows.
 
 ### Trapezoid spectrum
 

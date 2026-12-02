@@ -1,0 +1,144 @@
+<section class="card">
+    <h2>Attenuator pad</h2>
+    <p class="hint">
+        Three resistors that lower the signal by a fixed amount and stay matched to Z₀ on both sides.
+        The standard values show how much the real pad deviates from the exact one.
+    </p>
+
+    <div class="input-row">
+        <label>
+            Attenuation (dB)
+            <input inputmode="decimal" @bind="attenuationText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            Impedance (Ω)
+            <input inputmode="decimal" list="impedance-presets" @bind="impedanceText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+    </div>
+
+    <div class="input-row">
+        <label>
+            Form
+            <select @bind="topology" @bind:after="Calculate">
+                <option value="@PadTopology.Pi">π pad</option>
+                <option value="@PadTopology.Tee">T pad</option>
+            </select>
+        </label>
+        <label>
+            Standard values
+            <select @bind="series" @bind:after="Calculate">
+                <option value="@ESeries.E24">E24 (5 %)</option>
+                <option value="@ESeries.E96">E96 (1 %)</option>
+            </select>
+        </label>
+    </div>
+
+    <pre class="schematic">@(topology == PadTopology.Pi ? PiSchematic : TeeSchematic)</pre>
+
+    <p class="message">@errorMessage</p>
+
+    @if (errorMessage is null)
+    {
+        <div class="result-groups">
+            <ResultGroup Title="Exact" Rows="exactRows" />
+            <ResultGroup Title="@($"With {series} values")" Rows="standardRows" />
+        </div>
+    }
+</section>
+
+@code {
+    private const string PiSchematic =
+        """
+        in ──┬──[ Rs ]──┬── out
+            [Rp]       [Rp]
+             ┴          ┴
+        """;
+
+    private const string TeeSchematic =
+        """
+        in ──[ Rs ]──┬──[ Rs ]── out
+                    [Rp]
+                     ┴
+        """;
+
+    // ---------- Inputs ----------
+
+    private string attenuationText = "10";
+    private string impedanceText = "50";
+    private PadTopology topology = PadTopology.Pi;
+    private ESeries series = ESeries.E24;
+
+    // ---------- Results ----------
+
+    private List<ResultRow> exactRows = [];
+    private List<ResultRow> standardRows = [];
+    private string? errorMessage;
+
+    protected override void OnInitialized()
+    {
+        Calculate();
+    }
+
+    private void Calculate()
+    {
+        exactRows = [];
+        standardRows = [];
+        errorMessage = null;
+
+        if (!NumberFormatting.TryParsePositive(attenuationText, out double attenuationDb))
+        {
+            errorMessage = "The attenuation must be a number greater than 0 dB.";
+            return;
+        }
+
+        if (!NumberFormatting.TryParsePositive(impedanceText, out double impedanceOhm))
+        {
+            errorMessage = "The impedance must be a number greater than zero.";
+            return;
+        }
+
+        try
+        {
+            PadResistors exact = AttenuatorPad.Design(topology, attenuationDb, impedanceOhm);
+            var standard = new PadResistors(
+                topology,
+                StandardResistor.Nearest(exact.SeriesOhm, series),
+                StandardResistor.Nearest(exact.ShuntOhm, series));
+
+            AddResistorRows(exactRows, exact);
+            AddResistorRows(standardRows, standard);
+            AddCheckRows(standard, impedanceOhm);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            // Happens for extreme inputs like 1000 dB, where the resistors get infinite.
+            exactRows = [];
+            standardRows = [];
+            errorMessage = "The inputs are outside the range that can be calculated.";
+        }
+    }
+
+    /// <summary>
+    /// A π pad has one series and two shunt resistors, a T pad two series and one shunt resistor.
+    /// </summary>
+    private static void AddResistorRows(List<ResultRow> rows, PadResistors resistors)
+    {
+        bool isPi = resistors.Topology == PadTopology.Pi;
+
+        rows.Add(ResultRow.WithPrefix(resistors.SeriesOhm, "Ω", isPi ? "Rs" : "Rs (2×)"));
+        rows.Add(ResultRow.WithPrefix(resistors.ShuntOhm, "Ω", isPi ? "Rp (2×)" : "Rp"));
+    }
+
+    /// <summary>
+    /// With standard values, the pad is no longer exact. These rows show how far it is off.
+    /// </summary>
+    private void AddCheckRows(PadResistors standard, double impedanceOhm)
+    {
+        double inputImpedance = AttenuatorPad.InputImpedanceOhm(standard, impedanceOhm);
+        double returnLoss = ReflectionCoefficient.FromLoadImpedance(inputImpedance, 0, impedanceOhm).ReturnLossDb;
+
+        standardRows.Add(ResultRow.InDecibel(AttenuatorPad.InsertionLossDb(standard, impedanceOhm), "dB", "Attenuation", isHighlighted: true));
+        standardRows.Add(ResultRow.WithPrefix(inputImpedance, "Ω", "Input Z"));
+        standardRows.Add(ResultRow.InDecibel(returnLoss, "dB", "Return loss"));
+    }
+}

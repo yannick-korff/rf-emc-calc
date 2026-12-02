@@ -229,6 +229,13 @@ select:focus {
     overflow-wrap: anywhere;
 }
 
+/* A small circuit drawn with characters, for example an attenuator pad. */
+.schematic {
+    margin: 4px 0 8px;
+    font: 0.8rem/1.25 var(--mono);
+    color: var(--muted);
+}
+
 /* ---------- Result tables ---------- */
 
 .result-groups {

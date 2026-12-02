@@ -1,0 +1,168 @@
+<section class="card">
+    <h2>Coax impedance</h2>
+    <p class="hint">
+        Z₀ = 60 Ω / √εr · ln(D/d), with the inner conductor diameter d and the inner diameter D of the outer conductor.
+        Only the ratio counts, so both diameters just need the same unit. Real cables deviate a little,
+        for example because of stranded conductors and foam dielectrics.
+    </p>
+
+    <div class="input-row">
+        <label>
+            Direction
+            <select @bind="direction" @bind:after="Calculate">
+                <option value="@Direction.GeometryToImpedance">Diameters → Z₀</option>
+                <option value="@Direction.ImpedanceToGeometry">Z₀ → outer diameter</option>
+            </select>
+        </label>
+        <label>
+            Dielectric εr
+            <input inputmode="decimal" list="dielectric-presets" @bind="permittivityText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+    </div>
+
+    <datalist id="dielectric-presets">
+        <option value="1">Air</option>
+        <option value="1.4">Foam PE</option>
+        <option value="2.1">PTFE</option>
+        <option value="2.25">Solid PE</option>
+    </datalist>
+
+    <div class="input-row">
+        <label>
+            Inner d (mm)
+            <input inputmode="decimal" @bind="innerDiameterText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+
+        @if (direction == Direction.GeometryToImpedance)
+        {
+            <label>
+                Outer D (mm)
+                <input inputmode="decimal" @bind="outerDiameterText" @bind:event="oninput" @bind:after="Calculate" />
+            </label>
+        }
+        else
+        {
+            <label>
+                Target Z₀ (Ω)
+                <input inputmode="decimal" list="impedance-presets" @bind="targetImpedanceText" @bind:event="oninput" @bind:after="Calculate" />
+            </label>
+        }
+    </div>
+
+    <p class="message">@errorMessage</p>
+
+    @if (errorMessage is null)
+    {
+        <div class="result-groups">
+            <ResultGroup Title="Line" Rows="lineRows" />
+            <ResultGroup Title="Per meter" Rows="perMeterRows" />
+        </div>
+    }
+</section>
+
+@code {
+    private enum Direction
+    {
+        GeometryToImpedance,
+        ImpedanceToGeometry,
+    }
+
+    // ---------- Inputs ----------
+
+    private Direction direction = Direction.GeometryToImpedance;
+    private string permittivityText = "2.25";
+    private string innerDiameterText = "1";
+    private string outerDiameterText = "3.5";
+    private string targetImpedanceText = "50";
+
+    // ---------- Results ----------
+
+    private List<ResultRow> lineRows = [];
+    private List<ResultRow> perMeterRows = [];
+    private string? errorMessage;
+
+    protected override void OnInitialized()
+    {
+        Calculate();
+    }
+
+    private void Calculate()
+    {
+        lineRows = [];
+        perMeterRows = [];
+        errorMessage = null;
+
+        if (!NumberFormatting.TryParse(permittivityText, out double permittivity)
+            || !VelocityFactor.IsValidRelativePermittivity(permittivity))
+        {
+            errorMessage = "The permittivity εr must be a number of at least 1. Air is 1, solid PE 2.25.";
+            return;
+        }
+
+        if (!NumberFormatting.TryParsePositive(innerDiameterText, out double innerDiameter))
+        {
+            errorMessage = "The inner diameter must be a number greater than zero.";
+            return;
+        }
+
+        if (direction == Direction.GeometryToImpedance)
+        {
+            CalculateImpedance(innerDiameter, permittivity);
+        }
+        else
+        {
+            CalculateOuterDiameter(innerDiameter, permittivity);
+        }
+    }
+
+    private void CalculateImpedance(double innerDiameter, double permittivity)
+    {
+        if (!NumberFormatting.TryParse(outerDiameterText, out double outerDiameter)
+            || !CoaxialLine.IsValidGeometry(innerDiameter, outerDiameter))
+        {
+            errorMessage = "The outer diameter must be a number larger than the inner diameter.";
+            return;
+        }
+
+        double impedanceOhm = CoaxialLine.CharacteristicImpedanceOhm(innerDiameter, outerDiameter, permittivity);
+
+        lineRows.Add(ResultRow.WithPrefix(impedanceOhm, "Ω", "Z₀", isHighlighted: true));
+        lineRows.Add(ResultRow.Linear(outerDiameter / innerDiameter, "", "D/d"));
+        ShowPerMeter(impedanceOhm, permittivity);
+    }
+
+    private void CalculateOuterDiameter(double innerDiameter, double permittivity)
+    {
+        if (!NumberFormatting.TryParsePositive(targetImpedanceText, out double impedanceOhm))
+        {
+            errorMessage = "The target impedance must be a number greater than zero.";
+            return;
+        }
+
+        double ratio = CoaxialLine.DiameterRatio(impedanceOhm, permittivity);
+
+        // A high impedance with a high εr needs a ratio that no longer fits into a double.
+        if (!double.IsFinite(ratio))
+        {
+            errorMessage = "The inputs are outside the range that can be calculated.";
+            return;
+        }
+
+        lineRows.Add(ResultRow.Linear(innerDiameter * ratio, "mm", "Outer D", isHighlighted: true));
+        lineRows.Add(ResultRow.Linear(ratio, "", "D/d"));
+        ShowPerMeter(impedanceOhm, permittivity);
+    }
+
+    /// <summary>
+    /// The line constants per meter, which only depend on Z₀ and εr.
+    /// </summary>
+    private void ShowPerMeter(double impedanceOhm, double permittivity)
+    {
+        double velocityFactor = VelocityFactor.FromRelativePermittivity(permittivity);
+
+        perMeterRows.Add(ResultRow.WithPrefix(CoaxialLine.CapacitancePerMeterFarad(impedanceOhm, permittivity), "F/m", "C'"));
+        perMeterRows.Add(ResultRow.WithPrefix(CoaxialLine.InductancePerMeterHenry(impedanceOhm, permittivity), "H/m", "L'"));
+        perMeterRows.Add(ResultRow.WithPrefix(PropagationDelay.InCable(1, velocityFactor), "s/m", "Delay"));
+        perMeterRows.Add(ResultRow.Linear(velocityFactor, "", "VF"));
+    }
+}
