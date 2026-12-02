@@ -4,8 +4,9 @@
  * which also holds its link and pin buttons, so the slots are the items of the grid.
  *
  * The grid in app.css gets rows of 2 px, and every card spans as many rows as it is high.
- * The cards keep their order from left to right, and a card stays in its column when its
- * height changes, for example when results appear. Without JavaScript, the normal grid is used.
+ * The browser places each card into the column that ends highest, in the order of the page.
+ * So when a card changes its height, for example when its results disappear during typing,
+ * the cards after it can move to another column. Without JavaScript, the normal grid is used.
  *
  * With only one column, for example on a phone, masonry is switched off. The cards are below
  * each other anyway, and browsers limit the number of grid rows (Firefox to 10 000). A long page
