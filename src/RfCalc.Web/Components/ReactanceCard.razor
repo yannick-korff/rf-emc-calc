@@ -3,7 +3,7 @@
     <p class="hint">
         X_L = 2π·f·L and X_C = 1/(2π·f·C). A real capacitor has a small series inductance (ESL),
         so above its resonance it acts as an inductor. Enter the ESL as L to see up to which frequency it decouples.
-        Fields can be left empty.
+        Fields can be left empty. L = 0 is an ideal capacitor, C = 0 an open circuit.
     </p>
 
     <div class="input-row">
@@ -97,9 +97,11 @@
     {
         ClearResults();
 
-        if (!TryReadOptional(frequencyText, frequencyUnit, UnitOption.Frequency, "frequency", out double? frequencyHz)
-            || !TryReadOptional(inductanceText, inductanceUnit, UnitOption.Inductance, "inductance", out double? inductanceHenry)
-            || !TryReadOptional(capacitanceText, capacitanceUnit, UnitOption.Capacitance, "capacitance", out double? capacitanceFarad))
+        // L = 0 and C = 0 are useful limits: an ideal capacitor without ESL and an open circuit.
+        // A frequency of 0 is not, so it must be greater than zero.
+        if (!TryReadOptional(frequencyText, frequencyUnit, UnitOption.Frequency, "frequency", allowsZero: false, out double? frequencyHz)
+            || !TryReadOptional(inductanceText, inductanceUnit, UnitOption.Inductance, "inductance", allowsZero: true, out double? inductanceHenry)
+            || !TryReadOptional(capacitanceText, capacitanceUnit, UnitOption.Capacitance, "capacitance", allowsZero: true, out double? capacitanceFarad))
         {
             return;
         }
@@ -111,7 +113,7 @@
         }
         catch (ArgumentOutOfRangeException)
         {
-            // Happens for extreme inputs like 1e-300 pF, where a reactance gets infinite.
+            // Happens for extreme inputs like 1e308 µF, which become infinity in farad.
             ClearResults();
             errorMessage = "The inputs are outside the range that can be calculated.";
             return;
@@ -129,7 +131,7 @@
     /// Reads an optional input in the selected unit. An empty field gives null.
     /// An invalid value sets an error message and returns false.
     /// </summary>
-    private bool TryReadOptional(string text, string unit, UnitOption[] units, string name, out double? siValue)
+    private bool TryReadOptional(string text, string unit, UnitOption[] units, string name, bool allowsZero, out double? siValue)
     {
         siValue = null;
 
@@ -138,9 +140,13 @@
             return true;
         }
 
-        if (!NumberFormatting.TryParsePositive(text, out double value))
+        bool isValid = NumberFormatting.TryParse(text, out double value)
+            && (allowsZero ? value >= 0 : value > 0);
+
+        if (!isValid)
         {
-            errorMessage = $"The {name} must be a number greater than zero, or empty.";
+            string limit = allowsZero ? "of at least zero" : "greater than zero";
+            errorMessage = $"The {name} must be a number {limit}, or empty.";
             return false;
         }
 
@@ -189,7 +195,10 @@
         if (inductanceHenry.HasValue && capacitanceFarad.HasValue)
         {
             double resonanceHz = Reactance.ResonanceFrequency(inductanceHenry.Value, capacitanceFarad.Value);
-            resonanceRows.Add(ResultRow.WithPrefix(resonanceHz, "Hz", "f₀", isHighlighted: true));
+
+            // With L = 0 or C = 0, there is no resonance at any finite frequency.
+            string label = double.IsPositiveInfinity(resonanceHz) ? "f₀ (none)" : "f₀";
+            resonanceRows.Add(ResultRow.WithPrefix(resonanceHz, "Hz", label, isHighlighted: true));
         }
     }
 

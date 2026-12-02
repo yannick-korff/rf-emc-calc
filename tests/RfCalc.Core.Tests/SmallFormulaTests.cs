@@ -32,9 +32,26 @@ public class SmallFormulaTests
     }
 
     [Fact]
-    public void ZeroCapacitanceIsRejected()
+    public void AnIdealCapacitorWithoutEslHasNoResonance()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => Reactance.OfCapacitor(100e6, 0));
+        Assert.Equal(0, Reactance.OfInductor(100e6, 0), 1e-12);
+        Assert.Equal(Reactance.OfCapacitor(100e6, 100e-9), Reactance.OfSeriesCircuit(100e6, 0, 100e-9), 1e-12);
+        Assert.True(double.IsPositiveInfinity(Reactance.ResonanceFrequency(0, 100e-9)));
+    }
+
+    [Fact]
+    public void ZeroCapacitanceIsAnOpenCircuit()
+    {
+        Assert.True(double.IsPositiveInfinity(Reactance.OfCapacitor(100e6, 0)));
+        Assert.True(double.IsPositiveInfinity(Reactance.OfSeriesCircuit(100e6, 1e-9, 0)));
+        Assert.True(double.IsPositiveInfinity(Reactance.ResonanceFrequency(1e-9, 0)));
+    }
+
+    [Fact]
+    public void NegativeValuesAreRejected()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => Reactance.OfCapacitor(100e6, -1e-9));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Reactance.OfInductor(100e6, -1e-9));
     }
 
     // ---------- Rise time and bandwidth ----------

@@ -11,21 +11,33 @@ namespace RfCalc.Core;
 /// A real capacitor has a small series inductance (ESL), for example from its leads.
 /// Above its self-resonance, it acts as an inductor, which is why a decoupling capacitor
 /// only works up to a certain frequency.
+///
+/// L = 0 and C = 0 are allowed, because both are useful limits: L = 0 stands for an ideal
+/// capacitor without ESL, and C = 0 stands for an open circuit. Their results are infinite
+/// in some cases, which is returned as infinity.
 /// </remarks>
 public static class Reactance
 {
     public static double OfInductor(double frequencyHz, double inductanceHenry)
     {
         Guard.Positive(frequencyHz);
-        Guard.Positive(inductanceHenry);
+        Guard.NotNegative(inductanceHenry);
 
         return 2 * Math.PI * frequencyHz * inductanceHenry;
     }
 
+    /// <summary>
+    /// For C = 0, the capacitor is an open circuit, so its reactance is infinite.
+    /// </summary>
     public static double OfCapacitor(double frequencyHz, double capacitanceFarad)
     {
         Guard.Positive(frequencyHz);
-        Guard.Positive(capacitanceFarad);
+        Guard.NotNegative(capacitanceFarad);
+
+        if (capacitanceFarad == 0)
+        {
+            return double.PositiveInfinity;
+        }
 
         return 1 / (2 * Math.PI * frequencyHz * capacitanceFarad);
     }
@@ -39,10 +51,19 @@ public static class Reactance
         return Math.Abs(OfInductor(frequencyHz, inductanceHenry) - OfCapacitor(frequencyHz, capacitanceFarad));
     }
 
+    /// <summary>
+    /// Without inductance or without capacitance, there is no resonance at any finite frequency,
+    /// so infinity is returned.
+    /// </summary>
     public static double ResonanceFrequency(double inductanceHenry, double capacitanceFarad)
     {
-        Guard.Positive(inductanceHenry);
-        Guard.Positive(capacitanceFarad);
+        Guard.NotNegative(inductanceHenry);
+        Guard.NotNegative(capacitanceFarad);
+
+        if (inductanceHenry == 0 || capacitanceFarad == 0)
+        {
+            return double.PositiveInfinity;
+        }
 
         return 1 / (2 * Math.PI * Math.Sqrt(inductanceHenry * capacitanceFarad));
     }

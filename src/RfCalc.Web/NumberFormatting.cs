@@ -85,6 +85,12 @@ public static class NumberFormatting
     /// </summary>
     public static (string Value, string Unit) FormatWithPrefix(double value, string baseUnit)
     {
+        // Zero and infinity have no fitting prefix, so they are shown in the base unit ("0 Ω", "∞ Hz").
+        if (value == 0)
+        {
+            return ("0", baseUnit);
+        }
+
         if (double.IsPositiveInfinity(value))
         {
             return ("∞", baseUnit);
