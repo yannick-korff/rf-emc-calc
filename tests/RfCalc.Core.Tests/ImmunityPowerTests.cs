@@ -2,13 +2,15 @@ using RfCalc.Core;
 
 namespace RfCalc.Core.Tests;
 
-public class ImmunityTestPowerTests
+public class ImmunityPowerTests
 {
+    // ---------- Radiated immunity ----------
+
     [Fact]
     public void TenVoltPerMeterAtThreeMeterWithSixDbiNeedAboutSevenPointFiveWattCarrier()
     {
         // P = (E · d)² / (30 · G) = (10 · 3)² / (30 · 3.981) = 7.536 W
-        var power = ImmunityTestPower.ForTestLevel(10, 0.8, 0, 6, 3, 0);
+        var power = RadiatedImmunityPower.ForTestLevel(10, 0.8, 0, 6, 3, 0);
 
         Assert.Equal(7.536, power.CarrierPowerWatt, 1e-3);
     }
@@ -16,7 +18,7 @@ public class ImmunityTestPowerTests
     [Fact]
     public void EightyPercentAmMultipliesTheCarrierPowerByTheKnownFactors()
     {
-        var power = ImmunityTestPower.ForTestLevel(10, 0.8, 0, 6, 3, 0);
+        var power = RadiatedImmunityPower.ForTestLevel(10, 0.8, 0, 6, 3, 0);
 
         Assert.Equal(3.24, power.PeakEnvelopePowerWatt / power.CarrierPowerWatt, 1e-12);
         Assert.Equal(1.32, power.AveragePowerWatt / power.CarrierPowerWatt, 1e-12);
@@ -26,8 +28,8 @@ public class ImmunityTestPowerTests
     [Fact]
     public void TheMarginAndTheCableLossAreAddedInDecibel()
     {
-        var withoutLosses = ImmunityTestPower.ForTestLevel(10, 0.8, 0, 6, 3, 0);
-        var withLosses = ImmunityTestPower.ForTestLevel(10, 0.8, 2, 6, 3, 3);
+        var withoutLosses = RadiatedImmunityPower.ForTestLevel(10, 0.8, 0, 6, 3, 0);
+        var withLosses = RadiatedImmunityPower.ForTestLevel(10, 0.8, 2, 6, 3, 3);
 
         double carrierRatioDb = Decibel.FromPowerRatio(withLosses.CarrierPowerWatt / withoutLosses.CarrierPowerWatt);
         double requiredRatioDb = Decibel.FromPowerRatio(withLosses.RequiredAmplifierPowerWatt / withoutLosses.PeakEnvelopePowerWatt);
@@ -39,7 +41,7 @@ public class ImmunityTestPowerTests
     [Fact]
     public void WithoutModulationAllPowersAreTheCarrierPower()
     {
-        var power = ImmunityTestPower.ForTestLevel(3, 0, 1, 0, 1, 0);
+        var power = RadiatedImmunityPower.ForTestLevel(3, 0, 1, 0, 1, 0);
 
         Assert.Equal(power.CarrierPowerWatt, power.PeakEnvelopePowerWatt, 1e-12);
         Assert.Equal(power.CarrierPowerWatt, power.AveragePowerWatt, 1e-12);
@@ -51,6 +53,28 @@ public class ImmunityTestPowerTests
     [InlineData(-0.1)]
     public void InvalidModulationDepthsAreRejected(double modulationDepth)
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => ImmunityTestPower.ForTestLevel(10, modulationDepth, 0, 6, 3, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => RadiatedImmunityPower.ForTestLevel(10, modulationDepth, 0, 6, 3, 0));
+    }
+
+    // ---------- Conducted immunity ----------
+
+    [Fact]
+    public void TenVoltWithASixDecibelAttenuatorNeedsAboutTwoWattCarrier()
+    {
+        var power = ConductedImmunityPower.ForTestLevel(10, 0.8, 6, 0);
+
+        // (10 V / 2)² / 50 Ω = 0.5 W behind the attenuator, times 3.98 for 6 dB
+        Assert.Equal(1.9905, power.CarrierPowerWatt, 1e-4);
+        Assert.Equal(6.4493, power.PeakEnvelopePowerWatt, 1e-4);
+        Assert.Equal(5, power.EutVoltageVolt, 1e-12);
+        Assert.Equal(10.0 / 6, power.CalibrationVoltageVolt, 1e-12);
+    }
+
+    [Fact]
+    public void TheMarginIsAddedToThePeakEnvelopePower()
+    {
+        var power = ConductedImmunityPower.ForTestLevel(3, 0.8, 6, 3);
+
+        Assert.Equal(3, Decibel.FromPowerRatio(power.RequiredAmplifierPowerWatt / power.PeakEnvelopePowerWatt), 1e-9);
     }
 }

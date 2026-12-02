@@ -1,0 +1,119 @@
+<section class="card">
+    <h2>dB level sum</h2>
+    <p class="hint">
+        Levels in dB cannot be added directly. Uncorrelated signals like noise add their powers,
+        so 0 dBm + 0 dBm = 3 dBm. Both levels must be in the same unit, for example dBm or dBµV.
+    </p>
+
+    <div class="input-row">
+        <label>
+            Operation
+            <select @bind="operation" @bind:after="Calculate">
+                <option value="@Operation.Add">Add two levels</option>
+                <option value="@Operation.SubtractNoise">Take noise out of a reading</option>
+            </select>
+        </label>
+    </div>
+
+    <div class="input-row">
+        <label>
+            @(operation == Operation.Add ? "Level A (dB)" : "Reading (dB)")
+            <input inputmode="decimal" @bind="firstText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            @(operation == Operation.Add ? "Level B (dB)" : "Noise floor (dB)")
+            <input inputmode="decimal" @bind="secondText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+    </div>
+
+    <p class="message">@errorMessage</p>
+
+    @if (errorMessage is null)
+    {
+        <div class="result-groups">
+            <ResultGroup Title="Result" Rows="resultRows" />
+        </div>
+    }
+</section>
+
+@code {
+    private enum Operation
+    {
+        Add,
+        SubtractNoise,
+    }
+
+    // ---------- Inputs ----------
+
+    private Operation operation = Operation.Add;
+
+    // The example works for both operations: the first level is above the second,
+    // so it can also be read as a reading 6 dB above the noise floor.
+    private string firstText = "40";
+    private string secondText = "34";
+
+    // ---------- Results ----------
+
+    private List<ResultRow> resultRows = [];
+    private string? errorMessage;
+
+    protected override void OnInitialized()
+    {
+        Calculate();
+    }
+
+    private void Calculate()
+    {
+        resultRows = [];
+        errorMessage = null;
+
+        if (!NumberFormatting.TryParse(firstText, out double firstDb)
+            || !NumberFormatting.TryParse(secondText, out double secondDb))
+        {
+            errorMessage = "Both levels must be numbers in dB.";
+            return;
+        }
+
+        if (operation == Operation.Add)
+        {
+            ShowSum(firstDb, secondDb);
+        }
+        else
+        {
+            ShowSignalWithoutNoise(firstDb, secondDb);
+        }
+    }
+
+    /// <summary>
+    /// The uncorrelated sum is the usual case. The coherent sum in phase is the worst case,
+    /// for example for two harmonics of the same clock at the same frequency.
+    /// </summary>
+    private void ShowSum(double firstDb, double secondDb)
+    {
+        double uncorrelatedDb = LevelSum.UncorrelatedDb(firstDb, secondDb);
+        double inPhaseDb = LevelSum.InPhaseDb(firstDb, secondDb);
+        double largerDb = Math.Max(firstDb, secondDb);
+
+        resultRows.Add(ResultRow.InDecibel(uncorrelatedDb, "dB", "Uncorrelated", isHighlighted: true));
+        resultRows.Add(ResultRow.InDecibel(uncorrelatedDb - largerDb, "dB", "Above the larger level"));
+        resultRows.Add(ResultRow.InDecibel(inPhaseDb, "dB", "Coherent, in phase"));
+    }
+
+    /// <summary>
+    /// A reading always contains the noise of the receiver. Taking it out gives the signal alone.
+    /// </summary>
+    private void ShowSignalWithoutNoise(double readingDb, double noiseDb)
+    {
+        if (!LevelSum.CanSubtract(readingDb, noiseDb))
+        {
+            errorMessage = "The reading must be above the noise floor. At or below it, the signal cannot be told from the noise.";
+            return;
+        }
+
+        double signalDb = LevelSum.SubtractUncorrelatedDb(readingDb, noiseDb);
+
+        resultRows.Add(ResultRow.InDecibel(signalDb, "dB", "Signal alone", isHighlighted: true));
+        resultRows.Add(ResultRow.InDecibel(readingDb - signalDb, "dB", "Correction"));
+        resultRows.Add(ResultRow.InDecibel(readingDb - noiseDb, "dB", "Distance to noise"));
+    }
+}

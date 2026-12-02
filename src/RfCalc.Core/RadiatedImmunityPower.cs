@@ -14,9 +14,9 @@ namespace RfCalc.Core;
 /// the field is calibrated, so the margin covers the difference to the calculation, the field
 /// uniformity and the compression of the amplifier.
 /// </remarks>
-public sealed class ImmunityTestPower
+public sealed class RadiatedImmunityPower
 {
-    private ImmunityTestPower()
+    private RadiatedImmunityPower()
     {
     }
 
@@ -45,7 +45,7 @@ public sealed class ImmunityTestPower
     /// </summary>
     public double RequiredAmplifierPowerWatt { get; private init; }
 
-    public static ImmunityTestPower ForTestLevel(
+    public static RadiatedImmunityPower ForTestLevel(
         double testLevelVoltPerMeter,
         double modulationDepth,
         double cableLossDb,
@@ -59,7 +59,7 @@ public sealed class ImmunityTestPower
         double carrierPower = carrier.TransmitPowerWatt;
         double peakEnvelopePower = carrierPower * AmplitudeModulation.PeakEnvelopePowerFactor(modulationDepth);
 
-        return new ImmunityTestPower
+        return new RadiatedImmunityPower
         {
             CarrierPowerWatt = carrierPower,
             PeakEnvelopePowerWatt = peakEnvelopePower,

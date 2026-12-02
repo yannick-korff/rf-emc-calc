@@ -1,0 +1,137 @@
+<section class="card">
+    <h2>Conducted immunity power</h2>
+    <p class="hint">
+        Amplifier power for a conducted immunity test according to IEC 61000-4-6. The test level U₀ is the
+        open-circuit voltage of a 150 Ω source. The amplifier sees it through the attenuator as a 50 Ω source,
+        so it delivers (U₀/2)²/50 times the attenuation. With 80 % AM, the peak is 3.24 times the carrier power.
+    </p>
+
+    <div class="input-row">
+        <label>
+            Test level U₀ (V)
+            <input inputmode="decimal" @bind="testLevelText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            AM depth (%)
+            <input inputmode="decimal" @bind="modulationDepthText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+    </div>
+
+    <div class="input-row">
+        <label>
+            Attenuator (dB)
+            <input inputmode="decimal" @bind="attenuatorText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            Margin (dB)
+            <input inputmode="decimal" @bind="marginText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+    </div>
+
+    <p class="hint">The margin covers the cable loss and the deviation of the real CDN from the ideal 150 Ω.</p>
+
+    <p class="message">@errorMessage</p>
+
+    @if (errorMessage is null)
+    {
+        <div class="result-groups">
+            <ResultGroup Title="Voltages (carrier)" Rows="voltageRows" />
+            <ResultGroup Title="Amplifier output" Rows="powerRows" />
+        </div>
+    }
+</section>
+
+@code {
+    // ---------- Inputs ----------
+
+    private string testLevelText = "10";
+    private string modulationDepthText = "80";
+    private string attenuatorText = NumberFormatting.FormatInput(ConductedImmunityPower.StandardAttenuatorDb);
+    private string marginText = "0";
+
+    // ---------- Results ----------
+
+    private List<ResultRow> voltageRows = [];
+    private List<ResultRow> powerRows = [];
+    private string? errorMessage;
+
+    protected override void OnInitialized()
+    {
+        Calculate();
+    }
+
+    private void Calculate()
+    {
+        ClearResults();
+
+        if (!NumberFormatting.TryParsePositive(testLevelText, out double testLevelVolt))
+        {
+            errorMessage = "The test level must be a number greater than zero, for example 3 or 10 V.";
+            return;
+        }
+
+        if (!NumberFormatting.TryParse(modulationDepthText, out double modulationDepthPercent)
+            || !AmplitudeModulation.IsValidDepth(modulationDepthPercent / 100))
+        {
+            errorMessage = "The AM depth must be between 0 and 100 %. IEC 61000-4-6 uses 80 %.";
+            return;
+        }
+
+        if (!NumberFormatting.TryParse(attenuatorText, out double attenuatorDb) || attenuatorDb < 0)
+        {
+            errorMessage = "The attenuator must be a number of at least 0 dB.";
+            return;
+        }
+
+        if (!NumberFormatting.TryParse(marginText, out double marginDb))
+        {
+            errorMessage = "The margin must be a number. Use 0 for no margin.";
+            return;
+        }
+
+        try
+        {
+            var power = ConductedImmunityPower.ForTestLevel(testLevelVolt, modulationDepthPercent / 100, attenuatorDb, marginDb);
+            ShowResults(testLevelVolt, power);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            // Happens for extreme inputs like an attenuator of 1000 dB, where the power gets infinite.
+            ClearResults();
+            errorMessage = "The inputs are outside the range that can be calculated.";
+        }
+    }
+
+    /// <summary>
+    /// The power the amplifier should be rated for is highlighted, because it is what the user is looking for.
+    /// </summary>
+    private void ShowResults(double testLevelVolt, ConductedImmunityPower power)
+    {
+        voltageRows.Add(ResultRow.WithPrefix(testLevelVolt, "V", "U₀ open circuit"));
+        voltageRows.Add(ResultRow.WithPrefix(power.EutVoltageVolt, "V", "EUT 150 Ω"));
+        voltageRows.Add(ResultRow.WithPrefix(power.CalibrationVoltageVolt, "V", "Calibration 50 Ω"));
+        voltageRows.Add(ResultRow.InDecibel(ToDbuV(power.CalibrationVoltageVolt), "dBµV", "Calibration 50 Ω"));
+
+        powerRows.Add(ResultRow.WithPrefix(power.CarrierPowerWatt, "W", "Carrier"));
+        powerRows.Add(ResultRow.WithPrefix(power.PeakEnvelopePowerWatt, "W", "PEP"));
+        powerRows.Add(ResultRow.WithPrefix(power.RequiredAmplifierPowerWatt, "W", "Required", isHighlighted: true));
+        powerRows.Add(ResultRow.InDecibel(ToDbm(power.RequiredAmplifierPowerWatt), "dBm", "Required", isHighlighted: true));
+    }
+
+    private static double ToDbm(double watts)
+    {
+        return LevelConverter.FromWatts(watts, LevelUnit.DecibelMilliwatt);
+    }
+
+    private static double ToDbuV(double volts)
+    {
+        return LevelConverter.FromVolts(volts, LevelUnit.DecibelMicrovolt, impedanceOhm: 50);
+    }
+
+    private void ClearResults()
+    {
+        voltageRows = [];
+        powerRows = [];
+        errorMessage = null;
+    }
+}

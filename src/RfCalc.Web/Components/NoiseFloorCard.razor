@@ -1,0 +1,177 @@
+<section class="card">
+    <h2>Receiver noise floor</h2>
+    <p class="hint">
+        Noise floor = −174 dBm/Hz + 10·lg(RBW) + NF. With a preamplifier, the noise figures combine with
+        the Friis formula. Peak and quasi-peak detectors show more than this RMS noise.
+    </p>
+
+    <div class="input-row">
+        <label>
+            RBW
+            <input inputmode="decimal" @bind="bandwidthText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            Unit
+            <select @bind="bandwidthUnit" @bind:after="Calculate">
+                @foreach (UnitOption unit in UnitOption.Frequency)
+                {
+                    <option value="@unit.Symbol">@unit.Symbol</option>
+                }
+            </select>
+        </label>
+        <label>
+            Receiver NF (dB)
+            <input inputmode="decimal" @bind="receiverNoiseFigureText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+    </div>
+
+    <div class="input-row">
+        <label class="checkbox">
+            <input type="checkbox" @bind="hasPreamplifier" @bind:after="Calculate" />
+            Preamplifier
+        </label>
+        <label>
+            Preamp gain (dB)
+            <input inputmode="decimal" disabled="@(!hasPreamplifier)"
+                   @bind="preampGainText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            Preamp NF (dB)
+            <input inputmode="decimal" disabled="@(!hasPreamplifier)"
+                   @bind="preampNoiseFigureText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+    </div>
+
+    <p class="message">@errorMessage</p>
+
+    @if (errorMessage is null)
+    {
+        <div class="result-groups">
+            <ResultGroup Title="Noise floor" Rows="floorRows" />
+            <ResultGroup Title="Details" Rows="detailRows" />
+        </div>
+    }
+</section>
+
+@code {
+    /// <summary>
+    /// EMI receivers and spectrum analyzers have 50 Ω inputs, so the level in dBµV refers to 50 Ω.
+    /// </summary>
+    private const double InputImpedanceOhm = 50;
+
+    // ---------- Inputs ----------
+
+    private string bandwidthText = "120";
+    private string bandwidthUnit = "kHz";
+    private string receiverNoiseFigureText = "10";
+    private bool hasPreamplifier;
+    private string preampGainText = "20";
+    private string preampNoiseFigureText = "3";
+
+    // ---------- Results ----------
+
+    private List<ResultRow> floorRows = [];
+    private List<ResultRow> detailRows = [];
+    private string? errorMessage;
+
+    protected override void OnInitialized()
+    {
+        Calculate();
+    }
+
+    private void Calculate()
+    {
+        floorRows = [];
+        detailRows = [];
+        errorMessage = null;
+
+        if (!NumberFormatting.TryParsePositive(bandwidthText, out double bandwidth))
+        {
+            errorMessage = "The RBW must be a number greater than zero.";
+            return;
+        }
+
+        try
+        {
+            if (!TryReadNoiseFigure(receiverNoiseFigureText, "receiver", out double receiverNoiseFigureDb)
+                || !TryReadSystemNoiseFigure(receiverNoiseFigureDb, out double systemNoiseFigureDb))
+            {
+                return;
+            }
+
+            double bandwidthHz = UnitOption.ToSi(bandwidth, bandwidthUnit, UnitOption.Frequency);
+            ShowResults(bandwidthHz, systemNoiseFigureDb);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            // Happens for extreme inputs like 1e308 GHz or a noise figure of 1e300 dB, which overflow to infinity.
+            floorRows = [];
+            detailRows = [];
+            errorMessage = "The inputs are outside the range that can be calculated.";
+        }
+    }
+
+    // ---------- Reading the inputs ----------
+
+    /// <summary>
+    /// A noise figure is at least 0 dB, because no device can have less noise than the thermal noise.
+    /// </summary>
+    private bool TryReadNoiseFigure(string text, string device, out double noiseFigureDb)
+    {
+        if (NumberFormatting.TryParse(text, out noiseFigureDb) && noiseFigureDb >= 0)
+        {
+            return true;
+        }
+
+        errorMessage = $"The noise figure of the {device} must be a number of at least 0 dB.";
+        return false;
+    }
+
+    /// <summary>
+    /// Without a preamplifier, the system noise figure is that of the receiver.
+    /// With one, both are combined with the Friis formula.
+    /// </summary>
+    private bool TryReadSystemNoiseFigure(double receiverNoiseFigureDb, out double systemNoiseFigureDb)
+    {
+        systemNoiseFigureDb = receiverNoiseFigureDb;
+
+        if (!hasPreamplifier)
+        {
+            return true;
+        }
+
+        if (!NumberFormatting.TryParse(preampGainText, out double preampGainDb))
+        {
+            errorMessage = "The preamplifier gain must be a number in dB.";
+            return false;
+        }
+
+        if (!TryReadNoiseFigure(preampNoiseFigureText, "preamplifier", out double preampNoiseFigureDb))
+        {
+            return false;
+        }
+
+        systemNoiseFigureDb = ThermalNoise.CascadeNoiseFigureDb(preampNoiseFigureDb, preampGainDb, receiverNoiseFigureDb);
+        return true;
+    }
+
+    // ---------- Showing the results ----------
+
+    /// <summary>
+    /// The noise floor refers to the input of the chain, so with a preamplifier to its input.
+    /// </summary>
+    private void ShowResults(double bandwidthHz, double systemNoiseFigureDb)
+    {
+        double noiseFloorDbm = ThermalNoise.NoiseFloorDbm(bandwidthHz, systemNoiseFigureDb);
+        double noiseFloorDbuV = LevelConverter.Convert(
+            noiseFloorDbm, LevelUnit.DecibelMilliwatt, LevelUnit.DecibelMicrovolt, InputImpedanceOhm);
+
+        floorRows.Add(ResultRow.InDecibel(noiseFloorDbm, "dBm", isHighlighted: true));
+        floorRows.Add(ResultRow.InDecibel(noiseFloorDbuV, "dBµV", isHighlighted: true));
+
+        detailRows.Add(ResultRow.InDecibel(ThermalNoise.DensityDbmPerHz, "dBm/Hz", "kT at 290 K"));
+        detailRows.Add(ResultRow.InDecibel(ThermalNoise.ThermalNoiseDbm(bandwidthHz), "dBm", "kTB"));
+        detailRows.Add(ResultRow.InDecibel(systemNoiseFigureDb, "dB", hasPreamplifier ? "System NF" : "NF"));
+        detailRows.Add(ResultRow.Linear(ThermalNoise.NoiseTemperatureKelvin(systemNoiseFigureDb), "K", "Noise temp."));
+    }
+}

@@ -1,5 +1,5 @@
 <section class="card">
-    <h2>Immunity test power</h2>
+    <h2>Radiated immunity power</h2>
     <p class="hint">
         Amplifier power for a radiated immunity test according to IEC 61000-4-3.
         The test level is the field of the unmodulated carrier. With 80 % AM, the amplifier has to deliver 3.24 times the carrier power at the peak.
@@ -105,7 +105,7 @@
 
         try
         {
-            var power = ImmunityTestPower.ForTestLevel(
+            var power = RadiatedImmunityPower.ForTestLevel(
                 inputs.TestLevelVoltPerMeter, inputs.ModulationDepth, inputs.CableLossDb,
                 inputs.GainDbi, inputs.DistanceMeter, inputs.MarginDb);
 
@@ -173,7 +173,7 @@
     /// <summary>
     /// The power the amplifier should be rated for is highlighted, because it is what the user is looking for.
     /// </summary>
-    private void ShowResults(double testLevelVoltPerMeter, ImmunityTestPower power)
+    private void ShowResults(double testLevelVoltPerMeter, RadiatedImmunityPower power)
     {
         fieldRows.Add(ResultRow.WithPrefix(testLevelVoltPerMeter, "V/m", "Carrier"));
         fieldRows.Add(ResultRow.WithPrefix(power.PeakFieldVoltPerMeter, "V/m", "Peak"));

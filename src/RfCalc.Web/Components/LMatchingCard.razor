@@ -1,0 +1,163 @@
+<section class="card">
+    <h2>L matching network</h2>
+    <p class="hint">
+        Matches a load Z = R + jX to the source with one series and one shunt element.
+        There are usually two solutions. The elements are listed from the source to the load.
+    </p>
+
+    <div class="input-row">
+        <label>
+            Load R (Ω)
+            <input inputmode="decimal" @bind="loadResistanceText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            Load jX (Ω)
+            <input inputmode="decimal" @bind="loadReactanceText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            Source Z₀ (Ω)
+            <input inputmode="decimal" list="impedance-presets" @bind="sourceResistanceText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+    </div>
+
+    <div class="input-row">
+        <label>
+            Frequency
+            <input inputmode="decimal" @bind="frequencyText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            Unit
+            <select @bind="frequencyUnit" @bind:after="Calculate">
+                @foreach (UnitOption unit in UnitOption.Frequency)
+                {
+                    <option value="@unit.Symbol">@unit.Symbol</option>
+                }
+            </select>
+        </label>
+    </div>
+
+    <p class="message">@errorMessage</p>
+
+    @if (errorMessage is null)
+    {
+        @if (isAlreadyMatched)
+        {
+            <p class="formula">The load already equals the source, so no network is needed.</p>
+        }
+        else
+        {
+            <div class="result-groups">
+                @for (int index = 0; index < solutionRows.Count; index++)
+                {
+                    <ResultGroup Title="@($"Solution {index + 1}")" Rows="solutionRows[index]" />
+                }
+            </div>
+        }
+    }
+</section>
+
+@code {
+    // ---------- Inputs ----------
+
+    private string loadResistanceText = "12";
+    private string loadReactanceText = "-30";
+    private string sourceResistanceText = "50";
+    private string frequencyText = "100";
+    private string frequencyUnit = "MHz";
+
+    // ---------- Results ----------
+
+    /// <summary>
+    /// One list of rows per solution, each with the elements from the source to the load.
+    /// </summary>
+    private List<List<ResultRow>> solutionRows = [];
+    private bool isAlreadyMatched;
+    private string? errorMessage;
+
+    protected override void OnInitialized()
+    {
+        Calculate();
+    }
+
+    private void Calculate()
+    {
+        solutionRows = [];
+        isAlreadyMatched = false;
+        errorMessage = null;
+
+        if (!NumberFormatting.TryParse(loadResistanceText, out double loadResistanceOhm)
+            || !NumberFormatting.TryParse(loadReactanceText, out double loadReactanceOhm)
+            || !LMatchingNetwork.CanMatch(loadResistanceOhm, loadReactanceOhm))
+        {
+            errorMessage = "R must be greater than 0 Ω and X a number. A pure reactance takes no power, so it cannot be matched.";
+            return;
+        }
+
+        if (!NumberFormatting.TryParsePositive(sourceResistanceText, out double sourceResistanceOhm))
+        {
+            errorMessage = "The source impedance must be a number greater than zero.";
+            return;
+        }
+
+        if (!NumberFormatting.TryParsePositive(frequencyText, out double frequency))
+        {
+            errorMessage = "The frequency must be a number greater than zero.";
+            return;
+        }
+
+        try
+        {
+            double frequencyHz = UnitOption.ToSi(frequency, frequencyUnit, UnitOption.Frequency);
+            IReadOnlyList<LMatchingSolution> solutions = LMatchingNetwork.Design(loadResistanceOhm, loadReactanceOhm, sourceResistanceOhm);
+
+            foreach (LMatchingSolution solution in solutions)
+            {
+                solutionRows.Add(DescribeSolution(solution, frequencyHz));
+            }
+
+            isAlreadyMatched = solutionRows.All(rows => rows.Count == 0);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            // Happens for extreme inputs like 1e308 GHz, which become infinity in Hz.
+            solutionRows = [];
+            errorMessage = "The inputs are outside the range that can be calculated.";
+        }
+    }
+
+    /// <summary>
+    /// Lists the elements in the order from the source to the load, so they can be built as listed.
+    /// An element that is not needed, because its value is 0, is left out.
+    /// </summary>
+    private static List<ResultRow> DescribeSolution(LMatchingSolution solution, double frequencyHz)
+    {
+        LumpedElement? series = LumpedElement.ForSeriesReactance(solution.SeriesReactanceOhm, frequencyHz);
+        LumpedElement? shunt = LumpedElement.ForShuntSusceptance(solution.ShuntSusceptanceSiemens, frequencyHz);
+
+        var rows = new List<ResultRow>();
+
+        if (solution.ShuntPosition == ShuntPosition.AtSource)
+        {
+            AddElement(rows, shunt, "Shunt");
+            AddElement(rows, series, "Series");
+        }
+        else
+        {
+            AddElement(rows, series, "Series");
+            AddElement(rows, shunt, "Shunt");
+        }
+
+        return rows;
+    }
+
+    private static void AddElement(List<ResultRow> rows, LumpedElement? element, string position)
+    {
+        if (element is null)
+        {
+            return;
+        }
+
+        string kind = element.Kind == ElementKind.Inductor ? "L" : "C";
+        rows.Add(ResultRow.WithPrefix(element.Value, element.Unit, $"{position} {kind}"));
+    }
+}

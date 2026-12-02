@@ -8,22 +8,26 @@ In the following, the available calculators, the formulas used and the structure
 
 ## Calculators
 
-The following table gives an overview of the thirteen calculators.
+The following table gives an overview of the seventeen calculators.
 
 | Calculator | Description |
 |---|---|
 | Level converter | Converts voltage, power and current levels between linear and logarithmic units (V, dBµV, W, dBm, A, dBµA and others) across a given impedance. Peak values and amplitude modulation are included, and a time waveform shows the peak, the carrier peak and the RMS value. |
 | dB ↔ ratio | Converts between dB and the linear ratio for power and for voltage, also in percent. |
+| dB level sum | Adds two levels in dB, uncorrelated and coherent, or takes the noise floor out of a reading. |
 | Wavelength and frequency | Converts between frequency and wavelength in free space or in a cable. λ, λ/2 and λ/4 are shown. For a given length, the propagation delay is shown as well. |
 | Reactance and resonance | Calculates the reactance of an inductor and a capacitor, of both in series and their resonance frequency, for example for a decoupling capacitor with its ESL. A chart shows the impedance over the frequency. |
 | Rise time ↔ bandwidth | Converts between the 10–90 % rise time and the 3 dB bandwidth, for example to check whether an oscilloscope is fast enough. |
 | Field strength and transmit power | Calculates the field strength from the transmit power, the cable loss, the antenna gain and the distance. The reverse direction gives the power that is needed for a target field strength. |
-| Immunity test power | Estimates the amplifier power for a radiated immunity test according to IEC 61000-4-3, including the peak envelope power of the 80 % AM and a margin. |
+| Radiated immunity power | Estimates the amplifier power for a radiated immunity test according to IEC 61000-4-3, including the peak envelope power of the 80 % AM and a margin. |
+| Conducted immunity power | Estimates the amplifier power for a conducted immunity test according to IEC 61000-4-6, including the 6 dB attenuator, the 80 % AM and a margin. |
 | Free-space path loss | Calculates the loss between two antennas and the received power with the Friis equation. |
 | Near field and far field | Shows the limits λ/2π, λ and 2D²/λ and where the far field of an antenna with the size D starts. A distance axis shows the three field regions. |
 | Receiver reading → field strength | Corrects the reading of an EMI receiver by the antenna factor, the cable loss, an attenuator and a preamplifier, as it is done for radiated emission measurements. A waterfall chart shows how much each term adds. |
+| Receiver noise floor | Calculates the noise floor of a receiver from the RBW and the noise figure, optionally with a preamplifier. |
 | Antenna factor ↔ gain | Converts between the antenna factor and the antenna gain at a given frequency and impedance. |
 | VSWR ↔ return loss | Calculates VSWR, return loss, reflection coefficient and mismatch loss from one of these values or from the complex load impedance. A Smith chart shows the VSWR circle and the load. |
+| L matching network | Calculates the series and shunt elements that match a load R + jX to the source, usually 50 Ω. |
 | Trapezoid spectrum | Shows the spectrum of a clock or PWM signal with its envelope and harmonics, calculated from amplitude, frequency, duty cycle and rise time. |
 
 All results can be copied with a click. A decimal comma is accepted as well as a decimal point.
@@ -51,6 +55,17 @@ I\,[\text{dBµA}] = U\,[\text{dBµV}] - 20 \lg \frac{R}{\Omega}
 ```
 
 At 50 Ω, this gives the well-known offsets of 106.99 dB and 33.98 dB. Amplitude quantities like voltage, current and field strength are converted into dB with $`20 \lg`$, power quantities with $`10 \lg`$.
+
+### Adding levels
+
+Levels in dB cannot be added directly. For uncorrelated signals like noise, the powers add. For coherent signals in phase, the amplitudes add, which is the worst case:
+
+```math
+L_\mathrm{uncorrelated} = 10 \lg \left(10^{L_1/10} + 10^{L_2/10}\right), \qquad
+L_\mathrm{in\,phase} = 20 \lg \left(10^{L_1/20} + 10^{L_2/20}\right)
+```
+
+Two equal levels therefore give 3 dB or 6 dB more. In the same way, the noise floor $`L_\mathrm{N}`$ can be taken out of a reading $`L_\mathrm{M}`$: the signal alone is $`10 \lg (10^{L_\mathrm{M}/10} - 10^{L_\mathrm{N}/10})`$. A reading 10 dB above the noise is only 0.46 dB too high, but a reading 3 dB above the noise is mostly noise.
 
 ### Peak values and amplitude modulation
 
@@ -106,7 +121,7 @@ H = \frac{E}{Z_0}
 
 In dB, the magnetic field level is therefore 51.53 dB below the electric field level, because $`20 \lg (120\pi) = 51.53`$. The power $`P`$ is the power at the antenna input, so the cable loss is subtracted from the transmit power first.
 
-### Immunity test power
+### Radiated immunity
 
 In IEC 61000-4-3, the test level is the field strength $`E`$ of the unmodulated carrier. The carrier power at the amplifier output follows from the field strength formula above and the cable loss $`a_\mathrm{cable}`$. During the test, the carrier is modulated with 80 % AM, so the amplifier has to deliver the peak envelope power without saturation. Thus:
 
@@ -116,6 +131,17 @@ P_\mathrm{PEP} = P_\mathrm{carrier}\,(1 + m)^2
 ```
 
 For 10 V/m at 3 m with an antenna gain of 6 dBi, this gives a carrier power of 7.5 W and a peak envelope power of 24.4 W. In a real test, the field is calibrated instead of calculated. The margin therefore covers the field uniformity of 0 to +6 dB, the compression of the amplifier and the difference to the calculation.
+
+### Conducted immunity
+
+In IEC 61000-4-6, the test level $`U_0`$ is the open-circuit voltage of a source with 150 Ω. It is made of the 50 Ω of the amplifier and the attenuator and of 100 Ω inside the CDN. The attenuator output therefore acts as a 50 Ω source with the EMF $`U_0`$. Thus:
+
+```math
+P_\mathrm{carrier} = \frac{(U_0 / 2)^2}{50\,\Omega} \cdot 10^{a_\mathrm{att}/10}, \qquad
+P_\mathrm{PEP} = P_\mathrm{carrier}\,(1 + m)^2
+```
+
+For 10 V with a 6 dB attenuator, this gives 2 W carrier power and 6.4 W peak envelope power. The EUT with 150 Ω sees $`U_0 / 2`$, and the measuring receiver behind the 150 Ω to 50 Ω adapter sees $`U_0 / 6`$.
 
 ### Free-space path loss
 
@@ -147,6 +173,17 @@ E\,[\text{dBµV/m}] = U\,[\text{dBµV}] + \mathrm{AF}\,[\text{dB/m}] + a_\mathrm
 ```
 
 Here, $`a_\mathrm{cable}`$ and $`a_\mathrm{att}`$ are the losses of the cable and the attenuator and $`g_\mathrm{preamp}`$ is the gain of the preamplifier, all in dB.
+
+### Noise floor
+
+A resistor at the temperature $`T_0 = 290\,\mathrm{K}`$ delivers the noise power $`k T_0 B`$, which is −173.98 dBm per hertz. The receiver adds its noise figure NF. With a preamplifier in front, the noise figures combine with the Friis formula, all values linear:
+
+```math
+P_\mathrm{N}\,[\text{dBm}] = -173.98 + 10 \lg \frac{B}{\mathrm{Hz}} + \mathrm{NF}, \qquad
+F = F_1 + \frac{F_2 - 1}{G_1}
+```
+
+For 120 kHz RBW and a noise figure of 10 dB, the noise floor is −113.2 dBm or −6.2 dBµV at 50 Ω. Peak and quasi-peak detectors show more than this RMS noise.
 
 ### Antenna factor
 
@@ -181,6 +218,24 @@ The reflection coefficient itself follows from the load impedance $`Z = R + jX`$
 ```
 
 For a purely resistive load, the VSWR is simply the greater of the two resistances divided by the smaller one, so 25 Ω and 100 Ω on a 50 Ω line both give a VSWR of 2. A reactance always adds to the mismatch, so even 50 + j25 Ω on 50 Ω gives a VSWR of about 1.64.
+
+### L matching network
+
+An L network with one series reactance $`X`$ and one shunt susceptance $`B`$ matches a load $`Z_L = R_L + jX_L`$ to the source resistance $`Z_0`$. If $`R_L > Z_0`$, the shunt element sits across the load:
+
+```math
+B = \frac{X_L \pm \sqrt{R_L / Z_0}\,\sqrt{R_L^2 + X_L^2 - Z_0 R_L}}{R_L^2 + X_L^2}, \qquad
+X = \frac{1}{B} + \frac{X_L Z_0}{R_L} - \frac{Z_0}{B R_L}
+```
+
+If $`R_L < Z_0`$, the series element sits at the load and the shunt element across the source:
+
+```math
+X = \pm \sqrt{R_L (Z_0 - R_L)} - X_L, \qquad
+B = \pm \frac{\sqrt{(Z_0 - R_L) / R_L}}{Z_0}
+```
+
+A positive $`X`$ is an inductor and a negative $`X`$ a capacitor. For $`B`$, it is the other way round. The formulas follow Pozar, Microwave Engineering, chapter 5.1.
 
 ### Trapezoid spectrum
 

@@ -1,0 +1,87 @@
+using RfCalc.Core;
+
+namespace RfCalc.Core.Tests;
+
+public class LevelAndNoiseTests
+{
+    // ---------- Level sum ----------
+
+    [Fact]
+    public void TwoEqualUncorrelatedLevelsAddUpTo3DecibelMore()
+    {
+        Assert.Equal(3.0103, LevelSum.UncorrelatedDb(0, 0), 1e-4);
+        Assert.Equal(43.0103, LevelSum.UncorrelatedDb(40, 40), 1e-4);
+    }
+
+    [Fact]
+    public void ASignal10DecibelLowerAddsOnly0Point41Decibel()
+    {
+        Assert.Equal(0.4139, LevelSum.UncorrelatedDb(0, -10), 1e-4);
+    }
+
+    [Fact]
+    public void TwoEqualCoherentLevelsInPhaseAddUpTo6DecibelMore()
+    {
+        Assert.Equal(6.0206, LevelSum.InPhaseDb(0, 0), 1e-4);
+    }
+
+    [Fact]
+    public void HugeLevelsDoNotOverflow()
+    {
+        Assert.Equal(3003.0103, LevelSum.UncorrelatedDb(3000, 3000), 1e-4);
+    }
+
+    [Theory]
+    [InlineData(10, 0.4576)]
+    [InlineData(6, 1.2563)]
+    [InlineData(3, 3.0206)]
+    public void TheNoiseCorrectionGrowsWhenTheReadingIsCloseToTheNoise(double distanceToNoiseDb, double expectedCorrectionDb)
+    {
+        double signalDb = LevelSum.SubtractUncorrelatedDb(distanceToNoiseDb, 0);
+
+        Assert.Equal(expectedCorrectionDb, distanceToNoiseDb - signalDb, 1e-4);
+    }
+
+    [Fact]
+    public void AReadingAtTheNoiseLevelCannotBeCorrected()
+    {
+        Assert.False(LevelSum.CanSubtract(0, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => LevelSum.SubtractUncorrelatedDb(-1, 0));
+    }
+
+    // ---------- Thermal noise ----------
+
+    [Fact]
+    public void TheNoiseDensityAt290KelvinIsAbout174DecibelMilliwattPerHertz()
+    {
+        Assert.Equal(-173.98, ThermalNoise.DensityDbmPerHz, 1e-2);
+    }
+
+    [Theory]
+    [InlineData(9e3, -134.44)]
+    [InlineData(120e3, -123.19)]
+    [InlineData(1e6, -113.98)]
+    public void TheThermalNoiseInTheCisprBandwidths(double bandwidthHz, double expectedDbm)
+    {
+        Assert.Equal(expectedDbm, ThermalNoise.ThermalNoiseDbm(bandwidthHz), 1e-2);
+    }
+
+    [Fact]
+    public void TheNoiseFigureRaisesTheFloorByTheSameAmount()
+    {
+        Assert.Equal(ThermalNoise.ThermalNoiseDbm(9e3) + 10, ThermalNoise.NoiseFloorDbm(9e3, 10), 1e-12);
+    }
+
+    [Fact]
+    public void ANoiseFigureOf3DecibelIsAbout290Kelvin()
+    {
+        Assert.Equal(288.6, ThermalNoise.NoiseTemperatureKelvin(3), 1e-1);
+    }
+
+    [Fact]
+    public void APreamplifierHidesTheNoiseOfTheReceiver()
+    {
+        // F = 1.995 + (10 − 1) / 100 = 2.085, which is 3.19 dB
+        Assert.Equal(3.19, ThermalNoise.CascadeNoiseFigureDb(3, 20, 10), 1e-2);
+    }
+}

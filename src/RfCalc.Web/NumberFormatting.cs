@@ -98,7 +98,7 @@ public static class NumberFormatting
 
         (double Factor, string Prefix)[] prefixes =
         [
-            (1e9, "G"), (1e6, "M"), (1e3, "k"), (1, ""), (1e-3, "m"), (1e-6, "µ"), (1e-9, "n"),
+            (1e9, "G"), (1e6, "M"), (1e3, "k"), (1, ""), (1e-3, "m"), (1e-6, "µ"), (1e-9, "n"), (1e-12, "p"),
         ];
 
         foreach ((double factor, string prefix) in prefixes)
@@ -109,8 +109,8 @@ public static class NumberFormatting
             }
         }
 
-        // Smaller than 1 nano: the smallest prefix is used, Format() switches to scientific notation.
-        return (Format(value / 1e-9, Scale.Linear), "n" + baseUnit);
+        // Smaller than 1 pico: the smallest prefix is used, Format() switches to scientific notation.
+        return (Format(value / 1e-12, Scale.Linear), "p" + baseUnit);
     }
 
     /// <summary>
