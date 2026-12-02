@@ -15,6 +15,10 @@ public static class NumberFormatting
     /// Parses a number. Both "1.5" and "1,5" are accepted, because a decimal comma
     /// is common in many countries.
     /// </summary>
+    /// <remarks>
+    /// Inputs like "1e400" are too large for a double and would become infinity.
+    /// They are rejected here, so no calculator has to check for infinity itself.
+    /// </remarks>
     public static bool TryParse(string? text, out double value)
     {
         value = double.NaN;
@@ -25,7 +29,16 @@ public static class NumberFormatting
         }
 
         string normalizedText = text.Trim().Replace(',', '.');
-        return double.TryParse(normalizedText, NumberStyles.Float, Invariant, out value);
+        return double.TryParse(normalizedText, NumberStyles.Float, Invariant, out value)
+            && double.IsFinite(value);
+    }
+
+    /// <summary>
+    /// Parses a number that must be greater than zero, like a frequency, a distance or a rise time.
+    /// </summary>
+    public static bool TryParsePositive(string? text, out double value)
+    {
+        return TryParse(text, out value) && value > 0;
     }
 
     /// <summary>

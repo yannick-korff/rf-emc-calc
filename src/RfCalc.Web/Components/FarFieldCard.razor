@@ -1,0 +1,161 @@
+<section class="card">
+    <h2>Near field and far field</h2>
+    <p class="hint">
+        Below λ/2π, the reactive near field dominates. The far field starts beyond one wavelength
+        and beyond the Fraunhofer distance 2·D²/λ, where D is the largest dimension of the antenna.
+        For large antennas at high frequencies, 2·D²/λ decides.
+    </p>
+
+    <div class="input-row">
+        <label>
+            Frequency
+            <input inputmode="decimal" @bind="frequencyText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            Unit
+            <select @bind="frequencyUnit" @bind:after="Calculate">
+                @foreach (UnitOption unit in UnitOption.Frequency)
+                {
+                    <option value="@unit.Symbol">@unit.Symbol</option>
+                }
+            </select>
+        </label>
+        <label>
+            Antenna size D
+            <input inputmode="decimal" @bind="antennaSizeText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            Unit
+            <select @bind="antennaSizeUnit" @bind:after="Calculate">
+                @foreach (UnitOption unit in UnitOption.Length)
+                {
+                    <option value="@unit.Symbol">@unit.Symbol</option>
+                }
+            </select>
+        </label>
+    </div>
+
+    <div class="input-row">
+        <label>
+            Distance (m, optional, for the check)
+            <input inputmode="decimal" @bind="distanceText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+    </div>
+
+    <p class="message @(warningMessage is not null ? "warning" : null)">@(errorMessage ?? warningMessage)</p>
+
+    @if (errorMessage is null)
+    {
+        <div class="result-groups">
+            <ResultGroup Title="Limits" Rows="limitRows" />
+        </div>
+
+        @if (regionText is not null)
+        {
+            <p class="formula">@regionText</p>
+        }
+    }
+</section>
+
+@code {
+    // ---------- Inputs ----------
+
+    private string frequencyText = "1";
+    private string frequencyUnit = "GHz";
+    private string antennaSizeText = "1";
+    private string antennaSizeUnit = "m";
+    private string distanceText = "3";
+
+    // ---------- Results ----------
+
+    private List<ResultRow> limitRows = [];
+    private string? regionText;
+    private string? errorMessage;
+    private string? warningMessage;
+
+    protected override void OnInitialized()
+    {
+        Calculate();
+    }
+
+    private void Calculate()
+    {
+        ClearResults();
+
+        if (!NumberFormatting.TryParsePositive(frequencyText, out double frequency))
+        {
+            errorMessage = "The frequency must be a number greater than zero.";
+            return;
+        }
+
+        if (!NumberFormatting.TryParsePositive(antennaSizeText, out double antennaSize))
+        {
+            errorMessage = "The antenna size must be a number greater than zero.";
+            return;
+        }
+
+        try
+        {
+            double frequencyHz = UnitOption.ToSi(frequency, frequencyUnit, UnitOption.Frequency);
+            double antennaSizeMeter = UnitOption.ToSi(antennaSize, antennaSizeUnit, UnitOption.Length);
+            double wavelengthMeter = Wavelength.InFreeSpace(frequencyHz);
+
+            double reactiveLimit = FarField.ReactiveNearFieldLimit(wavelengthMeter);
+            double fraunhoferDistance = FarField.FraunhoferDistance(antennaSizeMeter, wavelengthMeter);
+            double farFieldStart = FarField.FarFieldStartDistance(antennaSizeMeter, wavelengthMeter);
+
+            limitRows.Add(ResultRow.WithPrefix(reactiveLimit, "m", "λ/2π"));
+            limitRows.Add(ResultRow.WithPrefix(wavelengthMeter, "m", "λ"));
+            limitRows.Add(ResultRow.WithPrefix(fraunhoferDistance, "m", "2·D²/λ"));
+            limitRows.Add(ResultRow.WithPrefix(farFieldStart, "m", "Far field from", isHighlighted: true));
+
+            DescribeDistance(reactiveLimit, farFieldStart);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            // Happens for extreme inputs like 1e300 GHz, where the frequency in Hz gets infinite.
+            ClearResults();
+            errorMessage = "The inputs are outside the range that can be calculated.";
+        }
+    }
+
+    /// <summary>
+    /// Says in which region the optional distance lies. An empty field skips the check.
+    /// </summary>
+    private void DescribeDistance(double reactiveLimitMeter, double farFieldStartMeter)
+    {
+        if (string.IsNullOrWhiteSpace(distanceText))
+        {
+            return;
+        }
+
+        if (!NumberFormatting.TryParsePositive(distanceText, out double distanceMeter))
+        {
+            warningMessage = "The distance must be a number greater than zero, the check is skipped.";
+            return;
+        }
+
+        string distance = NumberFormatting.Format(distanceMeter, Scale.Linear);
+
+        if (distanceMeter < reactiveLimitMeter)
+        {
+            regionText = $"At {distance} m: reactive near field. E and H are not linked by Z₀, so a field probe for E alone is not enough.";
+        }
+        else if (distanceMeter < farFieldStartMeter)
+        {
+            regionText = $"At {distance} m: radiating near field. The far-field formulas only give a rough estimate.";
+        }
+        else
+        {
+            regionText = $"At {distance} m: far field. E = Z₀ · H and the field falls with 1/d.";
+        }
+    }
+
+    private void ClearResults()
+    {
+        limitRows = [];
+        regionText = null;
+        errorMessage = null;
+        warningMessage = null;
+    }
+}

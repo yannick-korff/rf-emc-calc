@@ -1,7 +1,7 @@
 namespace RfCalc.Core;
 
 /// <summary>
-/// A unit for voltage or power levels, for example "mV" or "dBm".
+/// A unit for voltage, power or current levels, for example "mV", "dBm" or "dBµA".
 /// </summary>
 /// <remarks>
 /// The constructor is private, so only the units defined below exist.
@@ -52,7 +52,7 @@ public sealed class LevelUnit
     public string Symbol { get; }
 
     /// <summary>
-    /// Whether the unit describes a voltage or a power.
+    /// Whether the unit describes a voltage, a power or a current.
     /// </summary>
     public Quantity Quantity { get; }
 
@@ -62,7 +62,7 @@ public sealed class LevelUnit
     public Scale Scale { get; }
 
     /// <summary>
-    /// For linear units, the size of one unit in volts or watts (0.001 for mV).
+    /// For linear units, the size of one unit in volts, watts or amperes (0.001 for mV).
     /// For logarithmic units, the level that corresponds to 0 dB (1 µV for dBµV).
     /// </summary>
     public double ReferenceValue { get; }

@@ -1,0 +1,137 @@
+<section class="card">
+    <h2>dB ↔ ratio</h2>
+    <p class="hint">
+        Power quantities use 10·lg, amplitude quantities like voltage, current and field strength use 20·lg.
+        So 3 dB is a factor of 2 in power, but only a factor of 1.41 in voltage.
+    </p>
+
+    <div class="input-row">
+        <label>
+            Input
+            <select @bind="inputKind" @bind:after="OnInputKindChanged">
+                <option value="@InputKind.Decibel">dB</option>
+                <option value="@InputKind.PowerRatio">Power ratio</option>
+                <option value="@InputKind.AmplitudeRatio">Voltage ratio</option>
+            </select>
+        </label>
+        <label>
+            Value
+            <input inputmode="decimal" @bind="valueText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+    </div>
+
+    <p class="message">@errorMessage</p>
+
+    @if (errorMessage is null)
+    {
+        <div class="result-groups">
+            <ResultGroup Title="Ratio" Rows="ratioRows" />
+            <ResultGroup Title="Percent" Rows="percentRows" />
+        </div>
+    }
+</section>
+
+@code {
+    private enum InputKind
+    {
+        Decibel,
+        PowerRatio,
+        AmplitudeRatio,
+    }
+
+    // ---------- Inputs ----------
+
+    private InputKind inputKind = InputKind.Decibel;
+    private string valueText = "3";
+
+    // ---------- Results ----------
+
+    /// <summary>
+    /// The last valid value in dB. It is kept, so a change of the input kind can carry the value over.
+    /// </summary>
+    private double? currentDecibel;
+
+    private List<ResultRow> ratioRows = [];
+    private List<ResultRow> percentRows = [];
+    private string? errorMessage;
+
+    protected override void OnInitialized()
+    {
+        Calculate();
+    }
+
+    /// <summary>
+    /// When the input kind changes, the current value is written into the input field in the
+    /// new kind, so the user does not lose it. For example, 3 dB becomes a power ratio of 1.99526.
+    /// </summary>
+    private void OnInputKindChanged()
+    {
+        if (currentDecibel is double decibel)
+        {
+            double valueInNewKind = inputKind switch
+            {
+                InputKind.PowerRatio => Decibel.ToPowerRatio(decibel),
+                InputKind.AmplitudeRatio => Decibel.ToAmplitudeRatio(decibel),
+                _ => decibel,
+            };
+
+            // A ratio that overflows to infinity or to zero cannot be typed in again.
+            if (double.IsFinite(valueInNewKind) && valueInNewKind != 0)
+            {
+                valueText = NumberFormatting.FormatInput(valueInNewKind, significantDigits: 6);
+            }
+        }
+
+        Calculate();
+    }
+
+    private void Calculate()
+    {
+        ClearResults();
+
+        if (!NumberFormatting.TryParse(valueText, out double value))
+        {
+            errorMessage = "Please enter a number.";
+            return;
+        }
+
+        if (inputKind != InputKind.Decibel && value <= 0)
+        {
+            errorMessage = "A ratio must be greater than zero. Use dB for a loss, for example −3 dB.";
+            return;
+        }
+
+        double decibel = inputKind switch
+        {
+            InputKind.PowerRatio => Decibel.FromPowerRatio(value),
+            InputKind.AmplitudeRatio => Decibel.FromAmplitudeRatio(value),
+            _ => value,
+        };
+
+        currentDecibel = decibel;
+        ShowResults(decibel);
+    }
+
+    /// <summary>
+    /// The row that matches the input is highlighted.
+    /// </summary>
+    private void ShowResults(double decibel)
+    {
+        double powerRatio = Decibel.ToPowerRatio(decibel);
+        double amplitudeRatio = Decibel.ToAmplitudeRatio(decibel);
+
+        ratioRows.Add(ResultRow.InDecibel(decibel, "dB", isHighlighted: inputKind == InputKind.Decibel));
+        ratioRows.Add(ResultRow.Linear(powerRatio, "×", "Power", inputKind == InputKind.PowerRatio));
+        ratioRows.Add(ResultRow.Linear(amplitudeRatio, "×", "Voltage", inputKind == InputKind.AmplitudeRatio));
+
+        percentRows.Add(ResultRow.Linear(powerRatio * 100, "%", "Power"));
+        percentRows.Add(ResultRow.Linear(amplitudeRatio * 100, "%", "Voltage"));
+    }
+
+    private void ClearResults()
+    {
+        ratioRows = [];
+        percentRows = [];
+        errorMessage = null;
+    }
+}

@@ -8,14 +8,19 @@ In the following, the available calculators, the formulas used and the structure
 
 ## Calculators
 
-The following table gives an overview of the eight calculators.
+The following table gives an overview of the thirteen calculators.
 
 | Calculator | Description |
 |---|---|
 | Level converter | Converts voltage, power and current levels between linear and logarithmic units (V, dBµV, W, dBm, A, dBµA and others) across a given impedance. Peak values and amplitude modulation are included. |
-| Wavelength and frequency | Converts between frequency and wavelength in free space or in a cable. λ, λ/2 and λ/4 are shown. |
+| dB ↔ ratio | Converts between dB and the linear ratio for power and for voltage, also in percent. |
+| Wavelength and frequency | Converts between frequency and wavelength in free space or in a cable. λ, λ/2 and λ/4 are shown. For a given length, the propagation delay is shown as well. |
+| Reactance and resonance | Calculates the reactance of an inductor and a capacitor, of both in series and their resonance frequency, for example for a decoupling capacitor with its ESL. |
+| Rise time ↔ bandwidth | Converts between the 10–90 % rise time and the 3 dB bandwidth, for example to check whether an oscilloscope is fast enough. |
 | Field strength and transmit power | Calculates the field strength from the transmit power, the cable loss, the antenna gain and the distance. The reverse direction gives the power that is needed for a target field strength. |
 | Immunity test power | Estimates the amplifier power for a radiated immunity test according to IEC 61000-4-3, including the peak envelope power of the 80 % AM and a margin. |
+| Free-space path loss | Calculates the loss between two antennas and the received power with the Friis equation. |
+| Near field and far field | Shows the limits λ/2π, λ and 2D²/λ and where the far field of an antenna with the size D starts. |
 | Receiver reading → field strength | Corrects the reading of an EMI receiver by the antenna factor, the cable loss, an attenuator and a preamplifier, as it is done for radiated emission measurements. |
 | Antenna factor ↔ gain | Converts between the antenna factor and the antenna gain at a given frequency and impedance. |
 | VSWR ↔ return loss | Calculates VSWR, return loss, reflection coefficient and mismatch loss from one of these values or from the complex load impedance. |
@@ -67,6 +72,28 @@ In a cable, the wave is slower than in free space by the velocity factor $`\math
 \lambda = \frac{\mathrm{VF} \cdot c_0}{f}, \qquad \mathrm{VF} = \frac{1}{\sqrt{\varepsilon_r}}
 ```
 
+The wave needs the time $`t = l / (\mathrm{VF} \cdot c_0)`$ for the length $`l`$, so 1 m of cable with a solid PE dielectric takes about 5 ns instead of 3.34 ns in free space.
+
+### Reactance and resonance
+
+The reactance of an inductor rises with the frequency, and the reactance of a capacitor falls with it. At the resonance frequency $`f_0`$, both are equal:
+
+```math
+X_L = 2\pi f L, \qquad X_C = \frac{1}{2\pi f C}, \qquad f_0 = \frac{1}{2\pi\sqrt{LC}}
+```
+
+A real capacitor has a small series inductance (ESL). Above $`f_0`$, it therefore acts as an inductor, so 100 nF with 1 nH only decouple up to about 16 MHz.
+
+### Rise time and bandwidth
+
+For a system with one dominant pole, like an RC low-pass or most oscilloscopes, the 10–90 % rise time $`t_r`$ and the 3 dB bandwidth are linked by:
+
+```math
+\mathrm{BW} = \frac{\ln 9}{2\pi\,t_r} \approx \frac{0.35}{t_r}
+```
+
+The knee frequency $`0.5 / t_r`$ is a rule of thumb for digital signals, above which the spectrum hardly changes the signal shape.
+
 ### Field strength
 
 The power of an isotropic antenna spreads evenly over a sphere with the area $`4\pi d^2`$. The antenna gain $`G`$ concentrates this power in the main direction. Thus:
@@ -89,6 +116,27 @@ P_\mathrm{PEP} = P_\mathrm{carrier}\,(1 + m)^2
 ```
 
 For 10 V/m at 3 m with an antenna gain of 6 dBi, this gives a carrier power of 7.5 W and a peak envelope power of 24.4 W. In a real test, the field is calibrated instead of calculated. The margin therefore covers the field uniformity of 0 to +6 dB, the compression of the amplifier and the difference to the calculation.
+
+### Free-space path loss
+
+The power of the transmitting antenna spreads over a sphere, and the receiving antenna collects the part that falls on its effective aperture. This gives the Friis equation:
+
+```math
+\mathrm{FSPL} = 20 \lg \frac{4\pi d}{\lambda}, \qquad
+P_\mathrm{rx} = P_\mathrm{tx} + G_\mathrm{tx} + G_\mathrm{rx} - \mathrm{FSPL}
+```
+
+All values are in dB, dBm and dBi. In practical units, $`\mathrm{FSPL} = 20 \lg(d/\mathrm{m}) + 20 \lg(f/\mathrm{Hz}) - 147.55`$, so 1 km at 1 GHz gives 92.45 dB.
+
+### Near field and far field
+
+The reactive near field dominates below $`\lambda / 2\pi`$. The far field starts where the distance is at least one wavelength and beyond the Fraunhofer distance of the antenna with the largest dimension $`D`$:
+
+```math
+d_\mathrm{F} = \frac{2 D^2}{\lambda}
+```
+
+For small antennas, the wavelength decides. For large antennas at high frequencies, the Fraunhofer distance decides, for example 6.7 m for an antenna of 1 m at 1 GHz.
 
 ### Radiated emission
 
@@ -192,7 +240,7 @@ The workflow is defined in `.github/workflows/pages.yml`. For the first deployme
 The calculations are textbook formulas for quick estimates. They do not replace calibrated measurements.
 
 - **Free space:** Reflections, for example from the ground or the walls of a chamber, are not taken into account.
-- **Near field:** The warning below λ/2π and λ is a rule of thumb for small antennas. For electrically large antennas, the far field only starts at about $`2D^2/\lambda`$, which is not checked.
+- **Near field:** The warning below λ/2π and λ is a rule of thumb for small antennas. For electrically large antennas, the far field only starts at about $`2D^2/\lambda`$. The field strength calculator does not check this, but the near and far field calculator shows it.
 - **Cable presets:** The velocity factors are typical values. The exact value is given in the data sheet of the cable and can differ between manufacturers, especially for foam dielectrics.
 - **Antenna factors:** For accredited measurements, the calibrated antenna factor and cable loss tables of the actual equipment are used instead of calculated values.
 - **Free-space impedance:** In line with EMC practice, Z₀ = 120π Ω is used. The difference to the measured value of 376.73 Ω is below 0.01 dB.

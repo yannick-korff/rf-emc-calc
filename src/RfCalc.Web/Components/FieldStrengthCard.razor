@@ -198,7 +198,7 @@
             return false;
         }
 
-        if (!NumberFormatting.TryParse(distanceText, out distanceMeter) || distanceMeter <= 0)
+        if (!NumberFormatting.TryParsePositive(distanceText, out distanceMeter))
         {
             errorMessage = "The distance must be a number greater than zero.";
             return false;
@@ -290,7 +290,7 @@
             return;
         }
 
-        if (!NumberFormatting.TryParse(frequencyText, out double frequencyMhz) || frequencyMhz <= 0)
+        if (!NumberFormatting.TryParsePositive(frequencyText, out double frequencyMhz))
         {
             warningMessage = "The frequency must be a number greater than zero, the near-field check is skipped.";
             return;

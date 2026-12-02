@@ -1,0 +1,181 @@
+<section class="card">
+    <h2>Free-space path loss</h2>
+    <p class="hint">
+        Loss between two antennas in free space: FSPL = 20·lg(4π·d/λ).
+        The received power is the transmit power plus both antenna gains minus the path loss.
+    </p>
+
+    <div class="input-row">
+        <label>
+            Frequency
+            <input inputmode="decimal" @bind="frequencyText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            Unit
+            <select @bind="frequencyUnit" @bind:after="Calculate">
+                @foreach (UnitOption unit in UnitOption.Frequency)
+                {
+                    <option value="@unit.Symbol">@unit.Symbol</option>
+                }
+            </select>
+        </label>
+        <label>
+            Distance
+            <input inputmode="decimal" @bind="distanceText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            Unit
+            <select @bind="distanceUnit" @bind:after="Calculate">
+                @foreach (UnitOption unit in UnitOption.Length)
+                {
+                    <option value="@unit.Symbol">@unit.Symbol</option>
+                }
+            </select>
+        </label>
+    </div>
+
+    <div class="input-row">
+        <label>
+            Transmit power (dBm)
+            <input inputmode="decimal" @bind="transmitPowerText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            Tx gain (dBi)
+            <input inputmode="decimal" @bind="transmitGainText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            Rx gain (dBi)
+            <input inputmode="decimal" @bind="receiveGainText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+    </div>
+
+    <p class="message @(warningMessage is not null ? "warning" : null)">@(errorMessage ?? warningMessage)</p>
+
+    @if (errorMessage is null)
+    {
+        <div class="result-groups">
+            <ResultGroup Title="Path loss" Rows="lossRows" />
+            <ResultGroup Title="Received power" Rows="receivedRows" />
+        </div>
+    }
+</section>
+
+@code {
+    // ---------- Inputs ----------
+
+    private string frequencyText = "1";
+    private string frequencyUnit = "GHz";
+    private string distanceText = "3";
+    private string distanceUnit = "m";
+    private string transmitPowerText = "0";
+    private string transmitGainText = "0";
+    private string receiveGainText = "0";
+
+    // ---------- Results ----------
+
+    private List<ResultRow> lossRows = [];
+    private List<ResultRow> receivedRows = [];
+    private string? errorMessage;
+    private string? warningMessage;
+
+    protected override void OnInitialized()
+    {
+        Calculate();
+    }
+
+    /// <summary>
+    /// The inputs after reading and checking, already converted into Hz and m.
+    /// </summary>
+    private readonly record struct Inputs(
+        double FrequencyHz,
+        double DistanceMeter,
+        double TransmitPowerDbm,
+        double TransmitGainDbi,
+        double ReceiveGainDbi);
+
+    private void Calculate()
+    {
+        ClearResults();
+
+        if (TryReadInputs() is not Inputs inputs)
+        {
+            return;
+        }
+
+        try
+        {
+            double pathLossDb = PathLoss.FreeSpaceDb(inputs.DistanceMeter, inputs.FrequencyHz);
+            double receivedPowerDbm = PathLoss.ReceivedPowerDbm(
+                inputs.TransmitPowerDbm, inputs.TransmitGainDbi, inputs.ReceiveGainDbi, pathLossDb);
+
+            lossRows.Add(ResultRow.InDecibel(pathLossDb, "dB", "FSPL", isHighlighted: true));
+            lossRows.Add(ResultRow.WithPrefix(Wavelength.InFreeSpace(inputs.FrequencyHz), "m", "λ"));
+
+            receivedRows.Add(ResultRow.InDecibel(receivedPowerDbm, "dBm"));
+            receivedRows.Add(ResultRow.WithPrefix(LevelConverter.ToWatts(receivedPowerDbm, LevelUnit.DecibelMilliwatt), "W"));
+
+            CheckFarField(inputs.DistanceMeter, inputs.FrequencyHz);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            // Happens for extreme inputs like 1e300 GHz, where the frequency in Hz gets infinite.
+            ClearResults();
+            errorMessage = "The inputs are outside the range that can be calculated.";
+        }
+    }
+
+    // ---------- Reading the inputs ----------
+
+    /// <summary>
+    /// Reads all inputs. If one of them is not valid, an error message is set and null is returned.
+    /// </summary>
+    private Inputs? TryReadInputs()
+    {
+        if (!NumberFormatting.TryParsePositive(frequencyText, out double frequency))
+        {
+            errorMessage = "The frequency must be a number greater than zero.";
+            return null;
+        }
+
+        if (!NumberFormatting.TryParsePositive(distanceText, out double distance))
+        {
+            errorMessage = "The distance must be a number greater than zero.";
+            return null;
+        }
+
+        if (!NumberFormatting.TryParse(transmitPowerText, out double transmitPowerDbm)
+            || !NumberFormatting.TryParse(transmitGainText, out double transmitGainDbi)
+            || !NumberFormatting.TryParse(receiveGainText, out double receiveGainDbi))
+        {
+            errorMessage = "Transmit power and gains must be numbers. Use 0 dBi for an isotropic antenna.";
+            return null;
+        }
+
+        return new Inputs(
+            UnitOption.ToSi(frequency, frequencyUnit, UnitOption.Frequency),
+            UnitOption.ToSi(distance, distanceUnit, UnitOption.Length),
+            transmitPowerDbm,
+            transmitGainDbi,
+            receiveGainDbi);
+    }
+
+    /// <summary>
+    /// The Friis equation only applies in the far field. For small antennas, λ is the limit.
+    /// </summary>
+    private void CheckFarField(double distanceMeter, double frequencyHz)
+    {
+        if (FarField.GetFieldRegion(distanceMeter, frequencyHz) != FieldRegion.FarField)
+        {
+            string wavelength = NumberFormatting.Format(Wavelength.InFreeSpace(frequencyHz), Scale.Linear);
+            warningMessage = $"The distance is below λ ({wavelength} m). The formula only applies in the far field.";
+        }
+    }
+
+    private void ClearResults()
+    {
+        lossRows = [];
+        receivedRows = [];
+        errorMessage = null;
+        warningMessage = null;
+    }
+}

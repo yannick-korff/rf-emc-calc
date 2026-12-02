@@ -179,22 +179,29 @@
         double highestFrequencyHz = Math.Pow(10, highestDecade);
         double bottomY = Y(bottomLevelDb);
 
-        int harmonicCount = (int)Math.Min(highestFrequencyHz / Spectrum.FrequencyHz, MaximumHarmonicCount + 1);
-        harmonicsAreCut = harmonicCount > MaximumHarmonicCount;
+        double harmonicsInRange = Math.Floor(highestFrequencyHz / Spectrum.FrequencyHz);
+        harmonicsAreCut = harmonicsInRange > MaximumHarmonicCount;
+        int harmonicCount = (int)Math.Min(harmonicsInRange, MaximumHarmonicCount);
 
-        for (int harmonicNumber = 1; harmonicNumber <= Math.Min(harmonicCount, MaximumHarmonicCount); harmonicNumber++)
+        for (int harmonicNumber = 1; harmonicNumber <= harmonicCount; harmonicNumber++)
         {
             double amplitudeVolt = Spectrum.HarmonicAmplitudeVolt(harmonicNumber);
 
             // At 50 % duty cycle, the even harmonics are zero. Rounding leaves tiny values, which are below the plot.
-            if (amplitudeVolt <= 0 || LevelDbuV(amplitudeVolt) < bottomLevelDb)
+            if (amplitudeVolt <= 0)
+            {
+                continue;
+            }
+
+            double levelDb = LevelDbuV(amplitudeVolt);
+
+            if (levelDb < bottomLevelDb)
             {
                 continue;
             }
 
             double x = X(harmonicNumber * Spectrum.FrequencyHz);
-            double y = Y(LevelDbuV(amplitudeVolt));
-            path.Append($"M{Px(x)} {Px(bottomY)}V{Px(y)}");
+            path.Append($"M{Px(x)} {Px(bottomY)}V{Px(Y(levelDb))}");
         }
 
         harmonicsPath = path.ToString();

@@ -10,7 +10,7 @@
             Direction
             <select @bind="direction" @bind:after="Calculate">
                 <option value="@Direction.FrequencyToWavelength">Frequency → wavelength</option>
-                <option value="@Direction.WavelengthToFrequency">Wavelength → frequency</option>
+                <option value="@Direction.WavelengthToFrequency">Length → frequency, delay</option>
             </select>
         </label>
         <label>
@@ -32,9 +32,9 @@
             <label>
                 Unit
                 <select @bind="frequencyUnit" @bind:after="Calculate">
-                    @foreach ((string symbol, double _) in FrequencyUnits)
+                    @foreach (UnitOption unit in UnitOption.Frequency)
                     {
-                        <option value="@symbol">@symbol</option>
+                        <option value="@unit.Symbol">@unit.Symbol</option>
                     }
                 </select>
             </label>
@@ -50,9 +50,9 @@
             <label>
                 Unit
                 <select @bind="lengthUnit" @bind:after="Calculate">
-                    @foreach ((string symbol, double _) in LengthUnits)
+                    @foreach (UnitOption unit in UnitOption.Length)
                     {
-                        <option value="@symbol">@symbol</option>
+                        <option value="@unit.Symbol">@unit.Symbol</option>
                     }
                 </select>
             </label>
@@ -89,7 +89,7 @@
     {
         @if (direction == Direction.WavelengthToFrequency)
         {
-            <p class="hint">Frequency at which the length equals λ, λ/2 or λ/4.</p>
+            <p class="hint">Frequency at which the length equals λ, λ/2 or λ/4, and the time the wave needs for the length.</p>
         }
 
         <div class="result-groups">
@@ -121,16 +121,6 @@
     }
 
     private const string CustomCableName = "Custom";
-
-    private static readonly (string Symbol, double Factor)[] FrequencyUnits =
-    [
-        ("Hz", 1), ("kHz", 1e3), ("MHz", 1e6), ("GHz", 1e9),
-    ];
-
-    private static readonly (string Symbol, double Factor)[] LengthUnits =
-    [
-        ("m", 1), ("cm", 1e-2), ("mm", 1e-3),
-    ];
 
     /// <summary>
     /// The fractions of the wavelength that are shown in the results.
@@ -259,13 +249,13 @@
 
     private void CalculateWavelengths(double velocityFactor)
     {
-        if (!NumberFormatting.TryParse(frequencyText, out double frequency) || frequency <= 0)
+        if (!NumberFormatting.TryParsePositive(frequencyText, out double frequency))
         {
             errorMessage = "The frequency must be a number greater than zero.";
             return;
         }
 
-        double frequencyHz = frequency * FactorOf(frequencyUnit, FrequencyUnits);
+        double frequencyHz = UnitOption.ToSi(frequency, frequencyUnit, UnitOption.Frequency);
         double freeSpaceWavelength = Wavelength.InFreeSpace(frequencyHz);
         double cableWavelength = Wavelength.InCable(frequencyHz, velocityFactor);
 
@@ -278,13 +268,13 @@
 
     private void CalculateFrequencies(double velocityFactor)
     {
-        if (!NumberFormatting.TryParse(lengthText, out double length) || length <= 0)
+        if (!NumberFormatting.TryParsePositive(lengthText, out double length))
         {
             errorMessage = "The length must be a number greater than zero.";
             return;
         }
 
-        double lengthMeter = length * FactorOf(lengthUnit, LengthUnits);
+        double lengthMeter = UnitOption.ToSi(length, lengthUnit, UnitOption.Length);
 
         foreach ((string label, double divisor) in WavelengthFractions)
         {
@@ -297,18 +287,9 @@
             freeSpaceRows.Add(ResultRow.WithPrefix(freeSpaceFrequency, "Hz", label));
             cableRows.Add(ResultRow.WithPrefix(cableFrequency, "Hz", label));
         }
-    }
 
-    private static double FactorOf(string symbol, (string Symbol, double Factor)[] units)
-    {
-        foreach ((string unitSymbol, double factor) in units)
-        {
-            if (unitSymbol == symbol)
-            {
-                return factor;
-            }
-        }
-
-        throw new ArgumentException($"Unknown unit \"{symbol}\".", nameof(symbol));
+        // The time the wave needs from one end of the length to the other.
+        freeSpaceRows.Add(ResultRow.WithPrefix(PropagationDelay.InFreeSpace(lengthMeter), "s", "Delay"));
+        cableRows.Add(ResultRow.WithPrefix(PropagationDelay.InCable(lengthMeter, velocityFactor), "s", "Delay"));
     }
 }

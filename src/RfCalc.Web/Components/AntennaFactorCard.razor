@@ -144,7 +144,7 @@
         frequencyHz = 0;
         impedanceOhm = 0;
 
-        if (!NumberFormatting.TryParse(frequencyText, out double frequencyMhz) || frequencyMhz <= 0)
+        if (!NumberFormatting.TryParsePositive(frequencyText, out double frequencyMhz))
         {
             errorMessage = "The frequency must be a number greater than zero.";
             return false;

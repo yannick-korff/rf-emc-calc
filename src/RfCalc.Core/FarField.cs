@@ -104,4 +104,27 @@ public static class FarField
     {
         return wavelengthMeter / (2 * Math.PI);
     }
+
+    /// <summary>
+    /// The Fraunhofer distance 2·D² / λ for an antenna with the largest dimension D.
+    /// Beyond it, the path differences from the different parts of the antenna are small enough
+    /// (below λ/16), so the antenna looks like a point source.
+    /// </summary>
+    public static double FraunhoferDistance(double antennaSizeMeter, double wavelengthMeter)
+    {
+        Guard.Positive(antennaSizeMeter);
+        Guard.Positive(wavelengthMeter);
+
+        return 2 * antennaSizeMeter * antennaSizeMeter / wavelengthMeter;
+    }
+
+    /// <summary>
+    /// The distance where the far field starts. Both conditions must be met: the distance must be
+    /// beyond the Fraunhofer distance of the antenna and at least one wavelength.
+    /// For small antennas, λ decides, and for large antennas, 2·D² / λ decides.
+    /// </summary>
+    public static double FarFieldStartDistance(double antennaSizeMeter, double wavelengthMeter)
+    {
+        return Math.Max(FraunhoferDistance(antennaSizeMeter, wavelengthMeter), wavelengthMeter);
+    }
 }

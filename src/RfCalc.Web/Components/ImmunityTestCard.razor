@@ -83,12 +83,22 @@
         Calculate();
     }
 
+    /// <summary>
+    /// The inputs after reading and checking, already converted into the units of the formula.
+    /// </summary>
+    private readonly record struct Inputs(
+        double TestLevelVoltPerMeter,
+        double ModulationDepth,
+        double DistanceMeter,
+        double GainDbi,
+        double CableLossDb,
+        double MarginDb);
+
     private void Calculate()
     {
         ClearResults();
 
-        if (!TryReadInputs(out double testLevelVoltPerMeter, out double modulationDepth, out double distanceMeter,
-                out double gainDbi, out double cableLossDb, out double marginDb))
+        if (TryReadInputs() is not Inputs inputs)
         {
             return;
         }
@@ -96,9 +106,10 @@
         try
         {
             var power = ImmunityTestPower.ForTestLevel(
-                testLevelVoltPerMeter, modulationDepth, cableLossDb, gainDbi, distanceMeter, marginDb);
+                inputs.TestLevelVoltPerMeter, inputs.ModulationDepth, inputs.CableLossDb,
+                inputs.GainDbi, inputs.DistanceMeter, inputs.MarginDb);
 
-            ShowResults(testLevelVoltPerMeter, power);
+            ShowResults(inputs.TestLevelVoltPerMeter, power);
         }
         catch (ArgumentOutOfRangeException)
         {
@@ -111,57 +122,50 @@
     // ---------- Reading the inputs ----------
 
     /// <summary>
-    /// Reads all inputs. If one of them is not valid, an error message is set and false is returned.
+    /// Reads all inputs. If one of them is not valid, an error message is set and null is returned.
     /// </summary>
-    private bool TryReadInputs(out double testLevelVoltPerMeter, out double modulationDepth, out double distanceMeter,
-        out double gainDbi, out double cableLossDb, out double marginDb)
+    private Inputs? TryReadInputs()
     {
-        modulationDepth = 0;
-        distanceMeter = 0;
-        gainDbi = 0;
-        cableLossDb = 0;
-        marginDb = 0;
-
-        if (!NumberFormatting.TryParse(testLevelText, out testLevelVoltPerMeter) || testLevelVoltPerMeter <= 0)
+        if (!NumberFormatting.TryParsePositive(testLevelText, out double testLevelVoltPerMeter))
         {
             errorMessage = "The test level must be a number greater than zero.";
-            return false;
+            return null;
         }
 
         if (!NumberFormatting.TryParse(modulationDepthText, out double modulationDepthPercent)
             || !AmplitudeModulation.IsValidDepth(modulationDepthPercent / 100))
         {
             errorMessage = "The AM depth must be between 0 and 100 %. IEC 61000-4-3 uses 80 %.";
-            return false;
+            return null;
         }
 
-        if (!NumberFormatting.TryParse(distanceText, out distanceMeter) || distanceMeter <= 0)
+        if (!NumberFormatting.TryParsePositive(distanceText, out double distanceMeter))
         {
             errorMessage = "The distance must be a number greater than zero.";
-            return false;
+            return null;
         }
 
         if (!NumberFormatting.TryParse(gainText, out double gain))
         {
             errorMessage = "The antenna gain must be a number.";
-            return false;
+            return null;
         }
 
-        if (!NumberFormatting.TryParse(cableLossText, out cableLossDb))
+        if (!NumberFormatting.TryParse(cableLossText, out double cableLossDb))
         {
             errorMessage = "The cable loss must be a number. Use 0 if there is no cable.";
-            return false;
+            return null;
         }
 
-        if (!NumberFormatting.TryParse(marginText, out marginDb))
+        if (!NumberFormatting.TryParse(marginText, out double marginDb))
         {
             errorMessage = "The margin must be a number. Use 0 for no margin.";
-            return false;
+            return null;
         }
 
-        modulationDepth = modulationDepthPercent / 100;
-        gainDbi = gainUnit == Dbd ? AntennaGain.DbdToDbi(gain) : gain;
-        return true;
+        double gainDbi = gainUnit == Dbd ? AntennaGain.DbdToDbi(gain) : gain;
+
+        return new Inputs(testLevelVoltPerMeter, modulationDepthPercent / 100, distanceMeter, gainDbi, cableLossDb, marginDb);
     }
 
     // ---------- Showing the results ----------

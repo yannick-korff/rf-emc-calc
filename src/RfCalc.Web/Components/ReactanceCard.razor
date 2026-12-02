@@ -1,0 +1,202 @@
+<section class="card">
+    <h2>Reactance and resonance</h2>
+    <p class="hint">
+        X_L = 2π·f·L and X_C = 1/(2π·f·C). A real capacitor has a small series inductance (ESL),
+        so above its resonance it acts as an inductor. Enter the ESL as L to see up to which frequency it decouples.
+        Fields can be left empty.
+    </p>
+
+    <div class="input-row">
+        <label>
+            Frequency
+            <input inputmode="decimal" @bind="frequencyText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            Unit
+            <select @bind="frequencyUnit" @bind:after="Calculate">
+                @foreach (UnitOption unit in UnitOption.Frequency)
+                {
+                    <option value="@unit.Symbol">@unit.Symbol</option>
+                }
+            </select>
+        </label>
+    </div>
+
+    <div class="input-row">
+        <label>
+            Inductance L
+            <input inputmode="decimal" @bind="inductanceText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            Unit
+            <select @bind="inductanceUnit" @bind:after="Calculate">
+                @foreach (UnitOption unit in UnitOption.Inductance)
+                {
+                    <option value="@unit.Symbol">@unit.Symbol</option>
+                }
+            </select>
+        </label>
+        <label>
+            Capacitance C
+            <input inputmode="decimal" @bind="capacitanceText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            Unit
+            <select @bind="capacitanceUnit" @bind:after="Calculate">
+                @foreach (UnitOption unit in UnitOption.Capacitance)
+                {
+                    <option value="@unit.Symbol">@unit.Symbol</option>
+                }
+            </select>
+        </label>
+    </div>
+
+    <p class="message">@errorMessage</p>
+
+    @if (errorMessage is null)
+    {
+        <div class="result-groups">
+            @if (reactanceRows.Count > 0)
+            {
+                <ResultGroup Title="Reactance" Rows="reactanceRows" />
+            }
+
+            @if (resonanceRows.Count > 0)
+            {
+                <ResultGroup Title="Resonance" Rows="resonanceRows" />
+            }
+        </div>
+    }
+</section>
+
+@code {
+    // ---------- Inputs ----------
+
+    private string frequencyText = "100";
+    private string frequencyUnit = "MHz";
+    private string inductanceText = "1";
+    private string inductanceUnit = "nH";
+    private string capacitanceText = "100";
+    private string capacitanceUnit = "nF";
+
+    // ---------- Results ----------
+
+    private List<ResultRow> reactanceRows = [];
+    private List<ResultRow> resonanceRows = [];
+    private string? errorMessage;
+
+    protected override void OnInitialized()
+    {
+        Calculate();
+    }
+
+    /// <summary>
+    /// All three inputs are optional. Everything that can be calculated from the filled fields is shown.
+    /// </summary>
+    private void Calculate()
+    {
+        ClearResults();
+
+        if (!TryReadOptional(frequencyText, frequencyUnit, UnitOption.Frequency, "frequency", out double? frequencyHz)
+            || !TryReadOptional(inductanceText, inductanceUnit, UnitOption.Inductance, "inductance", out double? inductanceHenry)
+            || !TryReadOptional(capacitanceText, capacitanceUnit, UnitOption.Capacitance, "capacitance", out double? capacitanceFarad))
+        {
+            return;
+        }
+
+        try
+        {
+            ShowReactances(frequencyHz, inductanceHenry, capacitanceFarad);
+            ShowResonance(inductanceHenry, capacitanceFarad);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            // Happens for extreme inputs like 1e-300 pF, where a reactance gets infinite.
+            ClearResults();
+            errorMessage = "The inputs are outside the range that can be calculated.";
+            return;
+        }
+
+        if (reactanceRows.Count == 0 && resonanceRows.Count == 0)
+        {
+            errorMessage = "Enter a frequency with L or C for the reactance, or L and C for the resonance.";
+        }
+    }
+
+    // ---------- Reading the inputs ----------
+
+    /// <summary>
+    /// Reads an optional input in the selected unit. An empty field gives null.
+    /// An invalid value sets an error message and returns false.
+    /// </summary>
+    private bool TryReadOptional(string text, string unit, UnitOption[] units, string name, out double? siValue)
+    {
+        siValue = null;
+
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return true;
+        }
+
+        if (!NumberFormatting.TryParsePositive(text, out double value))
+        {
+            errorMessage = $"The {name} must be a number greater than zero, or empty.";
+            return false;
+        }
+
+        siValue = UnitOption.ToSi(value, unit, units);
+        return true;
+    }
+
+    // ---------- Showing the results ----------
+
+    /// <summary>
+    /// The reactances need a frequency. Each one is only shown if its L or C is given.
+    /// </summary>
+    private void ShowReactances(double? frequencyHz, double? inductanceHenry, double? capacitanceFarad)
+    {
+        if (!frequencyHz.HasValue)
+        {
+            return;
+        }
+
+        double frequency = frequencyHz.Value;
+
+        if (inductanceHenry.HasValue)
+        {
+            double inductiveReactance = Reactance.OfInductor(frequency, inductanceHenry.Value);
+            reactanceRows.Add(ResultRow.WithPrefix(inductiveReactance, "Ω", "X_L"));
+        }
+
+        if (capacitanceFarad.HasValue)
+        {
+            double capacitiveReactance = Reactance.OfCapacitor(frequency, capacitanceFarad.Value);
+            reactanceRows.Add(ResultRow.WithPrefix(capacitiveReactance, "Ω", "X_C"));
+        }
+
+        if (inductanceHenry.HasValue && capacitanceFarad.HasValue)
+        {
+            double seriesReactance = Reactance.OfSeriesCircuit(frequency, inductanceHenry.Value, capacitanceFarad.Value);
+            reactanceRows.Add(ResultRow.WithPrefix(seriesReactance, "Ω", "L + C in series", isHighlighted: true));
+        }
+    }
+
+    /// <summary>
+    /// The resonance needs both L and C, but no frequency.
+    /// </summary>
+    private void ShowResonance(double? inductanceHenry, double? capacitanceFarad)
+    {
+        if (inductanceHenry.HasValue && capacitanceFarad.HasValue)
+        {
+            double resonanceHz = Reactance.ResonanceFrequency(inductanceHenry.Value, capacitanceFarad.Value);
+            resonanceRows.Add(ResultRow.WithPrefix(resonanceHz, "Hz", "f₀", isHighlighted: true));
+        }
+    }
+
+    private void ClearResults()
+    {
+        reactanceRows = [];
+        resonanceRows = [];
+        errorMessage = null;
+    }
+}

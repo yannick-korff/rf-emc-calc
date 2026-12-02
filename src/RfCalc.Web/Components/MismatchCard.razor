@@ -184,8 +184,7 @@
             return null;
         }
 
-        if (!NumberFormatting.TryParse(loadReactanceText, out double loadReactanceOhm)
-            || !double.IsFinite(loadReactanceOhm))
+        if (!NumberFormatting.TryParse(loadReactanceText, out double loadReactanceOhm))
         {
             errorMessage = "The load reactance X must be a number. It is 0 for a purely resistive load.";
             return null;
