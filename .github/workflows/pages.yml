@@ -24,34 +24,24 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # The SDK version comes from global.json, so every run builds with the same SDK.
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
 
       - name: Run unit tests
         run: dotnet test RfCalc.slnx --configuration Release
 
-  deploy:
+  build:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: test
     runs-on: ubuntu-latest
-
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
 
@@ -75,21 +65,32 @@ jobs:
           sed -i 's|href="css/app.css"|href="css/app.css?v=${{ github.sha }}"|' publish/wwwroot/index.html
           grep -q 'href="css/app.css?v=${{ github.sha }}"' publish/wwwroot/index.html
 
-      # Without this file, GitHub Pages ignores folders that start with an underscore,
-      # which would hide the "_framework" folder of Blazor.
-      - name: Disable Jekyll processing
-        run: touch publish/wwwroot/.nojekyll
-
       # GitHub Pages shows 404.html for unknown paths. A copy of index.html lets Blazor
       # handle these paths itself, so a reload on a sub page still works.
       - name: Add a fallback page for unknown paths
         run: cp publish/wwwroot/index.html publish/wwwroot/404.html
 
-      - uses: actions/configure-pages@v5
-
-      - uses: actions/upload-pages-artifact@v3
+      # A site published by a workflow is not processed by Jekyll, so the folder "_framework"
+      # of Blazor is served as it is, without a .nojekyll file.
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: publish/wwwroot
 
+  # A separate job, because deploy-pages in the same job often does not find the artifact
+  # that was uploaded just before (https://github.com/actions/deploy-pages/issues/451).
+  # A failed deploy can then also be re-run alone, without building again.
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+
+    permissions:
+      pages: write
+      id-token: write
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

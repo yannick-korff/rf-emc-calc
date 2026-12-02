@@ -14,14 +14,14 @@ public class NavigationShellTests : BunitContext
     }
 
     [Fact]
-    public void ThePathShowsTheSelectedCard()
+    public async Task ThePathShowsTheSelectedCard()
     {
         IRenderedComponent<NavigationShell> bar = Render<NavigationShell>();
         CardNavigator navigator = Services.GetRequiredService<CardNavigator>();
 
         Assert.Equal("~/rf-emc-calc", PathText(bar));
 
-        bar.InvokeAsync(() => navigator.SelectAsync("l-matching")).GetAwaiter().GetResult();
+        await bar.InvokeAsync(() => navigator.SelectAsync("l-matching"));
 
         Assert.Equal("~/rf-emc-calc/matching/l-matching", PathText(bar));
     }
