@@ -246,7 +246,7 @@
     public void LoadInputs(ShareValues values)
     {
         valueText = values.Get("value", valueText);
-        selectedSymbol = values.GetLevelUnit("unit", selectedSymbol);
+        selectedSymbol = values.GetLevelUnit("unit", selectedSymbol, LevelUnit.All);
         impedanceText = values.Get("impedance", impedanceText);
         isAmplitudeModulated = values.GetBool("am", isAmplitudeModulated);
         modulationDepthText = values.Get("modulationDepth", modulationDepthText);

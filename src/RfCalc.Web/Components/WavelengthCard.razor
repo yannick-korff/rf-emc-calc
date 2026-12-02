@@ -218,13 +218,23 @@
 
         cableTitle = $"In cable (VF {NumberFormatting.FormatInput(velocityFactor)})";
 
-        if (direction == Direction.FrequencyToWavelength)
+        try
         {
-            CalculateWavelengths(velocityFactor);
+            if (direction == Direction.FrequencyToWavelength)
+            {
+                CalculateWavelengths(velocityFactor);
+            }
+            else
+            {
+                CalculateFrequencies(velocityFactor);
+            }
         }
-        else
+        catch (ArgumentOutOfRangeException)
         {
-            CalculateFrequencies(velocityFactor);
+            // Happens for extreme inputs like 1e300 GHz, which become infinity in Hz.
+            freeSpaceRows = [];
+            cableRows = [];
+            errorMessage = "The inputs are outside the range that can be calculated.";
         }
     }
 

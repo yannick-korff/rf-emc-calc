@@ -89,26 +89,32 @@ public sealed class ShareValues
     }
 
     /// <summary>
-    /// A level unit like "dBµV".
+    /// A level unit like "dBµV". Only the units that the select box of the card offers are allowed,
+    /// for example only power units for a transmit power.
     /// </summary>
-    public string GetLevelUnit(string name, string fallback)
+    public string GetLevelUnit(string name, string fallback, IEnumerable<LevelUnit> units)
     {
-        return GetOneOf(name, fallback, LevelUnit.All.Select(unit => unit.Symbol));
+        return GetOneOf(name, fallback, units.Select(unit => unit.Symbol));
     }
 
     /// <summary>
     /// A select box for an enum, written with the name of the value, for example "BandPass".
+    /// If the card offers only some of the values, they are given as options.
     /// </summary>
-    public TEnum GetEnum<TEnum>(string name, TEnum fallback) where TEnum : struct, Enum
+    public TEnum GetEnum<TEnum>(string name, TEnum fallback, IEnumerable<TEnum>? options = null)
+        where TEnum : struct, Enum
     {
-        if (values.TryGetValue(name, out string? value)
-            && Enum.TryParse(value, out TEnum result)
-            && Enum.IsDefined(result))
+        // Only the exact name counts. Enum.TryParse alone would also take numbers like "2"
+        // or lists like "LowPass,HighPass".
+        if (!values.TryGetValue(name, out string? value) || !Enum.GetNames<TEnum>().Contains(value))
         {
-            return result;
+            return fallback;
         }
 
-        return fallback;
+        TEnum result = Enum.Parse<TEnum>(value);
+        bool isOffered = options is null || options.Contains(result);
+
+        return isOffered ? result : fallback;
     }
 
     /// <summary>

@@ -107,13 +107,23 @@
             return;
         }
 
-        if (direction == Direction.GeometryToImpedance)
+        try
         {
-            CalculateImpedance(innerDiameter, permittivity);
+            if (direction == Direction.GeometryToImpedance)
+            {
+                CalculateImpedance(innerDiameter, permittivity);
+            }
+            else
+            {
+                CalculateOuterDiameter(innerDiameter, permittivity);
+            }
         }
-        else
+        catch (ArgumentOutOfRangeException)
         {
-            CalculateOuterDiameter(innerDiameter, permittivity);
+            // Happens for extreme inputs like an inner diameter of 1e-310 mm, where D/d becomes infinite.
+            lineRows = [];
+            perMeterRows = [];
+            errorMessage = "The inputs are outside the range that can be calculated.";
         }
     }
 

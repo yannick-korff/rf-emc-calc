@@ -349,7 +349,7 @@
     {
         direction = values.GetEnum("direction", direction);
         powerText = values.Get("power", powerText);
-        powerSymbol = values.GetLevelUnit("powerUnit", powerSymbol);
+        powerSymbol = values.GetLevelUnit("powerUnit", powerSymbol, PowerUnits);
         fieldText = values.Get("field", fieldText);
         fieldUnit = values.GetOneOf("fieldUnit", fieldUnit, [VoltPerMeter, DecibelMicrovoltPerMeter]);
         cableLossText = values.Get("cableLoss", cableLossText);

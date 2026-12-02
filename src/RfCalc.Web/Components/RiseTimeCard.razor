@@ -124,7 +124,16 @@
             riseTimeSecond = RiseTime.RiseTimeFromBandwidth(bandwidthHz);
         }
 
-        ShowResults(riseTimeSecond);
+        try
+        {
+            ShowResults(riseTimeSecond);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            // Happens for extreme inputs like 1e-320 ps, which become zero in seconds.
+            resultRows = [];
+            errorMessage = "The inputs are outside the range that can be calculated.";
+        }
     }
 
     /// <summary>

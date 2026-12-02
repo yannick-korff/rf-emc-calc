@@ -76,13 +76,23 @@
             return;
         }
 
-        if (operation == Operation.Add)
+        try
         {
-            ShowSum(firstDb, secondDb);
+            if (operation == Operation.Add)
+            {
+                ShowSum(firstDb, secondDb);
+            }
+            else
+            {
+                ShowSignalWithoutNoise(firstDb, secondDb);
+            }
         }
-        else
+        catch (ArgumentOutOfRangeException)
         {
-            ShowSignalWithoutNoise(firstDb, secondDb);
+            // Happens for extreme inputs, for example a reading only 1e-17 dB above the noise,
+            // where the difference of the powers rounds to zero.
+            resultRows = [];
+            errorMessage = "The inputs are outside the range that can be calculated.";
         }
     }
 

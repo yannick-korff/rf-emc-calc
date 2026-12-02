@@ -103,15 +103,24 @@
             return;
         }
 
-        double decibel = inputKind switch
+        try
         {
-            InputKind.PowerRatio => Decibel.FromPowerRatio(value),
-            InputKind.AmplitudeRatio => Decibel.FromAmplitudeRatio(value),
-            _ => value,
-        };
+            double decibel = inputKind switch
+            {
+                InputKind.PowerRatio => Decibel.FromPowerRatio(value),
+                InputKind.AmplitudeRatio => Decibel.FromAmplitudeRatio(value),
+                _ => value,
+            };
 
-        currentDecibel = decibel;
-        ShowResults(decibel);
+            currentDecibel = decibel;
+            ShowResults(decibel);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            // Happens for extreme inputs, where a ratio overflows to infinity or underflows to zero.
+            ClearResults();
+            errorMessage = "The inputs are outside the range that can be calculated.";
+        }
     }
 
     /// <summary>
