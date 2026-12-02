@@ -1,3 +1,5 @@
+@implements IShareableCard
+
 <section class="card">
     <h2>Trapezoid spectrum</h2>
     <p class="hint">
@@ -257,5 +259,32 @@
         levelRows = [];
         errorMessage = null;
         warningMessage = null;
+    }
+
+    // ---------- Sharing ----------
+
+    public ShareValues SaveInputs() => new()
+    {
+        ["amplitude"] = amplitudeText,
+        ["frequency"] = frequencyText,
+        ["frequencyUnit"] = frequencyUnit,
+        ["dutyCycle"] = dutyCycleText,
+        ["riseTime"] = riseTimeText,
+        ["riseTimeUnit"] = riseTimeUnit,
+        ["checkFrequency"] = checkFrequencyText,
+    };
+
+    public void LoadInputs(ShareValues values)
+    {
+        amplitudeText = values.Get("amplitude", amplitudeText);
+        frequencyText = values.Get("frequency", frequencyText);
+        frequencyUnit = values.GetUnit("frequencyUnit", frequencyUnit, UnitOption.Frequency);
+        dutyCycleText = values.Get("dutyCycle", dutyCycleText);
+        riseTimeText = values.Get("riseTime", riseTimeText);
+        riseTimeUnit = values.GetUnit("riseTimeUnit", riseTimeUnit, UnitOption.Time);
+        checkFrequencyText = values.Get("checkFrequency", checkFrequencyText);
+
+        Calculate();
+        StateHasChanged();
     }
 }

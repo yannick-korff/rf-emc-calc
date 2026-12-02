@@ -1,3 +1,5 @@
+@implements IShareableCard
+
 <section class="card">
     <h2>Wavelength and frequency</h2>
     <p class="hint">
@@ -291,5 +293,46 @@
         // The time the wave needs from one end of the length to the other.
         freeSpaceRows.Add(ResultRow.WithPrefix(PropagationDelay.InFreeSpace(lengthMeter), "s", "Delay"));
         cableRows.Add(ResultRow.WithPrefix(PropagationDelay.InCable(lengthMeter, velocityFactor), "s", "Delay"));
+    }
+
+    // ---------- Sharing ----------
+
+    public ShareValues SaveInputs() => new()
+    {
+        ["direction"] = direction.ToString(),
+        ["medium"] = medium.ToString(),
+        ["frequency"] = frequencyText,
+        ["frequencyUnit"] = frequencyUnit,
+        ["length"] = lengthText,
+        ["lengthUnit"] = lengthUnit,
+        ["cable"] = selectedCableName,
+        ["velocityFactor"] = velocityFactorText,
+    };
+
+    public void LoadInputs(ShareValues values)
+    {
+        direction = values.GetEnum("direction", direction);
+        medium = values.GetEnum("medium", medium);
+        frequencyText = values.Get("frequency", frequencyText);
+        frequencyUnit = values.GetUnit("frequencyUnit", frequencyUnit, UnitOption.Frequency);
+        lengthText = values.Get("length", lengthText);
+        lengthUnit = values.GetUnit("lengthUnit", lengthUnit, UnitOption.Length);
+
+        IEnumerable<string> cableNames = CablePreset.All.Select(cable => cable.Name).Append(CustomCableName);
+        selectedCableName = values.GetOneOf("cable", selectedCableName, cableNames);
+
+        // A preset brings its own velocity factor. A custom cable takes it from the link,
+        // and the permittivity follows from it. Both methods calculate the results.
+        if (selectedCableName == CustomCableName)
+        {
+            velocityFactorText = values.Get("velocityFactor", velocityFactorText);
+            OnVelocityFactorChanged();
+        }
+        else
+        {
+            ApplyCablePreset();
+        }
+
+        StateHasChanged();
     }
 }

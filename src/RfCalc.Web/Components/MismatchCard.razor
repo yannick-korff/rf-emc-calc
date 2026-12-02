@@ -1,3 +1,5 @@
+@implements IShareableCard
+
 <section class="card">
     <h2>VSWR ↔ return loss</h2>
     <p class="hint">
@@ -243,5 +245,28 @@
         powerRows = [];
         errorMessage = null;
         loadReflection = null;
+    }
+
+    // ---------- Sharing ----------
+
+    public ShareValues SaveInputs() => new()
+    {
+        ["kind"] = inputKind.ToString(),
+        ["value"] = valueText,
+        ["loadResistance"] = loadResistanceText,
+        ["loadReactance"] = loadReactanceText,
+        ["lineImpedance"] = lineImpedanceText,
+    };
+
+    public void LoadInputs(ShareValues values)
+    {
+        inputKind = values.GetEnum("kind", inputKind);
+        valueText = values.Get("value", valueText);
+        loadResistanceText = values.Get("loadResistance", loadResistanceText);
+        loadReactanceText = values.Get("loadReactance", loadReactanceText);
+        lineImpedanceText = values.Get("lineImpedance", lineImpedanceText);
+
+        Calculate();
+        StateHasChanged();
     }
 }

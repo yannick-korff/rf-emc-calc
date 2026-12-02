@@ -1,3 +1,5 @@
+@implements IShareableCard
+
 <section class="card">
     <h2>Antenna factor ↔ gain</h2>
     <p class="hint">
@@ -203,5 +205,30 @@
         gainRows = [];
         wavelengthRows = [];
         errorMessage = null;
+    }
+
+    // ---------- Sharing ----------
+
+    public ShareValues SaveInputs() => new()
+    {
+        ["direction"] = direction.ToString(),
+        ["gain"] = gainText,
+        ["gainUnit"] = gainUnit,
+        ["antennaFactor"] = antennaFactorText,
+        ["frequency"] = frequencyText,
+        ["impedance"] = impedanceText,
+    };
+
+    public void LoadInputs(ShareValues values)
+    {
+        direction = values.GetEnum("direction", direction);
+        gainText = values.Get("gain", gainText);
+        gainUnit = values.GetOneOf("gainUnit", gainUnit, [Dbi, Dbd]);
+        antennaFactorText = values.Get("antennaFactor", antennaFactorText);
+        frequencyText = values.Get("frequency", frequencyText);
+        impedanceText = values.Get("impedance", impedanceText);
+
+        Calculate();
+        StateHasChanged();
     }
 }

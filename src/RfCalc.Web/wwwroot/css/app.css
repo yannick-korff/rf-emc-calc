@@ -260,13 +260,18 @@ body {
     white-space: nowrap;
 }
 
-/* The menu button and its list are only meant for phones. */
+/*
+ * The search and menu buttons at the bottom right are meant for devices that are used with a finger,
+ * like phones and tablets: they have no keyboard for / and Ctrl+K. This depends on the input,
+ * not on the width, so a narrow desktop window keeps the buttons in the bar, and a wide tablet
+ * still gets the buttons at the bottom.
+ */
 .menu-button,
 .menu-sheet {
     display: none;
 }
 
-@media (max-width: 700px) {
+@media (hover: none) and (pointer: coarse) {
     .menu-button {
         display: block;
         position: fixed;
@@ -300,7 +305,22 @@ body {
         text-align: left;
     }
 
-    /* The search and help buttons are in the menu on a phone, the path gets the whole bar. */
+    /* The magnifier sits left of the menu button and opens the search, like Ctrl+K. */
+    .menu-button.search-button {
+        right: 66px;
+    }
+
+    .search-button svg {
+        width: 18px;
+        height: 18px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        vertical-align: middle;
+    }
+
+    /* The search and help buttons are at the bottom on a phone, the path gets the whole bar. */
     .nav-actions {
         display: none;
     }
@@ -315,12 +335,17 @@ body {
     scroll-margin-top: 44px;
 }
 
+/* A jump gives the card the focus. Instead of a focus ring, its border lights up (.flash). */
+.card-slot:focus {
+    outline: none;
+}
+
 .card-tools {
     position: absolute;
-    top: 7px;
+    top: 8px;
     right: 9px;
     display: flex;
-    gap: 6px;
+    gap: 8px;
 }
 
 .card-tool {
@@ -328,6 +353,7 @@ body {
     border: none;
     background: none;
     font: inherit;
+    font-size: 0.75rem;
     color: var(--muted);
     cursor: pointer;
 }
@@ -337,9 +363,9 @@ body {
     color: var(--accent);
 }
 
-/* Leaves room for the link and pin buttons at the right end of the title. */
+/* Leaves room for the link, share and pin buttons at the right end of the title. */
 .card-slot .card h2 {
-    padding-right: 60px;
+    padding-right: 116px;
 }
 
 /* After a jump, the border of the card lights up for a moment. */

@@ -1,3 +1,5 @@
+@implements IShareableCard
+
 <section class="card">
     <h2>Near field and far field</h2>
     <p class="hint">
@@ -169,5 +171,28 @@
         chartDistanceMeter = null;
         errorMessage = null;
         warningMessage = null;
+    }
+
+    // ---------- Sharing ----------
+
+    public ShareValues SaveInputs() => new()
+    {
+        ["frequency"] = frequencyText,
+        ["frequencyUnit"] = frequencyUnit,
+        ["antennaSize"] = antennaSizeText,
+        ["antennaSizeUnit"] = antennaSizeUnit,
+        ["distance"] = distanceText,
+    };
+
+    public void LoadInputs(ShareValues values)
+    {
+        frequencyText = values.Get("frequency", frequencyText);
+        frequencyUnit = values.GetUnit("frequencyUnit", frequencyUnit, UnitOption.Frequency);
+        antennaSizeText = values.Get("antennaSize", antennaSizeText);
+        antennaSizeUnit = values.GetUnit("antennaSizeUnit", antennaSizeUnit, UnitOption.Length);
+        distanceText = values.Get("distance", distanceText);
+
+        Calculate();
+        StateHasChanged();
     }
 }

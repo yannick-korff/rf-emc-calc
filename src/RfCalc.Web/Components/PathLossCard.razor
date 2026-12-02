@@ -1,3 +1,5 @@
+@implements IShareableCard
+
 <section class="card">
     <h2>Free-space path loss</h2>
     <p class="hint">
@@ -177,5 +179,32 @@
         receivedRows = [];
         errorMessage = null;
         warningMessage = null;
+    }
+
+    // ---------- Sharing ----------
+
+    public ShareValues SaveInputs() => new()
+    {
+        ["frequency"] = frequencyText,
+        ["frequencyUnit"] = frequencyUnit,
+        ["distance"] = distanceText,
+        ["distanceUnit"] = distanceUnit,
+        ["transmitPower"] = transmitPowerText,
+        ["transmitGain"] = transmitGainText,
+        ["receiveGain"] = receiveGainText,
+    };
+
+    public void LoadInputs(ShareValues values)
+    {
+        frequencyText = values.Get("frequency", frequencyText);
+        frequencyUnit = values.GetUnit("frequencyUnit", frequencyUnit, UnitOption.Frequency);
+        distanceText = values.Get("distance", distanceText);
+        distanceUnit = values.GetUnit("distanceUnit", distanceUnit, UnitOption.Length);
+        transmitPowerText = values.Get("transmitPower", transmitPowerText);
+        transmitGainText = values.Get("transmitGain", transmitGainText);
+        receiveGainText = values.Get("receiveGain", receiveGainText);
+
+        Calculate();
+        StateHasChanged();
     }
 }

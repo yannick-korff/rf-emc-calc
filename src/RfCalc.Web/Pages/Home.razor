@@ -1,46 +1,66 @@
 @page "/"
-@inject IJSRuntime JS
+@implements IDisposable
+@inject CardNavigator Navigator
+@inject NavigationManager Navigation
 
 <PageTitle>RF EMC Calc</PageTitle>
 
 @*
     Every card sits in a slot with its own ID, so it can be linked as …/#lc-filter.
     Pinned cards come first. @key keeps each card with its inputs when it moves to the top.
+    tabindex="-1" lets a jump give the slot the focus, without adding it to the Tab order.
 *@
-@foreach (CardEntry entry in OrderedEntries)
+@foreach (CardEntry entry in Navigator.OrderedEntries)
 {
-    bool isPinned = pinnedIds.Contains(entry.Id);
+    bool isPinned = Navigator.IsPinned(entry.Id);
 
-    <div class="card-slot" id="@entry.Id" data-group="@entry.Group" data-pinned="@(isPinned ? "true" : "false")" @key="entry.Id">
+    <div class="card-slot" id="@entry.Id" data-group="@entry.Group" tabindex="-1" @key="entry.Id">
         <div class="card-tools">
-            <button class="card-tool" title="Copy the link to this card" @onclick="() => CopyLink(entry)">
-                @(copiedId == entry.Id ? "copied" : "#")
+            <button class="card-tool" title="Copy the link to this calculator" @onclick="() => CopyLink(entry, withInputs: false)">
+                @(IsCopied(entry, withInputs: false) ? "copied" : "link")
             </button>
+
+            @if (IsShareable(entry))
+            {
+                <button class="card-tool" title="Copy a link with all inputs, so others see the same calculation"
+                        @onclick="() => CopyLink(entry, withInputs: true)">
+                    @(IsCopied(entry, withInputs: true) ? "copied" : "share")
+                </button>
+            }
+
             <button class="@(isPinned ? "card-tool pinned" : "card-tool")"
                     title="@(isPinned ? "Unpin this card" : "Pin this card to the top")"
-                    @onclick="() => TogglePin(entry)">
+                    @onclick="() => Navigator.TogglePinAsync(entry.Id)">
                 @(isPinned ? "★" : "☆")
             </button>
         </div>
 
-        <DynamicComponent Type="entry.ComponentType" />
+        <DynamicComponent Type="entry.ComponentType" @ref="cards[entry.Id]" />
     </div>
 }
 
 @code {
     /// <summary>
-    /// The IDs of the pinned cards. They are saved in the browser, so they stay after a reload.
+    /// The rendered cards by their ID, so the page can read and set their inputs.
     /// </summary>
-    private HashSet<string> pinnedIds = [];
-
-    private string? copiedId;
+    private readonly Dictionary<string, DynamicComponent> cards = [];
 
     /// <summary>
-    /// Pinned cards first, then all others, both in the order of the catalog.
+    /// The button that just copied a link, so it shows "copied" for a moment.
     /// </summary>
-    private IEnumerable<CardEntry> OrderedEntries =>
-        CardCatalog.All.Where(entry => pinnedIds.Contains(entry.Id))
-            .Concat(CardCatalog.All.Where(entry => !pinnedIds.Contains(entry.Id)));
+    private (string Id, bool WithInputs)? copied;
+
+    /// <summary>
+    /// Counts the copies, so the timer of an earlier copy does not end the "copied" of a later one.
+    /// </summary>
+    private int copyCount;
+
+    protected override void OnInitialized()
+    {
+        // A link pasted into a tab where the page is already open only changes the part after the #,
+        // so the page does not load again. The card is opened here instead.
+        Navigation.LocationChanged += OnLocationChanged;
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -49,41 +69,89 @@
             return;
         }
 
-        string[] savedIds = await JS.InvokeAsync<string[]>("rfNavigation.loadPins");
-        pinnedIds = savedIds.Where(id => CardCatalog.All.Any(entry => entry.Id == id)).ToHashSet();
+        await Navigator.LoadPinsAsync();
         StateHasChanged();
 
-        // The cards exist now, so a link like …/#lc-filter can scroll to its card.
-        await JS.InvokeVoidAsync("rfNavigation.cardsReady");
+        await OpenLinkedCard(Navigation.Uri, waitForLayout: true);
     }
 
-    private async Task TogglePin(CardEntry entry)
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs args)
     {
-        if (!pinnedIds.Remove(entry.Id))
-        {
-            pinnedIds.Add(entry.Id);
-        }
-
-        // Cast to object: otherwise Blazor would pass each ID as its own argument instead of one array.
-        await JS.InvokeVoidAsync("rfNavigation.savePins", (object)pinnedIds.ToArray());
+        InvokeAsync(() => OpenLinkedCard(args.Location, waitForLayout: false));
     }
 
     /// <summary>
-    /// Copies the link and shows "copied" for a moment instead of the "#".
+    /// Opens the card of a link like …/#lc-filter. A shared link like …/#lc-filter?type=BandPass also
+    /// fills in the inputs. The address is kept, so a reload still has the inputs.
     /// </summary>
-    private async Task CopyLink(CardEntry entry)
+    /// <param name="waitForLayout">
+    /// True at the start: the browser tried to scroll to the card before it was rendered,
+    /// and the masonry layout needs a moment to place the cards.
+    /// </param>
+    private async Task OpenLinkedCard(string address, bool waitForLayout)
     {
-        bool isCopied = await JS.InvokeAsync<bool>("rfNavigation.copyLink", entry.Id);
+        (string? cardId, string? inputs) = CardNavigator.ReadAddress(address);
 
-        if (!isCopied)
+        if (cardId is null || !cards.TryGetValue(cardId, out DynamicComponent? component))
         {
             return;
         }
 
-        copiedId = entry.Id;
+        if (inputs is not null && component.Instance is IShareableCard card)
+        {
+            card.LoadInputs(ShareValues.Parse(inputs));
+        }
+
+        if (waitForLayout)
+        {
+            int jumpsBefore = Navigator.JumpCount;
+            await Task.Delay(300);
+
+            // The user already jumped somewhere else, for example with a key.
+            if (Navigator.JumpCount != jumpsBefore)
+            {
+                return;
+            }
+        }
+
+        await Navigator.JumpToAsync(cardId, keepAddress: true);
+    }
+
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= OnLocationChanged;
+    }
+
+    private static bool IsShareable(CardEntry entry) => entry.ComponentType.IsAssignableTo(typeof(IShareableCard));
+
+    private bool IsCopied(CardEntry entry, bool withInputs) => copied == (entry.Id, withInputs);
+
+    /// <summary>
+    /// Copies the link to the card, with or without its inputs, and shows "copied" for a moment.
+    /// </summary>
+    private async Task CopyLink(CardEntry entry, bool withInputs)
+    {
+        string hash = entry.Id;
+
+        if (withInputs && cards[entry.Id].Instance is IShareableCard card)
+        {
+            hash += CardNavigator.InputsSeparator + card.SaveInputs().ToText();
+        }
+
+        if (!await Navigator.CopyLinkAsync(hash))
+        {
+            return;
+        }
+
+        copied = (entry.Id, withInputs);
+        int thisCopy = ++copyCount;
         StateHasChanged();
 
         await Task.Delay(1200);
-        copiedId = null;
+
+        if (thisCopy == copyCount)
+        {
+            copied = null;
+        }
     }
 }

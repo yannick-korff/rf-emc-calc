@@ -1,3 +1,5 @@
+@implements IShareableCard
+
 @using System.Numerics
 
 <section class="card">
@@ -203,5 +205,28 @@
 
         string kind = element.Kind == ElementKind.Inductor ? "L" : "C";
         rows.Add(ResultRow.WithPrefix(element.Value, element.Unit, $"{position} {kind}"));
+    }
+
+    // ---------- Sharing ----------
+
+    public ShareValues SaveInputs() => new()
+    {
+        ["loadResistance"] = loadResistanceText,
+        ["loadReactance"] = loadReactanceText,
+        ["sourceResistance"] = sourceResistanceText,
+        ["frequency"] = frequencyText,
+        ["frequencyUnit"] = frequencyUnit,
+    };
+
+    public void LoadInputs(ShareValues values)
+    {
+        loadResistanceText = values.Get("loadResistance", loadResistanceText);
+        loadReactanceText = values.Get("loadReactance", loadReactanceText);
+        sourceResistanceText = values.Get("sourceResistance", sourceResistanceText);
+        frequencyText = values.Get("frequency", frequencyText);
+        frequencyUnit = values.GetUnit("frequencyUnit", frequencyUnit, UnitOption.Frequency);
+
+        Calculate();
+        StateHasChanged();
     }
 }

@@ -1,3 +1,5 @@
+@implements IShareableCard
+
 <section class="card">
     <h2>Reactance and resonance</h2>
     <p class="hint">
@@ -222,5 +224,30 @@
         chartFrequencyHz = null;
         chartInductanceHenry = null;
         chartCapacitanceFarad = null;
+    }
+
+    // ---------- Sharing ----------
+
+    public ShareValues SaveInputs() => new()
+    {
+        ["frequency"] = frequencyText,
+        ["frequencyUnit"] = frequencyUnit,
+        ["inductance"] = inductanceText,
+        ["inductanceUnit"] = inductanceUnit,
+        ["capacitance"] = capacitanceText,
+        ["capacitanceUnit"] = capacitanceUnit,
+    };
+
+    public void LoadInputs(ShareValues values)
+    {
+        frequencyText = values.Get("frequency", frequencyText);
+        frequencyUnit = values.GetUnit("frequencyUnit", frequencyUnit, UnitOption.Frequency);
+        inductanceText = values.Get("inductance", inductanceText);
+        inductanceUnit = values.GetUnit("inductanceUnit", inductanceUnit, UnitOption.Inductance);
+        capacitanceText = values.Get("capacitance", capacitanceText);
+        capacitanceUnit = values.GetUnit("capacitanceUnit", capacitanceUnit, UnitOption.Capacitance);
+
+        Calculate();
+        StateHasChanged();
     }
 }

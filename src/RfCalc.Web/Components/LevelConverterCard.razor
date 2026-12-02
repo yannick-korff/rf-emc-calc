@@ -1,3 +1,5 @@
+@implements IShareableCard
+
 <section class="card">
     <h2>Level converter</h2>
     <p class="hint">
@@ -228,5 +230,28 @@
         peakRows = [];
         averageRows = [];
         errorMessage = null;
+    }
+
+    // ---------- Sharing ----------
+
+    public ShareValues SaveInputs() => new()
+    {
+        ["value"] = valueText,
+        ["unit"] = selectedSymbol,
+        ["impedance"] = impedanceText,
+        ["am"] = ShareValues.FromBool(isAmplitudeModulated),
+        ["modulationDepth"] = modulationDepthText,
+    };
+
+    public void LoadInputs(ShareValues values)
+    {
+        valueText = values.Get("value", valueText);
+        selectedSymbol = values.GetLevelUnit("unit", selectedSymbol);
+        impedanceText = values.Get("impedance", impedanceText);
+        isAmplitudeModulated = values.GetBool("am", isAmplitudeModulated);
+        modulationDepthText = values.Get("modulationDepth", modulationDepthText);
+
+        Calculate();
+        StateHasChanged();
     }
 }

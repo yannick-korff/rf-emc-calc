@@ -1,3 +1,5 @@
+@implements IShareableCard
+
 <section class="card">
     <h2>Conducted immunity power</h2>
     <p class="hint">
@@ -171,5 +173,28 @@
         eutRows = [];
         powerRows = [];
         errorMessage = null;
+    }
+
+    // ---------- Sharing ----------
+
+    public ShareValues SaveInputs() => new()
+    {
+        ["testLevel"] = testLevelText,
+        ["modulationDepth"] = modulationDepthText,
+        ["attenuator"] = attenuatorText,
+        ["margin"] = marginText,
+        ["eutImpedance"] = eutImpedanceText,
+    };
+
+    public void LoadInputs(ShareValues values)
+    {
+        testLevelText = values.Get("testLevel", testLevelText);
+        modulationDepthText = values.Get("modulationDepth", modulationDepthText);
+        attenuatorText = values.Get("attenuator", attenuatorText);
+        marginText = values.Get("margin", marginText);
+        eutImpedanceText = values.Get("eutImpedance", eutImpedanceText);
+
+        Calculate();
+        StateHasChanged();
     }
 }

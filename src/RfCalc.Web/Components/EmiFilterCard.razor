@@ -1,3 +1,5 @@
+@implements IShareableCard
+
 <section class="card">
     <h2>EMI line filter</h2>
     <p class="hint">
@@ -278,5 +280,44 @@
             new ChartMarker(commonModeCornerHz, "CM"),
             new ChartMarker(differentialModeCornerHz, "DM"),
         ];
+    }
+
+    // ---------- Sharing ----------
+
+    public ShareValues SaveInputs() => new()
+    {
+        ["choke"] = chokeText,
+        ["chokeUnit"] = chokeUnit,
+        ["leakage"] = leakagePercentText,
+        ["xCapacitance"] = xCapacitanceText,
+        ["xCapacitanceUnit"] = xCapacitanceUnit,
+        ["yCapacitance"] = yCapacitanceText,
+        ["yCapacitanceUnit"] = yCapacitanceUnit,
+        ["checkFrequency"] = checkFrequencyText,
+        ["checkFrequencyUnit"] = checkFrequencyUnit,
+        ["mainsVoltage"] = mainsVoltageText,
+        ["mainsFrequency"] = mainsFrequencyText,
+        ["safeVoltage"] = safeVoltageText,
+        ["dischargeTime"] = dischargeTimeText,
+    };
+
+    public void LoadInputs(ShareValues values)
+    {
+        chokeText = values.Get("choke", chokeText);
+        chokeUnit = values.GetUnit("chokeUnit", chokeUnit, UnitOption.Inductance);
+        leakagePercentText = values.Get("leakage", leakagePercentText);
+        xCapacitanceText = values.Get("xCapacitance", xCapacitanceText);
+        xCapacitanceUnit = values.GetUnit("xCapacitanceUnit", xCapacitanceUnit, UnitOption.Capacitance);
+        yCapacitanceText = values.Get("yCapacitance", yCapacitanceText);
+        yCapacitanceUnit = values.GetUnit("yCapacitanceUnit", yCapacitanceUnit, UnitOption.Capacitance);
+        checkFrequencyText = values.Get("checkFrequency", checkFrequencyText);
+        checkFrequencyUnit = values.GetUnit("checkFrequencyUnit", checkFrequencyUnit, UnitOption.Frequency);
+        mainsVoltageText = values.Get("mainsVoltage", mainsVoltageText);
+        mainsFrequencyText = values.Get("mainsFrequency", mainsFrequencyText);
+        safeVoltageText = values.Get("safeVoltage", safeVoltageText);
+        dischargeTimeText = values.Get("dischargeTime", dischargeTimeText);
+
+        Calculate();
+        StateHasChanged();
     }
 }

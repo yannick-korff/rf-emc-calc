@@ -1,3 +1,5 @@
+@implements IShareableCard
+
 <section class="card">
     <h2>dB level sum</h2>
     <p class="hint">
@@ -115,5 +117,24 @@
         resultRows.Add(ResultRow.InDecibel(signalDb, "dB", "Signal alone", isHighlighted: true));
         resultRows.Add(ResultRow.InDecibel(readingDb - signalDb, "dB", "Correction"));
         resultRows.Add(ResultRow.InDecibel(readingDb - noiseDb, "dB", "Distance to noise"));
+    }
+
+    // ---------- Sharing ----------
+
+    public ShareValues SaveInputs() => new()
+    {
+        ["operation"] = operation.ToString(),
+        ["first"] = firstText,
+        ["second"] = secondText,
+    };
+
+    public void LoadInputs(ShareValues values)
+    {
+        operation = values.GetEnum("operation", operation);
+        firstText = values.Get("first", firstText);
+        secondText = values.Get("second", secondText);
+
+        Calculate();
+        StateHasChanged();
     }
 }

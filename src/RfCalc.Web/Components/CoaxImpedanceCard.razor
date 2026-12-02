@@ -1,3 +1,5 @@
+@implements IShareableCard
+
 <section class="card">
     <h2>Coax impedance</h2>
     <p class="hint">
@@ -164,5 +166,28 @@
         perMeterRows.Add(ResultRow.WithPrefix(CoaxialLine.InductancePerMeterHenry(impedanceOhm, permittivity), "H/m", "L'"));
         perMeterRows.Add(ResultRow.WithPrefix(PropagationDelay.InCable(1, velocityFactor), "s/m", "Delay"));
         perMeterRows.Add(ResultRow.Linear(velocityFactor, "", "VF"));
+    }
+
+    // ---------- Sharing ----------
+
+    public ShareValues SaveInputs() => new()
+    {
+        ["direction"] = direction.ToString(),
+        ["permittivity"] = permittivityText,
+        ["innerDiameter"] = innerDiameterText,
+        ["outerDiameter"] = outerDiameterText,
+        ["targetImpedance"] = targetImpedanceText,
+    };
+
+    public void LoadInputs(ShareValues values)
+    {
+        direction = values.GetEnum("direction", direction);
+        permittivityText = values.Get("permittivity", permittivityText);
+        innerDiameterText = values.Get("innerDiameter", innerDiameterText);
+        outerDiameterText = values.Get("outerDiameter", outerDiameterText);
+        targetImpedanceText = values.Get("targetImpedance", targetImpedanceText);
+
+        Calculate();
+        StateHasChanged();
     }
 }

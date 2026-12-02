@@ -1,3 +1,5 @@
+@implements IShareableCard
+
 <section class="card">
     <h2>Radiated immunity power</h2>
     <p class="hint">
@@ -197,5 +199,32 @@
         fieldRows = [];
         powerRows = [];
         errorMessage = null;
+    }
+
+    // ---------- Sharing ----------
+
+    public ShareValues SaveInputs() => new()
+    {
+        ["testLevel"] = testLevelText,
+        ["modulationDepth"] = modulationDepthText,
+        ["distance"] = distanceText,
+        ["gain"] = gainText,
+        ["gainUnit"] = gainUnit,
+        ["cableLoss"] = cableLossText,
+        ["margin"] = marginText,
+    };
+
+    public void LoadInputs(ShareValues values)
+    {
+        testLevelText = values.Get("testLevel", testLevelText);
+        modulationDepthText = values.Get("modulationDepth", modulationDepthText);
+        distanceText = values.Get("distance", distanceText);
+        gainText = values.Get("gain", gainText);
+        gainUnit = values.GetOneOf("gainUnit", gainUnit, [Dbi, Dbd]);
+        cableLossText = values.Get("cableLoss", cableLossText);
+        marginText = values.Get("margin", marginText);
+
+        Calculate();
+        StateHasChanged();
     }
 }

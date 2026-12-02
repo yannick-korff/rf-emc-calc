@@ -40,7 +40,13 @@ All results can be copied with a click. A decimal comma is accepted as well as a
 
 ### Navigation
 
-The bar at the top shows the path of the card in view, for example `~/rf-emc-calc/filters/lc-filter`, and the address in the browser follows along. So every card has its own link, like `…/rf-emc-calc/#lc-filter`, which opens the page directly at that card. The `#` at a card copies its link, and the `☆` pins it to the top of the page. The pinned cards are only saved in the own browser.
+The bar at the top shows the path of the card in view, for example `~/rf-emc-calc/filters/lc-filter`. Every card has its own link, like `…/rf-emc-calc/#lc-filter`, which opens the page directly at that card. The buttons at the top right of each card do the following:
+
+- `link`: Copies the link to the card.
+- `share`: Copies a link that also holds all inputs of the card, for example `…/#lc-filter?type=BandPass&response=Chebyshev&order=3&frequency=433…`. Whoever opens it sees the same calculation. Every input has a name in the link, so old links still work when a card gets a new input. A missing or invalid value keeps the default of the card.
+- `☆`: Pins the card to the top of the page. The pinned cards are only saved in the own browser.
+
+The address in the browser only changes on a jump or a copied link, not while scrolling. So it always names exactly one card, even when several cards stand side by side.
 
 | Key | Action |
 |---|---|
@@ -50,7 +56,7 @@ The bar at the top shows the path of the card in view, for example `~/rf-emc-cal
 | `?` | List of the shortcuts |
 | Esc | Close the search or the list |
 
-On a phone, the button at the bottom right opens the search and the groups.
+On touch devices like phones and tablets, the buttons at the bottom right open the search and the groups. This depends on the input, not on the width of the window.
 
 ## Formulas
 

@@ -1,3 +1,5 @@
+@implements IShareableCard
+
 <section class="card">
     <h2>Field strength and transmit power</h2>
     <p class="hint">
@@ -325,5 +327,38 @@
         powerRows = [];
         errorMessage = null;
         warningMessage = null;
+    }
+
+    // ---------- Sharing ----------
+
+    public ShareValues SaveInputs() => new()
+    {
+        ["direction"] = direction.ToString(),
+        ["power"] = powerText,
+        ["powerUnit"] = powerSymbol,
+        ["field"] = fieldText,
+        ["fieldUnit"] = fieldUnit,
+        ["cableLoss"] = cableLossText,
+        ["gain"] = gainText,
+        ["gainUnit"] = gainUnit,
+        ["distance"] = distanceText,
+        ["frequency"] = frequencyText,
+    };
+
+    public void LoadInputs(ShareValues values)
+    {
+        direction = values.GetEnum("direction", direction);
+        powerText = values.Get("power", powerText);
+        powerSymbol = values.GetLevelUnit("powerUnit", powerSymbol);
+        fieldText = values.Get("field", fieldText);
+        fieldUnit = values.GetOneOf("fieldUnit", fieldUnit, [VoltPerMeter, DecibelMicrovoltPerMeter]);
+        cableLossText = values.Get("cableLoss", cableLossText);
+        gainText = values.Get("gain", gainText);
+        gainUnit = values.GetOneOf("gainUnit", gainUnit, [Dbi, Dbd]);
+        distanceText = values.Get("distance", distanceText);
+        frequencyText = values.Get("frequency", frequencyText);
+
+        Calculate();
+        StateHasChanged();
     }
 }

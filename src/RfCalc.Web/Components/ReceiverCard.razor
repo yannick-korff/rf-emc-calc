@@ -1,3 +1,5 @@
+@implements IShareableCard
+
 <section class="card">
     <h2>Receiver reading → field strength</h2>
     <p class="hint">
@@ -204,5 +206,32 @@
         formula = "";
         budgetSteps = [];
         errorMessage = null;
+    }
+
+    // ---------- Sharing ----------
+
+    public ShareValues SaveInputs() => new()
+    {
+        ["reading"] = readingText,
+        ["readingUnit"] = readingSymbol,
+        ["impedance"] = impedanceText,
+        ["antennaFactor"] = antennaFactorText,
+        ["cableLoss"] = cableLossText,
+        ["attenuator"] = attenuatorText,
+        ["preampGain"] = preampGainText,
+    };
+
+    public void LoadInputs(ShareValues values)
+    {
+        readingText = values.Get("reading", readingText);
+        readingSymbol = values.GetLevelUnit("readingUnit", readingSymbol);
+        impedanceText = values.Get("impedance", impedanceText);
+        antennaFactorText = values.Get("antennaFactor", antennaFactorText);
+        cableLossText = values.Get("cableLoss", cableLossText);
+        attenuatorText = values.Get("attenuator", attenuatorText);
+        preampGainText = values.Get("preampGain", preampGainText);
+
+        Calculate();
+        StateHasChanged();
     }
 }

@@ -1,3 +1,5 @@
+@implements IShareableCard
+
 <section class="card">
     <h2>RC filter</h2>
     <p class="hint">
@@ -277,5 +279,40 @@
 
         siValue = UnitOption.ToSi(value, unit, units);
         return true;
+    }
+
+    // ---------- Sharing ----------
+
+    public ShareValues SaveInputs() => new()
+    {
+        ["type"] = filterType.ToString(),
+        ["direction"] = direction.ToString(),
+        ["corner"] = cornerText,
+        ["cornerUnit"] = cornerUnit,
+        ["resistance"] = resistanceText,
+        ["resistanceUnit"] = resistanceUnit,
+        ["capacitance"] = capacitanceText,
+        ["capacitanceUnit"] = capacitanceUnit,
+        ["series"] = series.ToString(),
+        ["checkFrequency"] = checkFrequencyText,
+        ["checkFrequencyUnit"] = checkFrequencyUnit,
+    };
+
+    public void LoadInputs(ShareValues values)
+    {
+        filterType = values.GetEnum("type", filterType);
+        direction = values.GetEnum("direction", direction);
+        cornerText = values.Get("corner", cornerText);
+        cornerUnit = values.GetUnit("cornerUnit", cornerUnit, UnitOption.Frequency);
+        resistanceText = values.Get("resistance", resistanceText);
+        resistanceUnit = values.GetUnit("resistanceUnit", resistanceUnit, UnitOption.Resistance);
+        capacitanceText = values.Get("capacitance", capacitanceText);
+        capacitanceUnit = values.GetUnit("capacitanceUnit", capacitanceUnit, UnitOption.Capacitance);
+        series = values.GetEnum("series", series);
+        checkFrequencyText = values.Get("checkFrequency", checkFrequencyText);
+        checkFrequencyUnit = values.GetUnit("checkFrequencyUnit", checkFrequencyUnit, UnitOption.Frequency);
+
+        Calculate();
+        StateHasChanged();
     }
 }

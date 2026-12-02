@@ -1,3 +1,5 @@
+@implements IShareableCard
+
 <section class="card">
     <h2>Attenuator pad</h2>
     <p class="hint">
@@ -140,5 +142,26 @@
         standardRows.Add(ResultRow.InDecibel(AttenuatorPad.InsertionLossDb(standard, impedanceOhm), "dB", "Attenuation", isHighlighted: true));
         standardRows.Add(ResultRow.WithPrefix(inputImpedance, "Ω", "Input Z"));
         standardRows.Add(ResultRow.InDecibel(returnLoss, "dB", "Return loss"));
+    }
+
+    // ---------- Sharing ----------
+
+    public ShareValues SaveInputs() => new()
+    {
+        ["attenuation"] = attenuationText,
+        ["impedance"] = impedanceText,
+        ["topology"] = topology.ToString(),
+        ["series"] = series.ToString(),
+    };
+
+    public void LoadInputs(ShareValues values)
+    {
+        attenuationText = values.Get("attenuation", attenuationText);
+        impedanceText = values.Get("impedance", impedanceText);
+        topology = values.GetEnum("topology", topology);
+        series = values.GetEnum("series", series);
+
+        Calculate();
+        StateHasChanged();
     }
 }

@@ -1,21 +1,17 @@
 /*
- * The parts of the navigation that only the browser can do:
- * - the path in the bar at the top, which follows the card in view (~/rf-emc-calc/filters/lc-filter),
- *   and the address in the URL, which follows along (…/#lc-filter),
- * - the keyboard shortcuts,
- * - jumping to a card or a group,
- * - saving the pinned cards and copying the link to a card.
- * The search window, the help and the phone menu are Blazor components in NavigationShell.razor.
+ * The parts of the navigation that Blazor cannot do on its own:
+ * - finding the card at the top of the view while scrolling,
+ * - listening to the keys on the whole page,
+ * - scrolling smoothly to a card.
+ * Everything else, like the path, the shortcuts, the pins and the links, is C# in CardNavigator.cs
+ * and NavigationShell.razor. This file only reports to it and scrolls.
  */
 window.rfNavigation = (function () {
-    const pinsStorageKey = "rf-emc-calc.pinned";
-
     let shell = null;
-    let groups = [];
-    let currentCardId = null;
+    let reportedCardId = null;
 
-    // After a jump, the smooth scrolling takes a moment. Until then, the path keeps the target
-    // of the jump, instead of following the cards that pass by.
+    // After a jump, the smooth scrolling takes a moment. Until then, the cards that pass by are
+    // not reported, so the path keeps the target of the jump. A check afterwards catches up.
     const jumpDurationMs = 1000;
     let jumpEndsAt = 0;
 
@@ -27,50 +23,7 @@ window.rfNavigation = (function () {
         return document.querySelector(".nav-bar")?.getBoundingClientRect().height ?? 0;
     }
 
-    // ---------- Jumping ----------
-
-    /**
-     * Scrolls to a card and lets its border light up for a moment, so the eye finds it.
-     */
-    function jumpTo(cardId) {
-        const slot = document.getElementById(cardId);
-
-        if (slot === null) {
-            return;
-        }
-
-        slot.scrollIntoView({ behavior: "smooth", block: "start" });
-        showPath(slot);
-        jumpEndsAt = Date.now() + jumpDurationMs;
-
-        slot.classList.add("flash");
-        setTimeout(() => slot.classList.remove("flash"), 1200);
-    }
-
-    /**
-     * Jumps to the first card of a group. A pinned card of that group is skipped,
-     * because it sits at the top of the page and not in its group.
-     */
-    function jumpToGroup(group) {
-        const inGroup = slots().filter(slot => slot.dataset.group === group);
-        const target = inGroup.find(slot => slot.dataset.pinned !== "true") ?? inGroup[0];
-
-        if (target) {
-            jumpTo(target.id);
-        }
-    }
-
-    function jumpBy(step) {
-        const all = slots();
-        const index = all.findIndex(slot => slot.id === currentCardId);
-        const next = all[Math.min(Math.max(index + step, 0), all.length - 1)];
-
-        if (next) {
-            jumpTo(next.id);
-        }
-    }
-
-    // ---------- Path in the bar and address in the URL ----------
+    // ---------- Card in view ----------
 
     /**
      * The card in view is the one whose top edge is closest below the bar, so the card that was
@@ -94,184 +47,116 @@ window.rfNavigation = (function () {
     }
 
     /**
-     * Shows the path of a card in the bar and puts its address into the URL.
-     * Without a card, at the very top of the page, both are plain.
+     * Tells C# which card is in view, but only when it changed. At the very top of the page, there is none.
      */
-    function showPath(slot) {
-        const path = document.getElementById("nav-path");
-
-        if (path === null) {
-            return;
-        }
-
-        if (slot === null) {
-            currentCardId = null;
-            path.textContent = "~/rf-emc-calc";
-            history.replaceState(null, "", location.pathname + location.search);
-            return;
-        }
-
-        if (slot.id === currentCardId) {
-            return;
-        }
-
-        currentCardId = slot.id;
-        const group = slot.dataset.group;
-
-        path.replaceChildren(
-            "~/rf-emc-calc/",
-            pathLink(group, () => jumpToGroup(group)),
-            "/",
-            pathLink(slot.id, () => jumpTo(slot.id)));
-
-        history.replaceState(null, "", "#" + slot.id);
-    }
-
-    function updatePath() {
-        // During a jump, the path already shows the target.
+    function reportCardInView() {
         if (Date.now() < jumpEndsAt) {
             return;
         }
 
-        showPath(window.scrollY < 10 ? null : findCardInView());
+        const cardId = window.scrollY < 10 ? null : (findCardInView()?.id ?? null);
+
+        if (cardId !== reportedCardId) {
+            reportedCardId = cardId;
+            shell?.invokeMethodAsync("ShowCardInView", cardId);
+        }
     }
 
-    /**
-     * A part of the path that jumps when clicked. A button instead of a link, so the router of
-     * Blazor does not treat the click as a page navigation.
-     */
-    function pathLink(text, onClick) {
-        const button = document.createElement("button");
-        button.className = "path-link";
-        button.textContent = text;
-        button.addEventListener("click", onClick);
-        return button;
-    }
+    // Checks at most once per frame while scrolling.
+    let isCheckScheduled = false;
 
-    // Updates the path at most once per frame while scrolling.
-    let isUpdateScheduled = false;
-
-    function schedulePathUpdate() {
-        if (isUpdateScheduled) {
+    function scheduleCheck() {
+        if (isCheckScheduled) {
             return;
         }
 
-        isUpdateScheduled = true;
+        isCheckScheduled = true;
         requestAnimationFrame(() => {
-            isUpdateScheduled = false;
-            updatePath();
+            isCheckScheduled = false;
+            reportCardInView();
         });
     }
 
-    // ---------- Keyboard shortcuts ----------
+    // ---------- Keys ----------
 
-    function isTyping(event) {
-        const tag = event.target.tagName;
-        return tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA";
+    /**
+     * Whether the key goes into a field. A checkbox takes no text, so the shortcuts still work after clicking one.
+     */
+    function isTypingIn(element) {
+        if (element.tagName === "INPUT") {
+            return element.type !== "checkbox" && element.type !== "radio";
+        }
+
+        return element.tagName === "SELECT" || element.tagName === "TEXTAREA" || element.isContentEditable;
     }
 
+    /**
+     * Passes every key to C#, which decides what it does. Only the default action of the browser has to
+     * be stopped here, because that is not possible later: Ctrl+K and "/" open the own search of some browsers.
+     */
     function onKeyDown(event) {
-        if (event.key === "Escape") {
-            shell?.invokeMethodAsync("CloseAll");
+        // Picking an autofill entry sends a keydown without a key. While an input method composes
+        // a character, for example for Chinese, the keys belong to it.
+        if (typeof event.key !== "string" || event.isComposing) {
             return;
         }
 
-        // Ctrl+K opens the search even from an input field, all other keys only outside of them.
-        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        const isTyping = isTypingIn(event.target);
+        const hasCommandKey = event.ctrlKey || event.metaKey;
+
+        const isSearchKey = hasCommandKey
+            ? event.key.toLowerCase() === "k"
+            : event.key === "/" && !isTyping && !event.altKey;
+
+        if (isSearchKey) {
             event.preventDefault();
-            shell?.invokeMethodAsync("OpenSearch");
-            return;
         }
 
-        if (isTyping(event) || event.ctrlKey || event.metaKey || event.altKey) {
-            return;
-        }
-
-        const groupNumber = Number.parseInt(event.key, 10);
-
-        if (groupNumber >= 1 && groupNumber <= groups.length) {
-            jumpToGroup(groups[groupNumber - 1]);
-            return;
-        }
-
-        switch (event.key) {
-            case "/":
-                event.preventDefault();
-                shell?.invokeMethodAsync("OpenSearch");
-                break;
-
-            case "?":
-                shell?.invokeMethodAsync("OpenHelp");
-                break;
-
-            case "j":
-                jumpBy(1);
-                break;
-
-            case "k":
-                jumpBy(-1);
-                break;
-        }
+        shell?.invokeMethodAsync("OnKeyDown", event.key, hasCommandKey, event.altKey, isTyping, event.repeat);
     }
 
-    // ---------- Called by Blazor ----------
+    // ---------- Called by C# ----------
 
-    function init(shellReference, groupNames) {
+    function init(shellReference) {
         shell = shellReference;
-        groups = groupNames;
 
         document.addEventListener("keydown", onKeyDown);
-        window.addEventListener("scroll", schedulePathUpdate, { passive: true });
-        window.addEventListener("resize", schedulePathUpdate);
+        window.addEventListener("scroll", scheduleCheck, { passive: true });
+        window.addEventListener("resize", scheduleCheck);
+
+        // After a reload, the browser may already be scrolled down.
+        scheduleCheck();
     }
 
     /**
-     * Called once the cards are rendered. A link like …/#lc-filter can only scroll to its card now,
-     * because the browser tried that before Blazor had rendered anything.
+     * Scrolls to a card and lets its border light up for a moment, so the eye finds it.
+     * The card also gets the focus, so the Tab key continues in this card and not at the old place.
+     * With "reduce motion" set in the system, the page jumps instead of scrolling smoothly.
      */
-    function cardsReady() {
-        const cardId = decodeURIComponent(location.hash.slice(1));
+    function scrollToCard(cardId) {
+        const slot = document.getElementById(cardId);
 
-        if (cardId && document.getElementById(cardId)) {
-            // Wait a moment, so the masonry layout has placed the cards.
-            setTimeout(() => jumpTo(cardId), 300);
+        if (slot === null) {
+            return;
         }
 
-        schedulePathUpdate();
+        const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        slot.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+        slot.focus({ preventScroll: true });
+
+        reportedCardId = cardId;
+        jumpEndsAt = Date.now() + jumpDurationMs;
+
+        // After the jump, the card in view is reported again, even if it did not change. If the user
+        // scrolled on during the jump, or a report came in between, C# gets the right card this way.
+        setTimeout(() => {
+            reportedCardId = undefined;
+            scheduleCheck();
+        }, jumpDurationMs + 50);
+
+        slot.classList.add("flash");
+        setTimeout(() => slot.classList.remove("flash"), 1200);
     }
 
-    /**
-     * The pinned cards are saved in the browser only. If storage is blocked, for example in a
-     * private window, pinning still works until the page is closed.
-     */
-    function loadPins() {
-        try {
-            const saved = JSON.parse(localStorage.getItem(pinsStorageKey) ?? "[]");
-            return Array.isArray(saved) ? saved.filter(id => typeof id === "string") : [];
-        } catch {
-            return [];
-        }
-    }
-
-    function savePins(cardIds) {
-        try {
-            localStorage.setItem(pinsStorageKey, JSON.stringify(cardIds));
-        } catch {
-            // Storage is blocked, so the pins are only kept until the page is closed.
-        }
-    }
-
-    async function copyLink(cardId) {
-        const link = location.origin + location.pathname + "#" + cardId;
-
-        try {
-            await navigator.clipboard.writeText(link);
-            return true;
-        } catch {
-            // The clipboard is not available, for example on pages without HTTPS.
-            return false;
-        }
-    }
-
-    return { init, cardsReady, jumpTo, jumpToGroup, loadPins, savePins, copyLink };
+    return { init, scrollToCard };
 })();

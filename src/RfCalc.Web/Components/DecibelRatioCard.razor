@@ -1,3 +1,5 @@
+@implements IShareableCard
+
 <section class="card">
     <h2>dB ↔ ratio</h2>
     <p class="hint">
@@ -133,5 +135,22 @@
         ratioRows = [];
         percentRows = [];
         errorMessage = null;
+    }
+
+    // ---------- Sharing ----------
+
+    public ShareValues SaveInputs() => new()
+    {
+        ["kind"] = inputKind.ToString(),
+        ["value"] = valueText,
+    };
+
+    public void LoadInputs(ShareValues values)
+    {
+        inputKind = values.GetEnum("kind", inputKind);
+        valueText = values.Get("value", valueText);
+
+        Calculate();
+        StateHasChanged();
     }
 }

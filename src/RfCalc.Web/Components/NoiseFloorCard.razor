@@ -1,3 +1,5 @@
+@implements IShareableCard
+
 <section class="card">
     <h2>Receiver noise floor</h2>
     <p class="hint">
@@ -173,5 +175,30 @@
         detailRows.Add(ResultRow.InDecibel(ThermalNoise.ThermalNoiseDbm(bandwidthHz), "dBm", "kTB"));
         detailRows.Add(ResultRow.InDecibel(systemNoiseFigureDb, "dB", hasPreamplifier ? "System NF" : "NF"));
         detailRows.Add(ResultRow.Linear(ThermalNoise.NoiseTemperatureKelvin(systemNoiseFigureDb), "K", "Noise temp."));
+    }
+
+    // ---------- Sharing ----------
+
+    public ShareValues SaveInputs() => new()
+    {
+        ["bandwidth"] = bandwidthText,
+        ["bandwidthUnit"] = bandwidthUnit,
+        ["noiseFigure"] = receiverNoiseFigureText,
+        ["preamp"] = ShareValues.FromBool(hasPreamplifier),
+        ["preampGain"] = preampGainText,
+        ["preampNoiseFigure"] = preampNoiseFigureText,
+    };
+
+    public void LoadInputs(ShareValues values)
+    {
+        bandwidthText = values.Get("bandwidth", bandwidthText);
+        bandwidthUnit = values.GetUnit("bandwidthUnit", bandwidthUnit, UnitOption.Frequency);
+        receiverNoiseFigureText = values.Get("noiseFigure", receiverNoiseFigureText);
+        hasPreamplifier = values.GetBool("preamp", hasPreamplifier);
+        preampGainText = values.Get("preampGain", preampGainText);
+        preampNoiseFigureText = values.Get("preampNoiseFigure", preampNoiseFigureText);
+
+        Calculate();
+        StateHasChanged();
     }
 }

@@ -1,3 +1,5 @@
+@implements IShareableCard
+
 <section class="card">
     <h2>Rise time ↔ bandwidth</h2>
     <p class="hint">
@@ -135,5 +137,28 @@
         resultRows.Add(ResultRow.WithPrefix(riseTimeSecond, "s", "Rise time", !isBandwidthSearched));
         resultRows.Add(ResultRow.WithPrefix(RiseTime.BandwidthFromRiseTime(riseTimeSecond), "Hz", "Bandwidth 0.35/t_r", isBandwidthSearched));
         resultRows.Add(ResultRow.WithPrefix(RiseTime.KneeFrequency(riseTimeSecond), "Hz", "Knee 0.5/t_r"));
+    }
+
+    // ---------- Sharing ----------
+
+    public ShareValues SaveInputs() => new()
+    {
+        ["direction"] = direction.ToString(),
+        ["riseTime"] = riseTimeText,
+        ["riseTimeUnit"] = riseTimeUnit,
+        ["bandwidth"] = bandwidthText,
+        ["bandwidthUnit"] = bandwidthUnit,
+    };
+
+    public void LoadInputs(ShareValues values)
+    {
+        direction = values.GetEnum("direction", direction);
+        riseTimeText = values.Get("riseTime", riseTimeText);
+        riseTimeUnit = values.GetUnit("riseTimeUnit", riseTimeUnit, UnitOption.Time);
+        bandwidthText = values.Get("bandwidth", bandwidthText);
+        bandwidthUnit = values.GetUnit("bandwidthUnit", bandwidthUnit, UnitOption.Frequency);
+
+        Calculate();
+        StateHasChanged();
     }
 }

@@ -1,3 +1,5 @@
+@implements IShareableCard
+
 <section class="card">
     <h2>LC filter design</h2>
     <p class="hint">
@@ -370,5 +372,42 @@
         }
 
         curves = [new("Attenuation", frequencyHz => LadderFilter.AttenuationDb(filterDesign, frequencyHz), IsDashed: false)];
+    }
+
+    // ---------- Sharing ----------
+
+    public ShareValues SaveInputs() => new()
+    {
+        ["type"] = filterType.ToString(),
+        ["response"] = response.ToString(),
+        ["order"] = order.ToString(),
+        ["frequency"] = frequencyText,
+        ["frequencyUnit"] = frequencyUnit,
+        ["bandwidth"] = bandwidthText,
+        ["bandwidthUnit"] = bandwidthUnit,
+        ["impedance"] = impedanceText,
+        ["ripple"] = rippleText,
+        ["neededAttenuation"] = neededAttenuationText,
+        ["neededFrequency"] = neededFrequencyText,
+        ["neededFrequencyUnit"] = neededFrequencyUnit,
+    };
+
+    public void LoadInputs(ShareValues values)
+    {
+        filterType = values.GetEnum("type", filterType);
+        response = values.GetEnum("response", response);
+        order = values.GetInt("order", order, 1, LadderFilter.MaximumOrder);
+        frequencyText = values.Get("frequency", frequencyText);
+        frequencyUnit = values.GetUnit("frequencyUnit", frequencyUnit, UnitOption.Frequency);
+        bandwidthText = values.Get("bandwidth", bandwidthText);
+        bandwidthUnit = values.GetUnit("bandwidthUnit", bandwidthUnit, UnitOption.Frequency);
+        impedanceText = values.Get("impedance", impedanceText);
+        rippleText = values.Get("ripple", rippleText);
+        neededAttenuationText = values.Get("neededAttenuation", neededAttenuationText);
+        neededFrequencyText = values.Get("neededFrequency", neededFrequencyText);
+        neededFrequencyUnit = values.GetUnit("neededFrequencyUnit", neededFrequencyUnit, UnitOption.Frequency);
+
+        Calculate();
+        StateHasChanged();
     }
 }

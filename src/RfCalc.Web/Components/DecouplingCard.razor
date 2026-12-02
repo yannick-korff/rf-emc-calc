@@ -1,3 +1,5 @@
+@implements IShareableCard
+
 <section class="card">
     <h2>Decoupling capacitors</h2>
     <p class="hint">
@@ -176,5 +178,45 @@
             antiResonanceRows.Add(ResultRow.WithPrefix(peak.FrequencyHz, "Hz", $"AR {index + 1}", isHighlighted: true));
             antiResonanceRows.Add(ResultRow.WithPrefix(peak.ImpedanceOhm, "Ω", "|Z| there"));
         }
+    }
+
+    // ---------- Sharing ----------
+
+    /// <summary>
+    /// The inputs of each capacitor get the number of its row, for example c1, c1Unit, esl1 and esr1.
+    /// </summary>
+    public ShareValues SaveInputs()
+    {
+        ShareValues values = new();
+
+        for (int index = 0; index < rows.Length; index++)
+        {
+            CapacitorInput row = rows[index];
+            int number = index + 1;
+
+            values[$"c{number}"] = row.CapacitanceText;
+            values[$"c{number}Unit"] = row.CapacitanceUnit;
+            values[$"esl{number}"] = row.EslText;
+            values[$"esr{number}"] = row.EsrText;
+        }
+
+        return values;
+    }
+
+    public void LoadInputs(ShareValues values)
+    {
+        for (int index = 0; index < rows.Length; index++)
+        {
+            CapacitorInput row = rows[index];
+            int number = index + 1;
+
+            row.CapacitanceText = values.Get($"c{number}", row.CapacitanceText);
+            row.CapacitanceUnit = values.GetUnit($"c{number}Unit", row.CapacitanceUnit, UnitOption.Capacitance);
+            row.EslText = values.Get($"esl{number}", row.EslText);
+            row.EsrText = values.Get($"esr{number}", row.EsrText);
+        }
+
+        Calculate();
+        StateHasChanged();
     }
 }
