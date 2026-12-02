@@ -1,0 +1,241 @@
+<section class="card">
+    <h2>RC filter</h2>
+    <p class="hint">
+        RC low-pass or high-pass of the first order: f_c = 1/(2π·R·C), and 20 dB per decade beyond the corner.
+        A frequency alone does not fix R and C, so R is chosen and C follows, with the nearest standard value.
+    </p>
+
+    <div class="input-row">
+        <label>
+            Type
+            <select @bind="filterType" @bind:after="Calculate">
+                <option value="@FilterType.LowPass">Low-pass</option>
+                <option value="@FilterType.HighPass">High-pass</option>
+            </select>
+        </label>
+        <label>
+            Direction
+            <select @bind="direction" @bind:after="Calculate">
+                <option value="@Direction.FrequencyToComponents">f_c → C</option>
+                <option value="@Direction.ComponentsToFrequency">R, C → f_c</option>
+            </select>
+        </label>
+    </div>
+
+    <pre class="schematic">@(filterType == FilterType.LowPass ? LowPassSchematic : HighPassSchematic)</pre>
+
+    <div class="input-row">
+        @if (direction == Direction.FrequencyToComponents)
+        {
+            <label>
+                Corner f_c
+                <input inputmode="decimal" @bind="cornerText" @bind:event="oninput" @bind:after="Calculate" />
+            </label>
+            <label>
+                Unit
+                <select @bind="cornerUnit" @bind:after="Calculate">
+                    @foreach (UnitOption unit in UnitOption.Frequency)
+                    {
+                        <option value="@unit.Symbol">@unit.Symbol</option>
+                    }
+                </select>
+            </label>
+        }
+        <label>
+            R
+            <input inputmode="decimal" @bind="resistanceText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            Unit
+            <select @bind="resistanceUnit" @bind:after="Calculate">
+                @foreach (UnitOption unit in UnitOption.Resistance)
+                {
+                    <option value="@unit.Symbol">@unit.Symbol</option>
+                }
+            </select>
+        </label>
+    </div>
+
+    <div class="input-row">
+        @if (direction == Direction.FrequencyToComponents)
+        {
+            <label>
+                Standard values
+                <select @bind="series" @bind:after="Calculate">
+                    <option value="@ESeries.E24">E24 (5 %)</option>
+                    <option value="@ESeries.E96">E96 (1 %)</option>
+                </select>
+            </label>
+        }
+        else
+        {
+            <label>
+                C
+                <input inputmode="decimal" @bind="capacitanceText" @bind:event="oninput" @bind:after="Calculate" />
+            </label>
+            <label>
+                Unit
+                <select @bind="capacitanceUnit" @bind:after="Calculate">
+                    @foreach (UnitOption unit in UnitOption.Capacitance)
+                    {
+                        <option value="@unit.Symbol">@unit.Symbol</option>
+                    }
+                </select>
+            </label>
+        }
+        <label>
+            Attenuation at
+            <input inputmode="decimal" @bind="checkFrequencyText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            Unit
+            <select @bind="checkFrequencyUnit" @bind:after="Calculate">
+                @foreach (UnitOption unit in UnitOption.Frequency)
+                {
+                    <option value="@unit.Symbol">@unit.Symbol</option>
+                }
+            </select>
+        </label>
+    </div>
+
+    <p class="message">@errorMessage</p>
+
+    @if (errorMessage is null)
+    {
+        <div class="result-groups">
+            <ResultGroup Title="Filter" Rows="filterRows" />
+        </div>
+    }
+</section>
+
+@code {
+    private enum Direction
+    {
+        FrequencyToComponents,
+        ComponentsToFrequency,
+    }
+
+    private const string LowPassSchematic =
+        """
+        in ──[ R ]──┬── out
+                   [C]
+                    ┴
+        """;
+
+    private const string HighPassSchematic =
+        """
+        in ──[ C ]──┬── out
+                   [R]
+                    ┴
+        """;
+
+    // ---------- Inputs ----------
+
+    private FilterType filterType = FilterType.LowPass;
+    private Direction direction = Direction.FrequencyToComponents;
+    private string cornerText = "150";
+    private string cornerUnit = "kHz";
+    private string resistanceText = "1";
+    private string resistanceUnit = "kΩ";
+    private string capacitanceText = "1";
+    private string capacitanceUnit = "nF";
+    private ESeries series = ESeries.E24;
+    private string checkFrequencyText = "1.5";
+    private string checkFrequencyUnit = "MHz";
+
+    // ---------- Results ----------
+
+    private List<ResultRow> filterRows = [];
+    private string? errorMessage;
+
+    protected override void OnInitialized()
+    {
+        Calculate();
+    }
+
+    private void Calculate()
+    {
+        filterRows = [];
+        errorMessage = null;
+
+        if (!TryReadPositive(resistanceText, resistanceUnit, UnitOption.Resistance, "R", out double resistanceOhm)
+            || !TryReadPositive(checkFrequencyText, checkFrequencyUnit, UnitOption.Frequency, "frequency for the attenuation", out double checkFrequencyHz))
+        {
+            return;
+        }
+
+        try
+        {
+            double? cornerHz = direction == Direction.FrequencyToComponents
+                ? DesignCapacitor(resistanceOhm)
+                : AnalyzeComponents(resistanceOhm);
+
+            if (cornerHz is null)
+            {
+                return;
+            }
+
+            (string value, string unit) = NumberFormatting.FormatWithPrefix(checkFrequencyHz, "Hz");
+            filterRows.Add(ResultRow.InDecibel(RcFilter.AttenuationDb(filterType, checkFrequencyHz, cornerHz.Value), "dB", $"At {value} {unit}"));
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            // Happens for extreme inputs like 1e308 MHz, which become infinity in Hz.
+            filterRows = [];
+            errorMessage = "The inputs are outside the range that can be calculated.";
+        }
+    }
+
+    /// <summary>
+    /// f_c and R are given. Shows the exact C, the nearest standard value and the corner it really gives.
+    /// Returns that real corner, so the attenuation is calculated for the part that is built,
+    /// or null if the corner is not valid.
+    /// </summary>
+    private double? DesignCapacitor(double resistanceOhm)
+    {
+        if (!TryReadPositive(cornerText, cornerUnit, UnitOption.Frequency, "corner frequency", out double cornerHz))
+        {
+            return null;
+        }
+
+        double exactFarad = RcFilter.CapacitanceForCorner(cornerHz, resistanceOhm);
+        double standardFarad = StandardValue.Nearest(exactFarad, series);
+        double realCornerHz = RcFilter.CornerFrequencyHz(resistanceOhm, standardFarad);
+
+        filterRows.Add(ResultRow.WithPrefix(exactFarad, "F", "C exact"));
+        filterRows.Add(ResultRow.WithPrefix(standardFarad, "F", $"C {series}", isHighlighted: true));
+        filterRows.Add(ResultRow.WithPrefix(realCornerHz, "Hz", $"f_c with {series}"));
+
+        return realCornerHz;
+    }
+
+    /// <summary>
+    /// R and C are given. Shows the corner they give, or returns null if C is not valid.
+    /// </summary>
+    private double? AnalyzeComponents(double resistanceOhm)
+    {
+        if (!TryReadPositive(capacitanceText, capacitanceUnit, UnitOption.Capacitance, "C", out double capacitanceFarad))
+        {
+            return null;
+        }
+
+        double cornerHz = RcFilter.CornerFrequencyHz(resistanceOhm, capacitanceFarad);
+        filterRows.Add(ResultRow.WithPrefix(cornerHz, "Hz", "Corner f_c", isHighlighted: true));
+
+        return cornerHz;
+    }
+
+    private bool TryReadPositive(string text, string unit, UnitOption[] units, string name, out double siValue)
+    {
+        siValue = 0;
+
+        if (!NumberFormatting.TryParsePositive(text, out double value))
+        {
+            errorMessage = $"The {name} must be a number greater than zero.";
+            return false;
+        }
+
+        siValue = UnitOption.ToSi(value, unit, units);
+        return true;
+    }
+}

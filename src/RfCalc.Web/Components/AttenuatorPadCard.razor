@@ -102,8 +102,8 @@
             PadResistors exact = AttenuatorPad.Design(topology, attenuationDb, impedanceOhm);
             var standard = new PadResistors(
                 topology,
-                StandardResistor.Nearest(exact.SeriesOhm, series),
-                StandardResistor.Nearest(exact.ShuntOhm, series));
+                StandardValue.Nearest(exact.SeriesOhm, series),
+                StandardValue.Nearest(exact.ShuntOhm, series));
 
             AddResistorRows(exactRows, exact);
             AddResistorRows(standardRows, standard);

@@ -50,7 +50,7 @@ public class PadAndCoaxTests
     [InlineData(150.48, ESeries.E96, 150)]
     public void TheNearestStandardValueIsFound(double value, ESeries series, double expected)
     {
-        Assert.Equal(expected, StandardResistor.Nearest(value, series), 1e-9);
+        Assert.Equal(expected, StandardValue.Nearest(value, series), 1e-9);
     }
 
     // ---------- Coaxial line ----------

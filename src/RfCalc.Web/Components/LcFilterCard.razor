@@ -1,0 +1,367 @@
+<section class="card">
+    <h2>LC filter design</h2>
+    <p class="hint">
+        Butterworth or Chebyshev filter as an LC ladder: the ladder starts with a shunt branch at the source
+        and alternates with series branches. For band-pass and band-stop, each branch holds an L and a C,
+        in series (L+C) or in parallel (L∥C), all tuned to f₀. For Chebyshev, the corner is the end of the
+        ripple band. The chart is calculated from the element values.
+    </p>
+
+    <div class="input-row">
+        <label>
+            Type
+            <select @bind="filterType" @bind:after="Calculate">
+                <option value="@FilterType.LowPass">Low-pass</option>
+                <option value="@FilterType.HighPass">High-pass</option>
+                <option value="@FilterType.BandPass">Band-pass</option>
+                <option value="@FilterType.BandStop">Band-stop</option>
+            </select>
+        </label>
+        <label>
+            Response
+            <select @bind="response" @bind:after="Calculate">
+                <option value="@FilterResponse.Butterworth">Butterworth</option>
+                <option value="@FilterResponse.Chebyshev">Chebyshev</option>
+            </select>
+        </label>
+        <label>
+            Order
+            <select @bind="order" @bind:after="Calculate">
+                @for (int value = 1; value <= LadderFilter.MaximumOrder; value++)
+                {
+                    <option value="@value">@value</option>
+                }
+            </select>
+        </label>
+    </div>
+
+    <div class="input-row">
+        <label>
+            @(IsBandFilter ? "Center f₀" : "Corner f_c")
+            <input inputmode="decimal" @bind="frequencyText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            Unit
+            <select @bind="frequencyUnit" @bind:after="Calculate">
+                @foreach (UnitOption unit in UnitOption.Frequency)
+                {
+                    <option value="@unit.Symbol">@unit.Symbol</option>
+                }
+            </select>
+        </label>
+        @if (IsBandFilter)
+        {
+            <label>
+                Bandwidth B
+                <input inputmode="decimal" @bind="bandwidthText" @bind:event="oninput" @bind:after="Calculate" />
+            </label>
+            <label>
+                Unit
+                <select @bind="bandwidthUnit" @bind:after="Calculate">
+                    @foreach (UnitOption unit in UnitOption.Frequency)
+                    {
+                        <option value="@unit.Symbol">@unit.Symbol</option>
+                    }
+                </select>
+            </label>
+        }
+    </div>
+
+    <div class="input-row">
+        <label>
+            Z₀ (Ω)
+            <input inputmode="decimal" list="impedance-presets" @bind="impedanceText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        @if (response == FilterResponse.Chebyshev)
+        {
+            <label>
+                Ripple (dB)
+                <input inputmode="decimal" @bind="rippleText" @bind:event="oninput" @bind:after="Calculate" />
+            </label>
+        }
+        <label>
+            Needed attenuation (dB)
+            <input inputmode="decimal" @bind="neededAttenuationText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            At
+            <input inputmode="decimal" @bind="neededFrequencyText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <label>
+            Unit
+            <select @bind="neededFrequencyUnit" @bind:after="Calculate">
+                @foreach (UnitOption unit in UnitOption.Frequency)
+                {
+                    <option value="@unit.Symbol">@unit.Symbol</option>
+                }
+            </select>
+        </label>
+    </div>
+
+    <p class="message @(warningMessage is not null ? "warning" : null)">@(errorMessage ?? warningMessage)</p>
+
+    @if (errorMessage is null && design is not null)
+    {
+        <div class="result-groups">
+            <ResultGroup Title="From source to load" Rows="elementRows" />
+
+            @if (orderRows.Count > 0)
+            {
+                <ResultGroup Title="Required order" Rows="orderRows" />
+            }
+        </div>
+
+        <AttenuationChart Curves="curves" LowestDecade="lowestDecade" HighestDecade="highestDecade"
+                          Markers="frequencyMarkers" DotFrequencyHz="neededFrequencyHz" DotLabel="Needed attenuation at"
+                          Description="Attenuation of the LC filter over the frequency." />
+    }
+</section>
+
+@code {
+    /// <summary>
+    /// A low-pass and a high-pass are shown two decades on each side of the corner.
+    /// </summary>
+    private const int DecadesAroundCorner = 2;
+
+    // ---------- Inputs ----------
+
+    private FilterType filterType = FilterType.LowPass;
+    private FilterResponse response = FilterResponse.Butterworth;
+    private int order = 3;
+    private string frequencyText = "100";
+    private string frequencyUnit = "MHz";
+    private string bandwidthText = "20";
+    private string bandwidthUnit = "MHz";
+    private string impedanceText = "50";
+    private string rippleText = "0.5";
+    private string neededAttenuationText = "40";
+    private string neededFrequencyText = "300";
+    private string neededFrequencyUnit = "MHz";
+
+    private bool IsBandFilter => LadderFilter.IsBandFilter(filterType);
+
+    // ---------- Results ----------
+
+    private LadderFilterDesign? design;
+    private List<ResultRow> elementRows = [];
+    private List<ResultRow> orderRows = [];
+    private double? neededFrequencyHz;
+    private string? errorMessage;
+    private string? warningMessage;
+
+    // ---------- Chart ----------
+
+    private List<AttenuationChart.AttenuationCurve> curves = [];
+    private List<ChartMarker> frequencyMarkers = [];
+    private double lowestDecade;
+    private double highestDecade;
+
+    protected override void OnInitialized()
+    {
+        Calculate();
+    }
+
+    private void Calculate()
+    {
+        design = null;
+        elementRows = [];
+        orderRows = [];
+        neededFrequencyHz = null;
+        errorMessage = null;
+        warningMessage = null;
+
+        if (TryReadSpec() is not LadderFilterSpec spec)
+        {
+            return;
+        }
+
+        try
+        {
+            design = LadderFilter.Design(spec);
+            ShowBranches(design);
+            ShowRequiredOrder(spec);
+            PrepareChart(spec, design);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            // Happens for extreme inputs like 1e308 GHz, which become infinity in Hz.
+            design = null;
+            elementRows = [];
+            orderRows = [];
+            errorMessage = "The inputs are outside the range that can be calculated.";
+        }
+    }
+
+    // ---------- Reading the inputs ----------
+
+    /// <summary>
+    /// Reads everything that defines the filter. If an input is not valid, an error message is set and null is returned.
+    /// </summary>
+    private LadderFilterSpec? TryReadSpec()
+    {
+        if (!NumberFormatting.TryParsePositive(frequencyText, out double frequency))
+        {
+            errorMessage = IsBandFilter ? "The center frequency must be a number greater than zero." : "The corner frequency must be a number greater than zero.";
+            return null;
+        }
+
+        double frequencyHz = UnitOption.ToSi(frequency, frequencyUnit, UnitOption.Frequency);
+        double bandwidthHz = 0;
+
+        if (IsBandFilter)
+        {
+            if (!NumberFormatting.TryParsePositive(bandwidthText, out double bandwidth))
+            {
+                errorMessage = "The bandwidth must be a number greater than zero.";
+                return null;
+            }
+
+            bandwidthHz = UnitOption.ToSi(bandwidth, bandwidthUnit, UnitOption.Frequency);
+        }
+
+        if (!NumberFormatting.TryParsePositive(impedanceText, out double impedanceOhm))
+        {
+            errorMessage = "Z₀ must be a number greater than zero.";
+            return null;
+        }
+
+        // The ripple only counts for Chebyshev. It must be above 0 dB, a Chebyshev with 0 dB would be a Butterworth.
+        double rippleDb = 0;
+
+        if (response == FilterResponse.Chebyshev && !NumberFormatting.TryParsePositive(rippleText, out rippleDb))
+        {
+            errorMessage = "The ripple must be a number greater than 0 dB, typically 0.1 to 1 dB.";
+            return null;
+        }
+
+        return new LadderFilterSpec(response, filterType, order, frequencyHz, bandwidthHz, impedanceOhm, rippleDb);
+    }
+
+    // ---------- Showing the results ----------
+
+    /// <summary>
+    /// Lists the branches in the order from the source to the load, so they can be built as listed.
+    /// A resonator gets two rows, one for its L and one for its C.
+    /// </summary>
+    private void ShowBranches(LadderFilterDesign filterDesign)
+    {
+        for (int index = 0; index < filterDesign.Branches.Count; index++)
+        {
+            LadderBranch branch = filterDesign.Branches[index];
+            string prefix = $"{index + 1} {(branch.Position == ElementPosition.Series ? "series" : "shunt")}";
+
+            switch (branch.Kind)
+            {
+                case BranchKind.Inductor:
+                    AddRow(branch.InductanceHenry, "H", $"{prefix} L");
+                    break;
+
+                case BranchKind.Capacitor:
+                    AddRow(branch.CapacitanceFarad, "F", $"{prefix} C");
+                    break;
+
+                default:
+                    string arrangement = branch.Kind == BranchKind.SeriesResonator ? "L+C" : "L∥C";
+                    AddRow(branch.InductanceHenry, "H", $"{prefix} {arrangement}: L");
+                    AddRow(branch.CapacitanceFarad, "F", $"{prefix} {arrangement}: C");
+                    break;
+            }
+        }
+
+        // For an even Chebyshev, the load differs from Z₀, so it is highlighted.
+        bool hasDifferentLoad = Math.Abs(filterDesign.LoadResistanceOhm - filterDesign.SourceResistanceOhm) > 1e-9 * filterDesign.SourceResistanceOhm;
+        AddRow(filterDesign.LoadResistanceOhm, "Ω", "Load R", hasDifferentLoad);
+    }
+
+    /// <summary>
+    /// Non-breaking spaces keep the short label on one line in the narrow label column.
+    /// </summary>
+    private void AddRow(double value, string unit, string label, bool isHighlighted = false)
+    {
+        elementRows.Add(ResultRow.WithPrefix(value, unit, label.Replace(' ', ' '), isHighlighted));
+    }
+
+    /// <summary>
+    /// The needed attenuation is optional. If it is given, the card shows the lowest order that reaches it.
+    /// </summary>
+    private void ShowRequiredOrder(LadderFilterSpec spec)
+    {
+        if (string.IsNullOrWhiteSpace(neededAttenuationText) && string.IsNullOrWhiteSpace(neededFrequencyText))
+        {
+            return;
+        }
+
+        if (!NumberFormatting.TryParsePositive(neededAttenuationText, out double neededAttenuationDb)
+            || !NumberFormatting.TryParsePositive(neededFrequencyText, out double neededFrequency))
+        {
+            warningMessage = "The needed attenuation and its frequency must be numbers greater than zero, or both empty.";
+            return;
+        }
+
+        neededFrequencyHz = UnitOption.ToSi(neededFrequency, neededFrequencyUnit, UnitOption.Frequency);
+        double normalizedFrequency = LadderFilter.NormalizedFrequency(spec.Type, neededFrequencyHz.Value, spec.FrequencyHz, spec.BandwidthHz);
+
+        if (normalizedFrequency <= 1)
+        {
+            warningMessage = "This frequency lies in the passband, where the filter does not attenuate.";
+            return;
+        }
+
+        int? requiredOrder = LadderFilter.RequiredOrder(spec.Response, spec.RippleDb, normalizedFrequency, neededAttenuationDb);
+
+        if (requiredOrder is null)
+        {
+            warningMessage = $"Even the order {LadderFilter.MaximumOrder} is not enough. Move the corner further away from this frequency.";
+            return;
+        }
+
+        // At the exact center of a band-stop, the ideal filter blocks completely. Rounding leaves
+        // a huge finite number like 913 dB there, so everything beyond 300 dB is shown as ∞.
+        const double PracticallyInfiniteDb = 300;
+        double attenuationWithThisOrder = LadderFilter.AttenuationDb(design!, neededFrequencyHz.Value);
+
+        if (attenuationWithThisOrder > PracticallyInfiniteDb)
+        {
+            attenuationWithThisOrder = double.PositiveInfinity;
+        }
+
+        orderRows.Add(ResultRow.Linear(requiredOrder.Value, "", "Needed", isHighlighted: true));
+        orderRows.Add(ResultRow.InDecibel(attenuationWithThisOrder, "dB", $"With order {spec.Order}"));
+    }
+
+    /// <summary>
+    /// A low-pass and a high-pass show whole decades around the corner. A band filter shows a range
+    /// that fits its bandwidth, because a narrow band would be invisible on several decades.
+    /// </summary>
+    private void PrepareChart(LadderFilterSpec spec, LadderFilterDesign filterDesign)
+    {
+        double centerDecade = Math.Log10(spec.FrequencyHz);
+
+        if (IsBandFilter)
+        {
+            double fractionalBandwidth = spec.BandwidthHz / spec.FrequencyHz;
+            double halfWidth = Math.Clamp(Math.Log10(1 + 4 * fractionalBandwidth), 0.25, 2);
+            lowestDecade = centerDecade - halfWidth;
+            highestDecade = centerDecade + halfWidth;
+
+            frequencyMarkers = [new ChartMarker(spec.FrequencyHz, "f₀")];
+
+            // The band edges f₁ and f₂ lie symmetric to f₀ on the log axis: f₁ · f₂ = f₀² and f₂ − f₁ = B.
+            // For a narrow band, their labels would sit on top of f₀, so they are only shown for wide bands.
+            if (fractionalBandwidth >= 0.3)
+            {
+                double lowerEdgeHz = Math.Sqrt(spec.BandwidthHz * spec.BandwidthHz / 4 + spec.FrequencyHz * spec.FrequencyHz) - spec.BandwidthHz / 2;
+                frequencyMarkers.Add(new ChartMarker(lowerEdgeHz, "f₁"));
+                frequencyMarkers.Add(new ChartMarker(lowerEdgeHz + spec.BandwidthHz, "f₂"));
+            }
+        }
+        else
+        {
+            lowestDecade = Math.Round(centerDecade) - DecadesAroundCorner;
+            highestDecade = Math.Round(centerDecade) + DecadesAroundCorner;
+            frequencyMarkers = [new ChartMarker(spec.FrequencyHz, "f_c")];
+        }
+
+        curves = [new("Attenuation", frequencyHz => LadderFilter.AttenuationDb(filterDesign, frequencyHz), IsDashed: false)];
+    }
+}

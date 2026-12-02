@@ -371,6 +371,11 @@ tr.highlighted td.unit::after {
     stroke-width: 1;
 }
 
+/* The lines at 2 and 5 within a decade are lighter than the decade lines. */
+.chart .grid.minor {
+    stroke-opacity: 0.5;
+}
+
 .chart .axis-label,
 .chart .marker-label {
     fill: var(--muted);

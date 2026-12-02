@@ -4,8 +4,9 @@ namespace RfCalc.Web.Components;
 
 /// <summary>
 /// One grid line of a chart: its position in SVG units and its label, which can be empty.
+/// A minor line is drawn lighter, for example at 2 and 5 within a decade.
 /// </summary>
-public readonly record struct ChartGridLine(double Position, string Label);
+public readonly record struct ChartGridLine(double Position, string Label, bool IsMinor = false);
 
 /// <summary>
 /// A vertical dashed line at a frequency, for example a corner or resonance frequency.
@@ -72,19 +73,35 @@ public sealed class FrequencyChartScale
     }
 
     /// <summary>
-    /// One grid line per decade. With many decades, every second label is left out,
-    /// so the labels do not overlap.
+    /// Grid lines at 1, 2 and 5 of every decade, as on log paper. Wide axes only label the whole
+    /// decades, and with many decades only every second one, so the labels do not overlap.
+    /// Narrow axes, like a band-pass around its center, get more lines (1, 1.5, 2, 3, 5, 7)
+    /// and label every line, because otherwise there would be hardly any.
     /// </summary>
     public IReadOnlyList<ChartGridLine> FrequencyGridLines()
     {
         var lines = new List<ChartGridLine>();
-        int labelStep = HighestDecade - LowestDecade > 7 ? 2 : 1;
+        double span = HighestDecade - LowestDecade;
+        bool labelsEveryLine = span < 1.5;
+        int decadeLabelStep = span > 7 ? 2 : 1;
 
-        for (double decade = LowestDecade; decade <= HighestDecade; decade++)
+        for (int decade = (int)Math.Floor(LowestDecade); decade <= (int)Math.Ceiling(HighestDecade); decade++)
         {
-            bool hasLabel = (decade - LowestDecade) % labelStep == 0;
-            string label = hasLabel ? FormatFrequency(Math.Pow(10, decade)) : "";
-            lines.Add(new ChartGridLine(X(Math.Pow(10, decade)), label));
+            double[] mantissas = labelsEveryLine ? [1, 1.5, 2, 3, 5, 7] : [1, 2, 5];
+
+            foreach (double mantissa in mantissas)
+            {
+                double frequencyHz = mantissa * Math.Pow(10, decade);
+
+                if (!Contains(frequencyHz))
+                {
+                    continue;
+                }
+
+                bool isDecade = mantissa == 1;
+                bool hasLabel = labelsEveryLine || (isDecade && (decade - (int)Math.Ceiling(LowestDecade)) % decadeLabelStep == 0);
+                lines.Add(new ChartGridLine(X(frequencyHz), hasLabel ? FormatFrequency(frequencyHz) : "", IsMinor: !isDecade));
+            }
         }
 
         return lines;

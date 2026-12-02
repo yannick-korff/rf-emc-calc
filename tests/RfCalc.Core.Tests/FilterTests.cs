@@ -4,43 +4,43 @@ namespace RfCalc.Core.Tests;
 
 public class FilterTests
 {
-    // ---------- Corner frequency and order ----------
+    private static LadderFilterSpec Spec(
+        FilterType type,
+        int order,
+        FilterResponse response = FilterResponse.Butterworth,
+        double frequencyHz = 10e6,
+        double bandwidthHz = 2e6) =>
+        new(response, type, order, frequencyHz, bandwidthHz, ImpedanceOhm: 50, RippleDb: 0.5);
+
+    // ---------- RC filter ----------
 
     [Fact]
     public void OneKiloohmAnd100NanofaradHaveTheCornerAt1Point59Kilohertz()
     {
-        Assert.Equal(1591.55, FilterOrder.RcCornerFrequencyHz(1e3, 100e-9), 1e-2);
-    }
-
-    [Theory]
-    [InlineData(1)]
-    [InlineData(3)]
-    [InlineData(7)]
-    public void EveryButterworthOrderHas3DecibelAtTheCorner(int order)
-    {
-        Assert.Equal(3.0103, FilterOrder.ButterworthAttenuationDb(order, 1e6, 1e6), 1e-4);
+        Assert.Equal(1591.55, RcFilter.CornerFrequencyHz(1e3, 100e-9), 1e-2);
+        Assert.Equal(100e-9, RcFilter.CapacitanceForCorner(1591.549, 1e3), 1e-12);
     }
 
     [Fact]
-    public void FortyDecibelOneDecadeAboveTheCornerNeedsTheSecondOrder()
+    public void AnRcLowPassHas3DecibelAtTheCornerAnd20DecibelPerDecadeAbove()
     {
-        // 2nd order: 10·lg(1 + 10⁴) = 40.0004 dB, which just reaches 40 dB.
-        Assert.Equal(2, FilterOrder.RequiredButterworthOrder(40, 1e6, 100e3));
-        Assert.Equal(2, FilterOrder.RuleOfThumbOrder(40, 1e6, 100e3));
+        Assert.Equal(3.0103, RcFilter.AttenuationDb(FilterType.LowPass, 1e3, 1e3), 1e-4);
+        Assert.Equal(40.0004, RcFilter.AttenuationDb(FilterType.LowPass, 100e3, 1e3), 1e-4);
     }
 
     [Fact]
-    public void SixtyDecibelHalfADecadeAboveTheCornerNeedsTheSeventhOrder()
+    public void AnRcHighPassIsTheMirrorImage()
     {
-        // x = √10 = 3.162, n ≥ lg(10⁶ − 1) / (2 · 0.5) = 6.0
-        Assert.Equal(6, FilterOrder.RequiredButterworthOrder(60, Math.Sqrt(10) * 1e5, 1e5));
+        Assert.Equal(
+            RcFilter.AttenuationDb(FilterType.LowPass, 100e3, 1e3),
+            RcFilter.AttenuationDb(FilterType.HighPass, 10, 1e3),
+            1e-9);
     }
 
     [Fact]
-    public void BelowTheCornerNoOrderIsEnough()
+    public void AnRcFilterCannotBeABandPass()
     {
-        Assert.False(FilterOrder.CanReach(50e3, 100e3));
-        Assert.Throws<ArgumentOutOfRangeException>(() => FilterOrder.RequiredButterworthOrder(40, 50e3, 100e3));
+        Assert.Throws<ArgumentOutOfRangeException>(() => RcFilter.AttenuationDb(FilterType.BandPass, 1e3, 1e3));
     }
 
     // ---------- EMI line filter ----------
@@ -75,7 +75,7 @@ public class FilterTests
         Assert.Equal(0.042, EmiLineFilter.DischargeResistorPowerWatt(230, resistance), 1e-3);
     }
 
-    // ---------- Ladder filter ----------
+    // ---------- LC filter: prototype and scaling ----------
 
     [Fact]
     public void TheButterworthPrototypeOfThirdOrderIs1And2And1()
@@ -100,43 +100,135 @@ public class FilterTests
     [Fact]
     public void AThirdOrderButterworthLowPassAt100MegahertzHasTheKnownValues()
     {
-        LadderFilterDesign design = LadderFilter.Design(FilterResponse.Butterworth, FilterType.LowPass, 3, 100e6, 50, 0);
+        LadderFilterDesign design = LadderFilter.Design(Spec(FilterType.LowPass, 3, frequencyHz: 100e6));
 
         // C = 1 / (50 Ω · 2π · 100 MHz) = 31.83 pF, L = 2 · 50 Ω / (2π · 100 MHz) = 159.2 nH
-        Assert.Equal(ElementKind.Capacitor, design.Elements[0].Kind);
-        Assert.Equal(31.83e-12, design.Elements[0].Value, 0.01e-12);
-        Assert.Equal(ElementKind.Inductor, design.Elements[1].Kind);
-        Assert.Equal(159.15e-9, design.Elements[1].Value, 0.01e-9);
+        Assert.Equal(BranchKind.Capacitor, design.Branches[0].Kind);
+        Assert.Equal(31.83e-12, design.Branches[0].CapacitanceFarad, 0.01e-12);
+        Assert.Equal(BranchKind.Inductor, design.Branches[1].Kind);
+        Assert.Equal(159.15e-9, design.Branches[1].InductanceHenry, 0.01e-9);
         Assert.Equal(50, design.LoadResistanceOhm, 1e-9);
     }
 
     [Theory]
-    [InlineData(FilterResponse.Butterworth, FilterType.LowPass, 3)]
-    [InlineData(FilterResponse.Butterworth, FilterType.LowPass, 6)]
-    [InlineData(FilterResponse.Butterworth, FilterType.HighPass, 5)]
-    [InlineData(FilterResponse.Chebyshev, FilterType.LowPass, 5)]
-    [InlineData(FilterResponse.Chebyshev, FilterType.LowPass, 4)]
-    [InlineData(FilterResponse.Chebyshev, FilterType.HighPass, 4)]
-    public void TheSimulatedLadderHasTheIdealResponse(FilterResponse response, FilterType type, int order)
+    [InlineData(FilterType.BandPass)]
+    [InlineData(FilterType.BandStop)]
+    public void AllResonatorsOfABandFilterAreTunedToTheCenter(FilterType type)
     {
-        const double CornerHz = 10e6;
-        LadderFilterDesign design = LadderFilter.Design(response, type, order, CornerHz, 50, 0.5);
+        LadderFilterDesign design = LadderFilter.Design(Spec(type, 5));
 
-        foreach (double frequencyHz in new[] { 1e6, 5e6, 9e6, 10e6, 12e6, 20e6, 100e6 })
+        foreach (LadderBranch branch in design.Branches)
         {
-            double ideal = LadderFilter.IdealAttenuationDb(response, type, order, 0.5, frequencyHz, CornerHz);
-            double simulated = LadderFilter.AttenuationDb(design, frequencyHz);
-
-            Assert.Equal(ideal, simulated, 1e-6);
+            double resonanceHz = Reactance.ResonanceFrequency(branch.InductanceHenry, branch.CapacitanceFarad);
+            Assert.Equal(10e6, resonanceHz, 1e-3);
         }
     }
 
     [Fact]
     public void AnEvenChebyshevNeedsADifferentLoad()
     {
-        LadderFilterDesign design = LadderFilter.Design(FilterResponse.Chebyshev, FilterType.LowPass, 4, 10e6, 50, 0.5);
+        LadderFilterDesign design = LadderFilter.Design(Spec(FilterType.LowPass, 4, FilterResponse.Chebyshev));
 
         Assert.NotEqual(50, design.LoadResistanceOhm, 1e-3);
+    }
+
+    // ---------- LC filter: the simulated ladder against the ideal response ----------
+
+    [Theory]
+    [InlineData(FilterResponse.Butterworth, FilterType.LowPass, 3)]
+    [InlineData(FilterResponse.Butterworth, FilterType.LowPass, 6)]
+    [InlineData(FilterResponse.Butterworth, FilterType.HighPass, 5)]
+    [InlineData(FilterResponse.Butterworth, FilterType.BandPass, 3)]
+    [InlineData(FilterResponse.Butterworth, FilterType.BandStop, 4)]
+    [InlineData(FilterResponse.Chebyshev, FilterType.LowPass, 5)]
+    [InlineData(FilterResponse.Chebyshev, FilterType.LowPass, 4)]
+    [InlineData(FilterResponse.Chebyshev, FilterType.HighPass, 4)]
+    [InlineData(FilterResponse.Chebyshev, FilterType.BandPass, 4)]
+    [InlineData(FilterResponse.Chebyshev, FilterType.BandStop, 3)]
+    public void TheSimulatedLadderHasTheIdealResponse(FilterResponse response, FilterType type, int order)
+    {
+        LadderFilterSpec spec = Spec(type, order, response);
+        LadderFilterDesign design = LadderFilter.Design(spec);
+
+        foreach (double frequencyHz in new[] { 1e6, 5e6, 8e6, 9e6, 10e6, 11e6, 12e6, 20e6, 100e6 })
+        {
+            double ideal = LadderFilter.IdealAttenuationDb(spec, frequencyHz);
+            double simulated = LadderFilter.AttenuationDb(design, frequencyHz);
+
+            // At the center of a band-stop, both are infinite.
+            if (double.IsPositiveInfinity(ideal))
+            {
+                Assert.True(double.IsPositiveInfinity(simulated));
+                continue;
+            }
+
+            Assert.Equal(ideal, simulated, 1e-6);
+        }
+    }
+
+    [Fact]
+    public void ABandPassLetsTheCenterThroughAndABandStopBlocksIt()
+    {
+        LadderFilterDesign bandPass = LadderFilter.Design(Spec(FilterType.BandPass, 3));
+        LadderFilterDesign bandStop = LadderFilter.Design(Spec(FilterType.BandStop, 3));
+
+        Assert.Equal(0, LadderFilter.AttenuationDb(bandPass, 10e6), 1e-9);
+        Assert.True(LadderFilter.AttenuationDb(bandStop, 10e6) > 100);
+    }
+
+    // ---------- LC filter: required order ----------
+
+    [Fact]
+    public void FortyDecibelOneDecadeAboveTheCornerNeedsTheSecondOrder()
+    {
+        double normalized = LadderFilter.NormalizedFrequency(FilterType.LowPass, 1e6, 100e3, 0);
+
+        // 2nd order: 10·lg(1 + 10⁴) = 40.0004 dB, which just reaches 40 dB.
+        Assert.Equal(2, LadderFilter.RequiredOrder(FilterResponse.Butterworth, 0, normalized, 40));
+    }
+
+    [Fact]
+    public void SixtyDecibelHalfADecadeAboveTheCornerNeedsTheSixthOrder()
+    {
+        // Ω = √10, n ≥ lg(10⁶ − 1) / (2 · 0.5) = 6.0
+        Assert.Equal(6, LadderFilter.RequiredOrder(FilterResponse.Butterworth, 0, Math.Sqrt(10), 60));
+    }
+
+    [Fact]
+    public void ChebyshevNeedsALowerOrderThanButterworth()
+    {
+        int? butterworth = LadderFilter.RequiredOrder(FilterResponse.Butterworth, 0.5, 2, 50);
+        int? chebyshev = LadderFilter.RequiredOrder(FilterResponse.Chebyshev, 0.5, 2, 50);
+
+        Assert.Equal(9, butterworth);
+        Assert.Equal(6, chebyshev);
+    }
+
+    [Fact]
+    public void TheRequiredOrderReallyReachesTheAttenuation()
+    {
+        LadderFilterSpec spec = Spec(FilterType.BandPass, 1);
+        double normalized = LadderFilter.NormalizedFrequency(FilterType.BandPass, 14e6, 10e6, 2e6);
+        int order = LadderFilter.RequiredOrder(FilterResponse.Butterworth, 0, normalized, 40)!.Value;
+
+        Assert.True(LadderFilter.IdealAttenuationDb(spec with { Order = order }, 14e6) >= 40);
+        Assert.True(LadderFilter.IdealAttenuationDb(spec with { Order = order - 1 }, 14e6) < 40);
+    }
+
+    [Fact]
+    public void AtTheCenterOfABandStopTheFirstOrderIsEnough()
+    {
+        double normalized = LadderFilter.NormalizedFrequency(FilterType.BandStop, 10e6, 10e6, 2e6);
+
+        Assert.True(double.IsPositiveInfinity(normalized));
+        Assert.Equal(1, LadderFilter.RequiredOrder(FilterResponse.Butterworth, 0, normalized, 60));
+    }
+
+    [Fact]
+    public void InThePassbandOrBeyondTheMaximumNoOrderIsFound()
+    {
+        Assert.Null(LadderFilter.RequiredOrder(FilterResponse.Butterworth, 0, 0.5, 40));
+        Assert.Null(LadderFilter.RequiredOrder(FilterResponse.Butterworth, 0, 1.01, 100));
     }
 
     // ---------- Decoupling ----------

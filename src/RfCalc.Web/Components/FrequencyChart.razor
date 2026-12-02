@@ -22,7 +22,7 @@
     @foreach (ChartGridLine line in Scale.FrequencyGridLines())
     {
         <g>
-            <line class="grid" x1="@Px(line.Position)" x2="@Px(line.Position)" y1="@Top" y2="@(Top + PlotHeight)" />
+            <line class="@(line.IsMinor ? "grid minor" : "grid")" x1="@Px(line.Position)" x2="@Px(line.Position)" y1="@Top" y2="@(Top + PlotHeight)" />
             <text class="axis-label" x="@Px(line.Position)" y="@(Height - 6)" text-anchor="middle">@line.Label</text>
         </g>
     }

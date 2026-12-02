@@ -1,7 +1,7 @@
 namespace RfCalc.Core;
 
 /// <summary>
-/// The E series of standard resistor values: E24 with 5 % and E96 with 1 % tolerance.
+/// The E series of standard values for resistors and capacitors: E24 with 5 % and E96 with 1 % tolerance.
 /// </summary>
 public enum ESeries
 {
@@ -10,14 +10,14 @@ public enum ESeries
 }
 
 /// <summary>
-/// Finds the standard resistor value that is closest to a calculated value.
+/// Finds the standard value of a resistor or capacitor that is closest to a calculated value.
 /// </summary>
 /// <remarks>
 /// The values of an E series are spaced evenly on a logarithmic scale, so "closest" means
 /// the smallest ratio, not the smallest difference: 71 Ω is closer to 68 Ω than to 75 Ω.
-/// The same values repeat in every decade, for example 4.7 Ω, 47 Ω and 470 Ω.
+/// The same values repeat in every decade, for example 4.7 Ω, 47 Ω and 470 Ω or 4.7 nF and 47 nF.
 /// </remarks>
-public static class StandardResistor
+public static class StandardValue
 {
     private static readonly double[] E24Values =
     [
@@ -37,16 +37,16 @@ public static class StandardResistor
         750, 768, 787, 806, 825, 845, 866, 887, 909, 931, 953, 976,
     ];
 
-    public static double Nearest(double valueOhm, ESeries series)
+    public static double Nearest(double value, ESeries series)
     {
-        Guard.Positive(valueOhm);
+        Guard.Positive(value);
 
         double[] values = series == ESeries.E24 ? E24Values : E96Values;
 
-        // Scale the value into the decade of the table, for example 71.15 Ω to 7115 for E96 (100 to 1000).
+        // Scale the value into the decade of the table, for example 71.15 Ω to 711.5 for E96 (100 to 1000).
         double tableStart = values[0];
-        double decadeFactor = Math.Pow(10, Math.Floor(Math.Log10(valueOhm / tableStart)));
-        double scaledValue = valueOhm / decadeFactor;
+        double decadeFactor = Math.Pow(10, Math.Floor(Math.Log10(value / tableStart)));
+        double scaledValue = value / decadeFactor;
 
         // The first value of the next decade is a candidate too, for example 100 for 97 in E24.
         IEnumerable<double> candidates = values.Append(tableStart * 10);

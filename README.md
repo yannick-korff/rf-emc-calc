@@ -20,8 +20,8 @@ The following table gives an overview of the twenty-three calculators.
 | Reactance and resonance | Calculates the reactance of an inductor and a capacitor, of both in series and their resonance frequency, for example for a decoupling capacitor with its ESL. A chart shows the impedance over the frequency. |
 | Decoupling capacitors | Shows the impedance of up to three capacitors with ESL and ESR in parallel, their self-resonances and the anti-resonances between them. |
 | Rise time ↔ bandwidth | Converts between the 10–90 % rise time and the 3 dB bandwidth, for example to check whether an oscilloscope is fast enough. |
-| Filter corner and order | Calculates the corner of an RC or LC low-pass and the filter order needed for an attenuation at a frequency. |
-| LC ladder filter | Designs a Butterworth or Chebyshev low-pass or high-pass as an LC ladder, with the frequency response calculated from the element values. |
+| RC filter | Calculates the capacitor of an RC low-pass or high-pass for a corner frequency, with the nearest standard value, or the corner of given R and C. |
+| LC filter design | Designs a Butterworth or Chebyshev low-pass, high-pass, band-pass or band-stop as an LC ladder, shows the order needed for an attenuation and the frequency response calculated from the element values. |
 | EMI line filter | Estimates the common-mode and differential-mode corners and attenuation of a mains filter with choke, X and Y capacitors, the leakage current and the discharge resistor. |
 | VSWR ↔ return loss | Calculates VSWR, return loss, reflection coefficient and mismatch loss from one of these values or from the complex load impedance. A Smith chart shows the VSWR circle and the load. |
 | L matching network | Calculates the series and shunt elements that match a load R + jX to the source, usually 50 Ω. A Smith chart shows the path of each solution from the load into the center. |
@@ -121,25 +121,35 @@ A real capacitor has a small series inductance (ESL). Above $`f_0`$, it therefor
 
 A real capacitor has a series inductance ESL and a series resistance ESR, so $`Z = \mathrm{ESR} + j(\omega\,\mathrm{ESL} - 1/(\omega C))`$. Above its self-resonance $`f_0 = 1/(2\pi\sqrt{\mathrm{ESL} \cdot C})`$, it acts as an inductor. Between the self-resonances of two capacitors in parallel, the larger one is already inductive and the smaller one still capacitive. Together, they form a parallel resonant circuit, so the impedance has a peak there, the anti-resonance, which only the ESR damps.
 
-### Filter order
+### RC filter
 
-Each order of a filter adds 20 dB per decade above the corner. A Butterworth filter of the order $`n`$ with the −3 dB corner $`f_c`$ has the attenuation:
+An RC low-pass or high-pass of the first order has the corner $`f_c = 1/(2\pi R C)`$ and an attenuation of $`10 \lg(1 + \Omega^2)`$, with $`\Omega = f / f_c`$ for a low-pass and $`\Omega = f_c / f`$ for a high-pass. A frequency alone does not fix R and C, because only their product counts. So R is chosen, and $`C = 1/(2\pi f_c R)`$ follows. The nearest standard value shifts the corner a little, which the calculator shows.
 
-```math
-A = 10 \lg \left(1 + \left(\frac{f}{f_c}\right)^{2n}\right)
-```
+### LC filter design
 
-Solved for $`n`$ and rounded up, this gives the order needed for an attenuation $`A`$ at the frequency $`f`$. For 60 dB half a decade above the corner, the 6th order is needed.
-
-### LC ladder filter
-
-The ladder is designed from the normalized prototype values $`g_1 \dots g_n`$. For Butterworth, $`g_k = 2 \sin\frac{(2k-1)\pi}{2n}`$. For Chebyshev, they follow from the ripple, as given in Pozar, Microwave Engineering, chapter 8.3. With $`\omega_c = 2\pi f_c`$, the elements of a low-pass are:
+The ladder is designed from the normalized low-pass prototype values $`g_1 \dots g_n`$. For Butterworth, $`g_k = 2 \sin\frac{(2k-1)\pi}{2n}`$. For Chebyshev, they follow from the ripple, as given in Pozar, Microwave Engineering, chapter 8.3. With $`\omega_c = 2\pi f_c`$, the elements of a low-pass are:
 
 ```math
 C_k = \frac{g_k}{Z_0\,\omega_c} \;\text{(shunt)}, \qquad L_k = \frac{g_k\,Z_0}{\omega_c} \;\text{(series)}
 ```
 
-For a high-pass, each shunt capacitor becomes a shunt inductor $`Z_0 / (g_k\,\omega_c)`$ and each series inductor a series capacitor $`1 / (g_k\,Z_0\,\omega_c)`$. The frequency response is calculated from the element values with ABCD matrices, and the unit tests check it against the ideal response.
+For a high-pass, each shunt capacitor becomes a shunt inductor $`Z_0 / (g_k\,\omega_c)`$ and each series inductor a series capacitor $`1 / (g_k\,Z_0\,\omega_c)`$. For a band-pass and a band-stop with the center $`f_0`$ and the bandwidth $`B`$, every element becomes an LC resonator tuned to $`f_0`$, as in Pozar, chapter 8.4.
+
+All four types share the same attenuation formula, because each frequency is mapped onto the frequency axis $`\Omega`$ of the low-pass prototype, with the fractional bandwidth $`\Delta = B / f_0`$:
+
+```math
+\Omega_\mathrm{LP} = \frac{f}{f_c}, \quad
+\Omega_\mathrm{HP} = \frac{f_c}{f}, \quad
+\Omega_\mathrm{BP} = \frac{1}{\Delta}\left(\frac{f}{f_0} - \frac{f_0}{f}\right), \quad
+\Omega_\mathrm{BS} = \frac{1}{\Omega_\mathrm{BP}}
+```
+
+```math
+A_\mathrm{Butterworth} = 10 \lg \left(1 + \Omega^{2n}\right), \qquad
+A_\mathrm{Chebyshev} = 10 \lg \left(1 + \varepsilon^2 \, T_n^2(\Omega)\right)
+```
+
+Solved for $`n`$ and rounded up, this gives the order needed for an attenuation at a frequency. The frequency response in the chart is calculated from the element values with ABCD matrices, and the unit tests check it against these formulas for all four types.
 
 ### EMI line filter
 
