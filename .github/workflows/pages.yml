@@ -67,6 +67,14 @@ jobs:
           sed -i 's|<base href="/" />|<base href="/${{ github.event.repository.name }}/" />|' publish/wwwroot/index.html
           grep -q '<base href="/${{ github.event.repository.name }}/" />' publish/wwwroot/index.html
 
+      # app.css keeps its name, because the fingerprint placeholder of .NET does not work in a <link>.
+      # The commit in the address makes it a new file for the browser after every deploy, so no old
+      # copy from the cache is mixed with the new page. The check makes the step fail if sed found nothing.
+      - name: Load the new app.css after every deploy
+        run: |
+          sed -i 's|href="css/app.css"|href="css/app.css?v=${{ github.sha }}"|' publish/wwwroot/index.html
+          grep -q 'href="css/app.css?v=${{ github.sha }}"' publish/wwwroot/index.html
+
       # Without this file, GitHub Pages ignores folders that start with an underscore,
       # which would hide the "_framework" folder of Blazor.
       - name: Disable Jekyll processing

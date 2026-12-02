@@ -21,7 +21,10 @@
 {
     bool isPinned = Navigator.IsPinned(entry.Id);
 
-    @* A click anywhere into the card selects it. The buttons at the top right do not, they only act. *@
+    @*
+        A click anywhere into the card selects it. The buttons at the top right select it in their own handlers,
+        so the order is clear: the link is copied first, because Safari only allows that directly after the click.
+    *@
     <div class="@(IsSelected(entry) ? "card-slot selected" : "card-slot")" id="@entry.Id" data-group="@entry.Group"
          tabindex="-1" @key="entry.Id" @onclick="() => Navigator.SelectAsync(entry.Id)">
         <div class="card-tools" @onclick:stopPropagation="true">
@@ -44,7 +47,7 @@
             <button class="@(isPinned ? "card-tool pinned" : "card-tool")"
                     title="@(isPinned ? "Unpin this card" : "Pin this card to the top")"
                     aria-label="Pin @entry.Title to the top" aria-pressed="@(isPinned ? "true" : "false")"
-                    @onclick="() => Navigator.TogglePinAsync(entry.Id)">
+                    @onclick="() => TogglePin(entry)">
                 @(isPinned ? "★" : "☆")
             </button>
         </div>
@@ -115,7 +118,7 @@
 
     /// <summary>
     /// Opens the card of a link like …/#lc-filter. A shared link like …/#lc-filter?type=BandPass also
-    /// fills in the inputs. The address is kept, so a reload still has the inputs.
+    /// fills in the inputs. Like every selected card, the card is then named in the address as …/#lc-filter.
     /// </summary>
     /// <param name="waitForLayout">
     /// True at the start: the browser tried to scroll to the card before it was rendered,
@@ -149,7 +152,7 @@
             }
         }
 
-        await Navigator.JumpToAsync(cardId, keepAddress: true);
+        await Navigator.JumpToAsync(cardId);
     }
 
     private bool IsSelected(CardEntry entry) => Navigator.SelectedCard == entry;
@@ -170,7 +173,17 @@
     private bool IsCopied(CardEntry entry, bool withInputs) => copied == (entry.Id, withInputs);
 
     /// <summary>
-    /// Copies the link to the card, with or without its inputs, and shows "copied" for a moment.
+    /// Pins or unpins the card and selects it, so it stays green when it moves to the top.
+    /// </summary>
+    private async Task TogglePin(CardEntry entry)
+    {
+        await Navigator.SelectAsync(entry.Id);
+        await Navigator.TogglePinAsync(entry.Id);
+    }
+
+    /// <summary>
+    /// Copies the link of the card, with or without its inputs, and selects the card.
+    /// The clipboard comes first, because Safari only allows it directly after the click.
     /// </summary>
     private async Task CopyLink(CardEntry entry, bool withInputs)
     {
@@ -181,13 +194,20 @@
             inputs = card.SaveInputs();
         }
 
-        string hash = CardLink.Hash(entry.Id, inputs);
+        bool isCopied = await Navigator.CopyLinkAsync(CardLink.Hash(entry.Id, inputs));
+        await Navigator.SelectAsync(entry.Id);
 
-        if (!await Navigator.CopyLinkAsync(hash))
+        if (isCopied)
         {
-            return;
+            await ShowCopied(entry, withInputs);
         }
+    }
 
+    /// <summary>
+    /// Shows "copied" on the button for a moment and tells a screen reader.
+    /// </summary>
+    private async Task ShowCopied(CardEntry entry, bool withInputs)
+    {
         copied = (entry.Id, withInputs);
         announcement = withInputs ? $"Link to {entry.Title} with all inputs copied" : $"Link to {entry.Title} copied";
         int thisCopy = ++copyCount;

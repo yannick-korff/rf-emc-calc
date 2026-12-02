@@ -180,11 +180,8 @@
         return Top + (axisLimitVolt - volt) / (2 * axisLimitVolt) * plotHeight;
     }
 
-    private static string FormatVolt(double volt)
-    {
-        (string value, string unit) = NumberFormatting.FormatWithPrefix(volt, "V");
-        return $"{value} {unit}";
-    }
+    // Four digits fit into the margin of the chart, for example "223.6 mV".
+    private static string FormatVolt(double volt) => NumberFormatting.FormatShort(volt, "V");
 
     private static string Px(double value) => FrequencyChartScale.Px(value);
 }

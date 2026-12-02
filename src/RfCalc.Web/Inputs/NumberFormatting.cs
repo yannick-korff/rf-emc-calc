@@ -95,6 +95,31 @@ public static class NumberFormatting
             return ("∞", baseUnit);
         }
 
+        (double factor, string prefix) = ChoosePrefix(value);
+        return (Format(value / factor, Scale.Linear), prefix + baseUnit);
+    }
+
+    /// <summary>
+    /// A short text for a chart label, with a metric prefix and four significant digits, for example "223.6 mV".
+    /// A chart is only read roughly, and the table next to it has the exact value.
+    /// </summary>
+    public static string FormatShort(double value, string baseUnit)
+    {
+        if (value == 0 || double.IsInfinity(value))
+        {
+            (string text, string unit) = FormatWithPrefix(value, baseUnit);
+            return $"{text} {unit}";
+        }
+
+        (double factor, string prefix) = ChoosePrefix(value);
+        return $"{(value / factor).ToString("G4", Invariant)} {prefix}{baseUnit}";
+    }
+
+    /// <summary>
+    /// The metric prefix that keeps the number between 1 and 1000. Below 1 pico, the smallest prefix is used.
+    /// </summary>
+    private static (double Factor, string Prefix) ChoosePrefix(double value)
+    {
         (double Factor, string Prefix)[] prefixes =
         [
             (1e9, "G"), (1e6, "M"), (1e3, "k"), (1, ""), (1e-3, "m"), (1e-6, "µ"), (1e-9, "n"), (1e-12, "p"),
@@ -104,12 +129,11 @@ public static class NumberFormatting
         {
             if (Math.Abs(value) >= factor)
             {
-                return (Format(value / factor, Scale.Linear), prefix + baseUnit);
+                return (factor, prefix);
             }
         }
 
-        // Smaller than 1 pico: the smallest prefix is used, Format() switches to scientific notation.
-        return (Format(value / 1e-12, Scale.Linear), "p" + baseUnit);
+        return (1e-12, "p");
     }
 
     /// <summary>

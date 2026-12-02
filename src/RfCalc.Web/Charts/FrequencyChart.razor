@@ -38,10 +38,10 @@
         @ChildContent
     </g>
 
-    @foreach (ChartMarker marker in VisibleMarkers)
+    @foreach (MarkerLabel label in MarkerLabels())
     {
         <g>
-            <text class="marker-label" x="@Px(Scale.X(marker.FrequencyHz))" y="@(Top - 4)" text-anchor="middle">@marker.Label</text>
+            <text class="marker-label" x="@Px(label.X)" y="@(Top - 4)" text-anchor="middle">@label.Text</text>
         </g>
     }
 </svg>
@@ -87,6 +87,50 @@
     private readonly string clipPathId = $"plot-area-{Guid.NewGuid():N}";
 
     private IEnumerable<ChartMarker> VisibleMarkers => Markers.Where(marker => Scale.Contains(marker.FrequencyHz));
+
+    /// <summary>
+    /// The label above one or more markers, centered between the first and the last of them.
+    /// </summary>
+    private readonly record struct MarkerLabel(double FirstX, double LastX, string Text)
+    {
+        public double X => (FirstX + LastX) / 2;
+    }
+
+    // The width of one character of the 10 px monospace font in SVG units, and the room between two labels.
+    private const double CharacterWidth = 6.2;
+    private const double LabelGap = 6;
+
+    /// <summary>
+    /// The labels above the markers. Labels that would overlap are joined into one, for example "CM, DM"
+    /// for two corners that lie close together.
+    /// </summary>
+    private List<MarkerLabel> MarkerLabels()
+    {
+        var labels = new List<MarkerLabel>();
+
+        foreach (ChartMarker marker in VisibleMarkers.OrderBy(marker => marker.FrequencyHz))
+        {
+            double x = Scale.X(marker.FrequencyHz);
+
+            if (labels.Count > 0 && WouldOverlap(labels[^1], x, marker.Label))
+            {
+                MarkerLabel previous = labels[^1];
+                labels[^1] = new MarkerLabel(previous.FirstX, x, $"{previous.Text}, {marker.Label}");
+            }
+            else
+            {
+                labels.Add(new MarkerLabel(x, x, marker.Label));
+            }
+        }
+
+        return labels;
+    }
+
+    private static bool WouldOverlap(MarkerLabel previous, double x, string text)
+    {
+        double neededDistance = (previous.Text.Length + text.Length) * CharacterWidth / 2 + LabelGap;
+        return x - previous.X < neededDistance;
+    }
 
     private static string Px(double value) => FrequencyChartScale.Px(value);
 }

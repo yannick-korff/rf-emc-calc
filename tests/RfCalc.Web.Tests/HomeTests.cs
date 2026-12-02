@@ -40,13 +40,33 @@ public class HomeTests : BunitContext
         Assert.Single(page.FindAll(".card-slot.selected"));
     }
 
-    [Fact]
-    public void AClickOnTheButtonsOfACardDoesNotSelectIt()
+    [Theory]
+    [InlineData("Copy link to")]
+    [InlineData("Share")]
+    [InlineData("Pin")]
+    public void TheButtonsOfACardSelectItToo(string buttonLabelStart)
     {
         IRenderedComponent<Home> page = Render<Home>();
 
-        page.Find("#coax .card-tool[aria-pressed]").Click();
+        page.FindAll("#coax .card-tool")
+            .Single(button => button.GetAttribute("aria-label")!.StartsWith(buttonLabelStart))
+            .Click();
 
-        Assert.Empty(page.FindAll(".card-slot.selected"));
+        Assert.Equal("coax", page.Find(".card-slot.selected").Id);
+    }
+
+    [Theory]
+    [InlineData("#coax .card input")]
+    [InlineData("#coax .card-tool[aria-label^='Share']")]
+    [InlineData("#coax .card-tool[aria-label^='Copy link to']")]
+    public void TheAddressNamesOnlyTheSelectedCard(string clickedElement)
+    {
+        IRenderedComponent<Home> page = Render<Home>();
+
+        page.Find(clickedElement).Click();
+
+        // Also after "share", the address is …/#coax and not the link with all inputs.
+        var addressChange = JSInterop.Invocations["history.replaceState"].Last();
+        Assert.Equal("#coax", addressChange.Arguments[2]);
     }
 }

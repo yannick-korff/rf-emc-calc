@@ -20,6 +20,9 @@ public sealed class CardNavigator(IJSRuntime js, NavigationManager navigation)
 
     private readonly HashSet<string> pinnedIds = [];
 
+    // The part after the # that was set last, so the same address is not set again on every click.
+    private string? currentHash;
+
     /// <summary>
     /// Raised when another card comes into view, so the path in the bar is drawn again.
     /// </summary>
@@ -71,21 +74,24 @@ public sealed class CardNavigator(IJSRuntime js, NavigationManager navigation)
     // ---------- Selecting ----------
 
     /// <summary>
-    /// Selects a card without scrolling, after a click into it. The path and the address follow.
+    /// Selects a card without scrolling, after a click into it or on one of its buttons. The path follows.
     /// </summary>
     public async Task SelectAsync(string cardId)
     {
-        if (SelectedCard?.Id == cardId || !SetSelectedCard(cardId))
+        if (!await SelectCardAsync(cardId))
         {
             return;
         }
 
         ShowCardInView(cardId);
         await js.InvokeVoidAsync("rfNavigation.markShown", cardId);
-        await SetAddressAsync(cardId);
     }
 
-    private bool SetSelectedCard(string cardId)
+    /// <summary>
+    /// Every way to choose a card ends here: a click, a jump with a key, the search, the path or a link.
+    /// The card turns green, and the address names it, for example …/#l-matching.
+    /// </summary>
+    private async Task<bool> SelectCardAsync(string cardId)
     {
         CardEntry? card = CardCatalog.All.FirstOrDefault(entry => entry.Id == cardId);
 
@@ -94,8 +100,13 @@ public sealed class CardNavigator(IJSRuntime js, NavigationManager navigation)
             return false;
         }
 
-        SelectedCard = card;
-        SelectedCardChanged?.Invoke();
+        if (card != SelectedCard)
+        {
+            SelectedCard = card;
+            SelectedCardChanged?.Invoke();
+        }
+
+        await SetAddressAsync(CardLink.Hash(cardId));
         return true;
     }
 
@@ -107,12 +118,11 @@ public sealed class CardNavigator(IJSRuntime js, NavigationManager navigation)
     public int JumpCount { get; private set; }
 
     /// <summary>
-    /// Scrolls to a card and puts it into the address. When a shared link is opened, the address
-    /// is kept, so a reload still has the inputs.
+    /// Selects a card and scrolls to it.
     /// </summary>
-    public async Task JumpToAsync(string cardId, bool keepAddress = false)
+    public async Task JumpToAsync(string cardId)
     {
-        if (!SetSelectedCard(cardId))
+        if (!await SelectCardAsync(cardId))
         {
             return;
         }
@@ -120,14 +130,8 @@ public sealed class CardNavigator(IJSRuntime js, NavigationManager navigation)
         JumpCount++;
 
         // The path shows the target at once, not the cards that pass by while scrolling.
-        // The scrolling starts before the address is set, so no report of another card comes in between.
         ShowCardInView(cardId);
         await js.InvokeVoidAsync("rfNavigation.scrollToCard", cardId);
-
-        if (!keepAddress)
-        {
-            await SetAddressAsync(cardId);
-        }
     }
 
     /// <summary>
@@ -169,43 +173,41 @@ public sealed class CardNavigator(IJSRuntime js, NavigationManager navigation)
     // ---------- Address and links ----------
 
     /// <summary>
-    /// Copies a link like …/#lc-filter or …/#lc-filter?type=BandPass and puts it into the address.
-    /// If the clipboard is not available, for example on pages without HTTPS, the link can still be
-    /// taken from the address bar.
+    /// Copies a link like …/#lc-filter or …/#lc-filter?type=BandPass to the clipboard.
+    /// The address is not changed by this, it always names the selected card.
     /// </summary>
     public async Task<bool> CopyLinkAsync(string hash)
     {
-        // The clipboard comes first: Safari only allows it directly after the click.
-        bool isCopied;
-
         try
         {
             await js.InvokeVoidAsync("navigator.clipboard.writeText", navigation.BaseUri + "#" + hash);
-            isCopied = true;
+            return true;
         }
         catch (JSException)
         {
-            isCopied = false;
+            // The clipboard is not available, for example on pages without HTTPS.
+            return false;
         }
-
-        await SetAddressAsync(hash);
-        return isCopied;
     }
 
     /// <summary>
-    /// Puts a card into the address without a new entry in the browser history. This only happens
-    /// on a real action, so the address always names exactly that card, even when several cards
-    /// stand side by side.
+    /// Puts a card into the address without a new entry in the browser history.
     /// </summary>
     /// <remarks>
     /// Browsers limit how often the address may change, Safari to about 100 times in 30 seconds.
-    /// Above that, the address simply stays as it is, and the jump still works.
+    /// Above that, the address simply stays as it is, and everything else still works.
     /// </remarks>
     private async Task SetAddressAsync(string hash)
     {
+        if (hash == currentHash)
+        {
+            return;
+        }
+
         try
         {
             await js.InvokeVoidAsync("history.replaceState", null, "", "#" + hash);
+            currentHash = hash;
         }
         catch (JSException)
         {

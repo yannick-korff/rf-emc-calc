@@ -44,8 +44,8 @@
     Our own scripts get a fingerprint in their file name, like the files of Blazor itself.
     After a deploy, the browser then never mixes an old navigation.js from its cache with the new C# code.
     index.html refers to them as js/navigation#[.{fingerprint}].js.
-    app.css has no fingerprint, because the placeholder does not work in a <link>. An old app.css only
-    looks wrong for a few minutes and breaks nothing.
+    app.css has no fingerprint, because the placeholder does not work in a <link>. Instead, the deploy
+    workflow adds the commit to its address (css/app.css?v=…), which has the same effect.
   -->
   <ItemGroup>
     <StaticWebAssetFingerprintPattern Include="AppScripts" Pattern="*.js" Expression="#[.{fingerprint}]!" />

@@ -46,9 +46,9 @@ The bar at the top shows the path of the card in view, for example `~/rf-emc-cal
 - `share`: Copies a link that also holds all inputs of the card, for example `…/#lc-filter?type=BandPass&response=Chebyshev&order=3&frequency=433…`. Whoever opens it sees the same calculation. Every input has a name in the link, so old links still work when a card gets a new input. A missing or invalid value keeps the default of the card.
 - `☆`: Pins the card to the top of the page. The pinned cards are only saved in the own browser.
 
-A click into a card selects it. The selected card keeps a green border, also after a link, a jump or the search, and `j`, `l` and the arrow keys go on from it.
+A click into a card or on one of its buttons selects it. The selected card keeps a green border, also after a link, a jump or the search, and `j`, `l` and the arrow keys go on from it.
 
-The address in the browser only changes on a jump, a click into a card or a copied link, not while scrolling. So it always names exactly one card, even when several cards stand side by side.
+The address in the browser always names the selected card, for example `…/#l-matching`, no matter how it was selected. A shared link with inputs fills in its card and then also shows only the card. Scrolling does not change the address.
 
 | Key | Action |
 |---|---|
