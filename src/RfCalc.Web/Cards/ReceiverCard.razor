@@ -151,7 +151,7 @@
         if (!NumberFormatting.TryParse(readingText, out double reading)
             || !LevelConverter.IsValidValue(reading, readingLevelUnit))
         {
-            errorMessage = $"Please enter a valid reading. Values in {readingLevelUnit.Symbol} must be numbers, linear values greater than zero.";
+            errorMessage = "Please enter a valid reading. Levels in dB can be any number. Linear values must be greater than zero.";
             return false;
         }
 

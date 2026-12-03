@@ -64,7 +64,7 @@
 
 @code {
     /// <summary>
-    /// How the edges are measured. Datasheets and oscilloscopes give 10–90 %, the formulas need the whole edge.
+    /// How the edges are measured. Datasheets and oscilloscopes give 10–90 %, but the formulas need the whole edge.
     /// </summary>
     private enum EdgeDefinition
     {
@@ -165,7 +165,8 @@
             return false;
         }
 
-        if (!InputReader.TryReadPositive(frequencyText, "frequency", out double frequency, out errorMessage))
+        // The unit is applied while reading, so a value like 1e308 MHz gives the range message.
+        if (!InputReader.TryReadPositive(frequencyText, frequencyUnit, UnitOption.Frequency, "frequency", out frequencyHz, out errorMessage))
         {
             return false;
         }
@@ -190,14 +191,13 @@
             return false;
         }
 
-        frequencyHz = UnitOption.ToSi(frequency, frequencyUnit, UnitOption.Frequency);
         dutyCycle = dutyCyclePercent / 100;
 
         // The trapezoid needs the whole edge from 0 to 100 %.
         riseTimeSecond = ToWholeEdgeSecond(riseTime);
         fallTimeSecond = ToWholeEdgeSecond(fallTime);
 
-        // The edges must fit into the pulse and into the pause, otherwise the signal is no trapezoid.
+        // The edges must fit into the pulse and into the pause. Otherwise, the signal is no trapezoid.
         double maximumEdgeSecond = TrapezoidSpectrum.MaximumRiseTimeSecond(frequencyHz, dutyCycle);
 
         if ((riseTimeSecond + fallTimeSecond) / 2 > maximumEdgeSecond)
@@ -239,7 +239,15 @@
             return null;
         }
 
-        return UnitOption.ToSi(frequencyMhz, "MHz", UnitOption.Frequency);
+        double frequencyHz = UnitOption.ToSi(frequencyMhz, "MHz", UnitOption.Frequency);
+
+        if (!double.IsFinite(frequencyHz))
+        {
+            warningMessage = "The frequency for the level is outside the range that can be calculated.";
+            return null;
+        }
+
+        return frequencyHz;
     }
 
     // ---------- Showing the results ----------
@@ -250,15 +258,27 @@
 
         cornerRows.Add(ResultRow.WithPrefix(spectrum.FirstCornerFrequencyHz, "Hz", $"f₁ ({shorterPart})"));
         cornerRows.Add(ResultRow.WithPrefix(spectrum.SecondCornerFrequencyHz, "Hz", "f₂ (edge)"));
-        cornerRows.Add(ResultRow.WithPrefix(spectrum.FasterEdgeSecond, "s", "t_r (0–100 %)"));
+        cornerRows.Add(ResultRow.WithPrefix(spectrum.FasterEdgeSecond, "s", "Faster edge (0–100 %)"));
         cornerRows.Add(ResultRow.WithPrefix(spectrum.ShorterPartSecond, "s", $"τ ({shorterPart})"));
 
-        levelRows.Add(ResultRow.InDecibel(LevelDbuV(spectrum.LowFrequencyEnvelopeVolt), "dBµV", "Below f₁"));
+        // Between 32 and 68 % duty cycle, f₁ lies below the fundamental, and no harmonic reaches the flat part.
+        // The fundamental is shown too, so the envelope is not mistaken for a harmonic level.
+        levelRows.Add(ResultRow.InDecibel(LevelDbuV(spectrum.LowFrequencyEnvelopeVolt), "dBµV", "Envelope below f₁"));
+        levelRows.Add(ResultRow.InDecibel(LevelDbuV(spectrum.HarmonicAmplitudeVolt(1)), "dBµV", "Fundamental"));
 
         if (checkFrequencyHz is double frequencyHz)
         {
+            double envelopeVolt = spectrum.EnvelopeVolt(frequencyHz);
+
+            // Far above f₂, the envelope underflows to zero and has no level in dB. The other results stay.
+            if (envelopeVolt <= 0)
+            {
+                warningMessage = "At this frequency, the level is too low to be calculated.";
+                return;
+            }
+
             (string value, string unit) = NumberFormatting.FormatWithPrefix(frequencyHz, "Hz");
-            levelRows.Add(ResultRow.InDecibel(LevelDbuV(spectrum.EnvelopeVolt(frequencyHz)), "dBµV", $"Envelope at {value} {unit}", isHighlighted: true));
+            levelRows.Add(ResultRow.InDecibel(LevelDbuV(envelopeVolt), "dBµV", $"Envelope at {value} {unit}", isHighlighted: true));
             AddNearestHarmonic(spectrum, frequencyHz);
         }
     }

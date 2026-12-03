@@ -272,7 +272,7 @@ public class CardValueTests : BunitContext
         IRenderedComponent<TrapezoidCard> card = Render<TrapezoidCard>();
         await LoadInputsAsync(card, new ShareValues { ["fallTime"] = "0.5" });
 
-        Assert.Equal("625 ps", RowValue(card, "t_r (0–100 %)"));
+        Assert.Equal("625 ps", RowValue(card, "Faster edge (0–100 %)"));
         Assert.Equal("509.296 MHz", RowValue(card, "f₂ (edge)"));
     }
 
@@ -282,7 +282,7 @@ public class CardValueTests : BunitContext
         IRenderedComponent<TrapezoidCard> card = Render<TrapezoidCard>();
         await LoadInputsAsync(card, new ShareValues { ["edges"] = "WholeEdge" });
 
-        Assert.Equal("1 ns", RowValue(card, "t_r (0–100 %)"));
+        Assert.Equal("1 ns", RowValue(card, "Faster edge (0–100 %)"));
     }
 
     [Fact]
@@ -544,6 +544,82 @@ public class CardValueTests : BunitContext
 
         Assert.Equal("2.15 dBi", RowValue(card, null, "dBi"));
         Assert.Equal("0.00 dBd", RowValue(card, null, "dBd"));
+    }
+
+    [Fact]
+    public async Task TheTrapezoidCardNamesTheLimitOfTheEdgesInTheEnteredForm()
+    {
+        // 10 MHz and 50 %: the pulse is 50 ns, so a straight edge may take 40 ns from 10 to 90 %.
+        IRenderedComponent<TrapezoidCard> card = Render<TrapezoidCard>();
+        await LoadInputsAsync(card, new ShareValues { ["riseTime"] = "60" });
+
+        Assert.Contains("at most 40 ns", card.Find(".message").TextContent);
+    }
+
+    [Fact]
+    public async Task TheTrapezoidCardRejectsAnInfiniteFrequency()
+    {
+        IRenderedComponent<TrapezoidCard> card = Render<TrapezoidCard>();
+        await LoadInputsAsync(card, new ShareValues { ["frequency"] = "1e308", ["frequencyUnit"] = "MHz" });
+
+        Assert.Contains("outside the range", card.Find(".message").TextContent);
+    }
+
+    [Fact]
+    public async Task TheTrapezoidCardKeepsTheResultsWithAnExtremeLevelFrequency()
+    {
+        // At 1e200 MHz, the envelope underflows to zero. The corners and the low levels must stay.
+        IRenderedComponent<TrapezoidCard> card = Render<TrapezoidCard>();
+        await LoadInputsAsync(card, new ShareValues { ["checkFrequency"] = "1e200" });
+
+        Assert.Contains("too low", card.Find(".message").TextContent);
+        Assert.Equal("6.3662 MHz", RowValue(card, "f₁ (pulse)"));
+    }
+
+    [Fact]
+    public void TheTrapezoidCardShowsTheFundamentalBelowTheFlatEnvelope()
+    {
+        // 3.3 V at 50 %: the envelope is flat at 3.3 V (127.36 dBµV), the fundamental is 2 · 3.3 V / π (123.44 dBµV).
+        IRenderedComponent<TrapezoidCard> card = Render<TrapezoidCard>();
+
+        Assert.Equal("127.36 dBµV", RowValue(card, "Envelope below f₁"));
+        Assert.Equal("123.44 dBµV", RowValue(card, "Fundamental"));
+    }
+
+    [Fact]
+    public async Task TheReceiverCardAddsTheCorrections()
+    {
+        // 30 dBµV + 15 dB/m + 2 dB + 6 dB − 20 dB = 33 dBµV/m.
+        IRenderedComponent<ReceiverCard> card = Render<ReceiverCard>();
+        await LoadInputsAsync(card, new ShareValues
+        {
+            ["reading"] = "30", ["readingUnit"] = "dBµV", ["antennaFactor"] = "15", ["cableLoss"] = "2", ["attenuator"] = "6", ["preampGain"] = "20",
+        });
+
+        Assert.Equal("33.00 dBµV/m", RowValue(card, null, "dBµV/m"));
+    }
+
+    [Fact]
+    public async Task TheReceiverCardDrawsAnExtremeBudgetWithoutHanging()
+    {
+        // Huge corrections that cancel each other gave an endless grid loop before.
+        IRenderedComponent<ReceiverCard> card = Render<ReceiverCard>();
+        await LoadInputsAsync(card, new ShareValues { ["antennaFactor"] = "1e20", ["cableLoss"] = "-1e20" });
+
+        Assert.True(card.FindAll("svg line").Count < 100);
+    }
+
+    [Fact]
+    public async Task TheNoiseFloorCardKeepsOtherChosenWithACisprBandwidth()
+    {
+        IRenderedComponent<NoiseFloorCard> card = Render<NoiseFloorCard>();
+        card.Find("select").Change("");
+
+        Assert.Equal("", card.Find("select").GetAttribute("value"));
+
+        await LoadInputsAsync(card, new ShareValues { ["bandwidth"] = "9", ["bandwidthUnit"] = "kHz" });
+
+        Assert.Equal("B", card.Find("select").GetAttribute("value"));
     }
 
     private static Task LoadInputsAsync<TCard>(IRenderedComponent<TCard> card, ShareValues values)

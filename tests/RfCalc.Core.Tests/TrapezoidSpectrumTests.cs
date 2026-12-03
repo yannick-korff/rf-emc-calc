@@ -116,6 +116,15 @@ public class TrapezoidSpectrumTests
     }
 
     [Fact]
+    public void DifferentEdgesMustFitIntoThePulseAndThePauseTogether()
+    {
+        // 1 MHz and 50 %: the pulse and the pause are 500 ns, so the mean of both edges may be 500 ns.
+        TrapezoidSpectrum.Create(1, 1e6, 0.5, 100e-9, 900e-9);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => TrapezoidSpectrum.Create(1, 1e6, 0.5, 100e-9, 950e-9));
+    }
+
+    [Fact]
     public void TheFasterEdgeSetsTheSecondCorner()
     {
         var spectrum = TrapezoidSpectrum.Create(1, 1e6, 0.5, 10e-9, 2e-9);
@@ -171,7 +180,7 @@ public class TrapezoidSpectrumTests
     public void TheEnvelopeOfALongPulseFollowsTheShortPause()
     {
         // 90 % duty cycle with a fast edge: the fundamental is 2A·sin(0.9π)/π = 0.197·A.
-        // With the pulse instead of the pause, the envelope would be 2A·0.9 = 1.8·A, 19 dB too high.
+        // With the pulse instead of the pause, the envelope would be 2A/π = 0.637·A at the fundamental, 10.2 dB too high.
         var spectrum = TrapezoidSpectrum.Create(1, 1e6, 0.9, 1e-12);
 
         Assert.True(spectrum.IsPauseShorter);

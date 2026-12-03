@@ -2,15 +2,16 @@
 
 <p class="hint">
     Noise floor = −174 dBm/Hz + 10·lg(B) + NF, at 290 K and 50 Ω. B is the noise bandwidth. The CISPR bandwidths
-    are 6 dB bandwidths with a noise bandwidth about 25 % smaller, so the real floor is about 1 dB lower.
-    A preamplifier combines with the receiver by the Friis formula, and a loss in front adds to the noise figure.
-    The result is RMS noise. Peak and quasi-peak read higher, the average detector about 1 dB lower.
+    are 6 dB bandwidths with a noise bandwidth about 25 % smaller, so the real floor is about 1.2 dB lower.
+    A preamplifier combines with the receiver by the Friis formula. A loss in front of the chain, before the preamplifier
+    if there is one, adds to the noise figure, and the noise floor then refers to the input of that loss.
+    The result is RMS noise. Peak and quasi-peak detectors read higher, and the average detector reads about 1 dB lower.
 </p>
 
 <div class="input-row">
     <label>
         CISPR band
-        <select value="@CurrentBand" @onchange="SelectBand">
+        <select value="@selectedBand" @onchange="SelectBand">
             <option value="">other</option>
             @foreach (CisprBand band in CisprBands)
             {
@@ -20,9 +21,9 @@
     </label>
     <label>
         RBW
-        <input inputmode="decimal" @bind="bandwidthText" @bind:event="oninput" @bind:after="Calculate" />
+        <input inputmode="decimal" @bind="bandwidthText" @bind:event="oninput" @bind:after="OnBandwidthChanged" />
     </label>
-    <UnitSelect Units="UnitOption.Frequency" @bind-Value="bandwidthUnit" @bind-Value:after="Calculate" />
+    <UnitSelect Units="UnitOption.Frequency" @bind-Value="bandwidthUnit" @bind-Value:after="OnBandwidthChanged" />
 </div>
 
 <div class="input-row">
@@ -89,20 +90,35 @@
         CisprBands.FirstOrDefault(band => band.Text == bandwidthText.Trim() && band.Unit == bandwidthUnit).Name ?? "";
 
     /// <summary>
+    /// The band shown in the select box. It follows the bandwidth, but "other" stays chosen
+    /// until the bandwidth is changed, even if it is still a CISPR value.
+    /// </summary>
+    private string selectedBand = "C/D";
+
+    /// <summary>
     /// Fills in the bandwidth of the chosen band. "other" keeps the entered bandwidth.
     /// </summary>
     private void SelectBand(ChangeEventArgs change)
     {
+        selectedBand = change.Value as string ?? "";
+
         foreach (CisprBand band in CisprBands)
         {
-            if (band.Name == change.Value as string)
+            if (band.Name == selectedBand)
             {
                 bandwidthText = band.Text;
                 bandwidthUnit = band.Unit;
-                Calculate();
-                return;
+                break;
             }
         }
+
+        Calculate();
+    }
+
+    private void OnBandwidthChanged()
+    {
+        selectedBand = CurrentBand;
+        Calculate();
     }
 
     // ---------- Inputs ----------
@@ -211,7 +227,8 @@
     // ---------- Showing the results ----------
 
     /// <summary>
-    /// The noise floor refers to the input of the chain, so with a preamplifier to its input.
+    /// The noise floor refers to the input of the chain: to the input of the loss in front, or without a loss,
+    /// to the input of the preamplifier or the receiver.
     /// </summary>
     private void ShowResults(double bandwidthHz, double systemNoiseFigureDb)
     {
@@ -245,6 +262,7 @@
     {
         bandwidthText = values.Get("bandwidth", bandwidthText);
         bandwidthUnit = values.GetUnit("bandwidthUnit", bandwidthUnit, UnitOption.Frequency);
+        selectedBand = CurrentBand;
         receiverNoiseFigureText = values.Get("noiseFigure", receiverNoiseFigureText);
         inputLossText = values.Get("inputLoss", inputLossText);
         hasPreamplifier = values.GetBool("preamp", hasPreamplifier);

@@ -32,7 +32,7 @@ The following table gives an overview of the twenty-four calculators.
 | Free-space path loss | Calculates the loss between two antennas and the received power with the Friis equation, with other losses and a check of the far field. |
 | Antenna factor ↔ gain | Converts between the antenna factor and the antenna gain at a given frequency and impedance. |
 | Receiver reading → field strength | Corrects the reading of an EMI receiver by the antenna factor, the cable loss, an attenuator and a preamplifier, as it is done for radiated emission measurements. A waterfall chart shows how much each term adds. |
-| Receiver noise floor | Calculates the noise floor of a receiver from the RBW and the noise figure, optionally with a preamplifier and a loss in front of it. |
+| Receiver noise floor | Calculates the noise floor of a receiver from the RBW and the noise figure, optionally with a preamplifier and a loss in front of the chain, such as the antenna cable. |
 | Trapezoid spectrum | Shows the spectrum of a clock or PWM signal with its envelope and harmonics, calculated from amplitude, frequency, duty cycle, rise time and fall time. |
 | Radiated immunity power | Estimates the amplifier power for a radiated immunity test according to IEC 61000-4-3, including the peak envelope power of the 80 % AM, the antenna mismatch and a margin. |
 | Conducted immunity power | Estimates the amplifier power for a conducted immunity test according to IEC 61000-4-6, including the 6 dB attenuator, the 80 % AM and a margin. |
@@ -251,7 +251,7 @@ P_\mathrm{carrier} = \frac{(E \cdot d)^2}{30 \cdot G} \cdot 10^{a_\mathrm{cable}
 P_\mathrm{PEP} = P_\mathrm{carrier}\,(1 + m)^2
 ```
 
-For 10 V/m at 3 m with an antenna gain of 6 dBi, this gives a carrier power of 7.5 W and a peak envelope power of 24.4 W. The field at the envelope peak, 18 V/m, is an RMS value over one RF period like the test level. A mismatched antenna reflects part of the power, so the amplifier needs $`1 / (1 - |\Gamma|^2)`$ times more, for example 0.51 dB at VSWR 2.
+For 10 V/m at 3 m with an antenna gain of 6 dBi, this gives a carrier power of 7.5 W and a peak envelope power of 24.4 W. The field at the envelope peak, 18 V/m, is an RMS value over one RF period like the test level. A mismatched antenna reflects part of the power, so the amplifier needs $`1 / (1 - |\Gamma|^2)`$ times the power, for example 0.51 dB more at VSWR 2. If $`G`$ comes from the antenna factor, it is a realized gain that already includes the mismatch, so the VSWR is then set to 1.
 
 The formula assumes free space and the far field at the test distance, with $`G`$ as the gain at the test frequency and $`d`$ measured to the phase center of the antenna. At 80 MHz, 3 m is below one wavelength, which the calculator points out with the frequency. In a real test, the field is calibrated instead of calculated. The margin covers the field uniformity of 0 to +6 dB, reflections in the chamber and the compression of the amplifier.
 
@@ -314,7 +314,7 @@ F = F_1 + \frac{F_2 - 1}{G_1}
 
 For 120 kHz RBW and a noise figure of 10 dB, the noise floor is −113.2 dBm or −6.2 dBµV at 50 Ω. A loss in front of the chain, for example the cable from the antenna to the preamplifier, adds directly to the noise figure, because at 290 K a loss $`L`$ has the noise figure $`L`$.
 
-$`B`$ is the noise bandwidth of the filter. The CISPR bandwidths of 200 Hz, 9 kHz, 120 kHz and 1 MHz are 6 dB bandwidths. For a Gaussian filter, the noise bandwidth is about 0.75 times the 6 dB bandwidth, so the real noise floor is about 1.2 dB lower. The exact value depends on the receiver. The result is RMS noise. Peak and quasi-peak detectors show more, the linear average detector about 1 dB less.
+$`B`$ is the noise bandwidth of the filter. The CISPR bandwidths of 200 Hz, 9 kHz, 120 kHz and 1 MHz are 6 dB bandwidths. For a Gaussian filter, the noise bandwidth is about 0.75 times the 6 dB bandwidth, so the real noise floor is about 1.2 dB lower. The exact value depends on the receiver. The result is RMS noise. Peak and quasi-peak detectors show more, and the linear average detector shows about 1 dB less.
 
 ### Antenna factor
 
@@ -402,7 +402,7 @@ $`R_{s2}`$ and $`R_{p2}`$ follow in the same way with $`Z_2`$. Such a pad needs 
 
 ### Trapezoid spectrum
 
-A clock or PWM signal is described as a periodic trapezoid between 0 and the amplitude $`A`$, with the period $`T`$, the pulse width $`\tau`$ between the 50 % points and the rise and fall time $`t_r`$. For a signal between $`-A`$ and $`+A`$, the amplitude is $`2A`$. Here $`t_r`$ is the whole edge from 0 to 100 %. The calculator takes the 10–90 % rise time, as datasheets give it, and converts it with $`t_r = t_{10\text{–}90} / 0.8`$. This holds for a straight edge. For a rounded edge like the one of an RC, the spectrum above $`f_2`$ is up to about 3 dB higher. The whole edge can also be entered directly. With equal edges, the amplitude of the $`n`$-th harmonic is:
+A clock or PWM signal is described as a periodic trapezoid between 0 and the amplitude $`A`$, with the period $`T`$, the pulse width $`\tau`$ between the 50 % points and the rise time $`t_r`$ and the fall time $`t_f`$. For a signal between $`-A`$ and $`+A`$, the amplitude is $`2A`$. Here $`t_r`$ is the whole edge from 0 to 100 %. The calculator takes the 10–90 % rise time, as datasheets give it, and converts it with $`t_r = t_{10\text{–}90} / 0.8`$. This holds for a straight edge. For a rounded edge like the one of an RC, the spectrum above $`f_2`$ is up to about 3 dB higher. The whole edge can also be entered directly. With equal edges, the amplitude of the $`n`$-th harmonic is:
 
 ```math
 c_n = 2A\,\frac{\tau}{T} \left|\frac{\sin(n\pi\tau/T)}{n\pi\tau/T}\right| \left|\frac{\sin(n\pi t_r/T)}{n\pi t_r/T}\right|

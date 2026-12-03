@@ -16,8 +16,8 @@ namespace RfCalc.Core;
 ///
 /// A duty cycle D gives the same harmonics as 1 − D, because the inverted signal A − x(t) only
 /// differs in the DC value. So τ in these formulas is the shorter of the pulse and the pause.
-/// With the longer one, the envelope would still be above all harmonics, but up to 19 dB too high.
-/// So the rise time decides how far the spectrum reaches into the high frequencies.
+/// With the longer one, the envelope would still be above all harmonics, but too high, at the fundamental
+/// by 20·lg(1 / (π·D)) for a short pause D, for example 10 dB at a duty cycle of 90 %.
 ///
 /// All amplitudes are peak values of the sinusoidal harmonics. A spectrum analyzer shows
 /// RMS values, which are lower by √2 (3.01 dB).

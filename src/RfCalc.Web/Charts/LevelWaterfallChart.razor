@@ -109,19 +109,34 @@
 
     /// <summary>
     /// The level axis covers 0 dB and all bar ends, rounded to the grid step.
-    /// Small budgets get a grid of 10 dB, large ones a grid of 20 dB.
+    /// Small budgets get a grid of 10 dB, large ones a grid of 20 dB. Extreme inputs like an antenna
+    /// factor of 1e20 dB/m get a coarser grid, so there are never more than about a dozen lines.
     /// </summary>
     private void ChooseScale()
     {
+        const double MaximumGridLines = 12;
+
         IEnumerable<double> levels = bars.SelectMany(bar => new[] { bar.FromDb, bar.ToDb }).Append(0);
         double highest = levels.Max();
         double lowest = levels.Min();
         double step = highest - lowest > 60 ? 20 : 10;
 
+        while ((highest - lowest) / step > MaximumGridLines)
+        {
+            step *= 10;
+        }
+
         topDb = Math.Ceiling((highest + 1) / step) * step;
         bottomDb = Math.Floor(lowest / step) * step;
 
         gridLevels = [];
+
+        // Without a finite axis, there is no grid. Adding the step must also move the level,
+        // which it no longer does for levels far beyond the step.
+        if (!double.IsFinite(topDb) || !double.IsFinite(bottomDb) || bottomDb + step == bottomDb)
+        {
+            return;
+        }
 
         for (double levelDb = bottomDb; levelDb <= topDb; levelDb += step)
         {

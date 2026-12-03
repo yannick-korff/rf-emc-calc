@@ -51,7 +51,7 @@ public sealed class ConductedImmunityPower
     public double PeakEnvelopePowerWatt { get; private init; }
 
     /// <summary>
-    /// The power averaged over the modulation, which heats the attenuator.
+    /// The power averaged over the modulation, which sets the power rating of the attenuator and the amplifier.
     /// </summary>
     public double AveragePowerWatt { get; private init; }
 

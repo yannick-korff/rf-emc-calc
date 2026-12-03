@@ -3,7 +3,7 @@
 <p class="hint">
     Amplifier power for a conducted immunity test to IEC 61000-4-6 with a CDN. The test level U₀ is the open-circuit voltage
     of a 150 Ω source. The amplifier and the attenuator form a 50 Ω source with the EMF U₀, and the CDN adds 100 Ω.
-    The amplifier needs the power (U₀/2)²/50 into 50 Ω, times the attenuation. With 80 % AM, the peak is 3.24 times the carrier power.
+    The amplifier needs the power (U₀/2)²/50 into 50 Ω, times the attenuation. With 80 % AM, the peak envelope power is 3.24 times the carrier power.
 </p>
 
 <div class="input-row">
@@ -105,7 +105,7 @@
             return;
         }
 
-        // 0 Ω is allowed, it stands for a cable that is shorted to the reference ground.
+        // 0 Ω is allowed. It stands for a cable that is shorted to the reference ground.
         if (!NumberFormatting.TryParse(eutImpedanceText, out double eutImpedanceOhm) || eutImpedanceOhm < 0)
         {
             errorMessage = "The EUT impedance must be a number of at least 0 Ω. The standard assumes 150 Ω.";

@@ -18,11 +18,14 @@ public class EmissionImmunityOptionTests
     [Fact]
     public void ALossInFrontOfAPreamplifierCostsMoreThanBehindIt()
     {
-        // Preamplifier 3 dB / 20 dB, receiver 10 dB. Behind the preamplifier, a 3 dB loss only adds 0.13 dB.
-        double withLossInFront = ThermalNoise.WithInputLossDb(ThermalNoise.CascadeNoiseFigureDb(3, 20, 10), 3);
-        double withLossBehind = ThermalNoise.CascadeNoiseFigureDb(3, 20 - 3, 10);
+        // Preamplifier 3 dB / 20 dB, receiver 10 dB: 3.19 dB. A 3 dB loss in front adds 3 dB. Behind the
+        // preamplifier, the loss and the receiver form a chain with 13 dB, which only adds 0.20 dB.
+        double withoutLoss = ThermalNoise.CascadeNoiseFigureDb(3, 20, 10);
+        double withLossInFront = ThermalNoise.WithInputLossDb(withoutLoss, 3);
+        double withLossBehind = ThermalNoise.CascadeNoiseFigureDb(3, 20, ThermalNoise.WithInputLossDb(10, 3));
 
-        Assert.True(withLossInFront > withLossBehind + 2.5);
+        Assert.Equal(3, withLossInFront - withoutLoss, 1e-12);
+        Assert.Equal(0.20, withLossBehind - withoutLoss, 1e-2);
     }
 
     [Fact]

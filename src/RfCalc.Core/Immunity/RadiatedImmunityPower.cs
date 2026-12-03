@@ -11,7 +11,8 @@ namespace RfCalc.Core;
 /// The amplifier has to deliver this PEP without saturation, otherwise the modulation is distorted.
 ///
 /// The carrier power is calculated with the far-field formula in free space. A mismatched antenna
-/// reflects part of the forward power, so the amplifier has to deliver 1 / (1 − |Γ|²) times more.
+/// reflects part of the forward power, so the amplifier has to deliver 1 / (1 − |Γ|²) times the power,
+/// for example 0.51 dB more at VSWR 2. A gain from the antenna factor already includes the mismatch.
 /// In a real test, the field is calibrated, so the margin covers the difference to the calculation,
 /// the field uniformity and the compression of the amplifier.
 /// </remarks>
