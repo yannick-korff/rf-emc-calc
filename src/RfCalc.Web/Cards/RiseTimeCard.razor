@@ -2,7 +2,7 @@
 
 <p class="hint">
     BW = 0.35 / t_r links the 3 dB bandwidth to the 10–90 % rise time for one pole.
-    Scopes up to about 1 GHz come close to it, faster scopes with a flat response use 0.45.
+    Scopes up to about 1 GHz come close to it. Faster scopes with a flat response use 0.45.
     So a 200 MHz scope shows no edge faster than about 1.75 ns.
 </p>
 
@@ -124,7 +124,7 @@
         }
         catch (ArgumentOutOfRangeException)
         {
-            // Happens for extreme inputs like 1e-320 ps, which become zero in seconds.
+            // Happens for extreme inputs like a bandwidth of 1e-310 Hz, where the rise time becomes infinite.
             resultRows = [];
             errorMessage = "The inputs are outside the range that can be calculated.";
         }

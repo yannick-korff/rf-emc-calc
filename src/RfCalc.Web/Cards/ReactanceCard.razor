@@ -129,7 +129,7 @@
         }
         catch (ArgumentOutOfRangeException)
         {
-            // Happens for extreme inputs like 1e308 µF, which become infinity in farad.
+            // Happens for extreme inputs like 1e300 GHz, which become infinity in Hz.
             ClearResults();
             errorMessage = "The inputs are outside the range that can be calculated.";
             return;

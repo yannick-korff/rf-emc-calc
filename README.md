@@ -143,7 +143,7 @@ L' = \frac{Z_0 \sqrt{\varepsilon_r}}{c_0}
 
 For 50 Ω, the ratio $`D/d`$ is about 2.3 with air and 3.5 with solid PE. A 50 Ω cable with solid PE has about 100 pF/m and 250 nH/m. L' is the high-frequency value, without the inductance inside the inner conductor.
 
-The formulas hold for the TEM mode. Above the cutoff of the first higher mode TE₁₁, the line carries other modes as well. Its cutoff is reached when the mean circumference is one wavelength in the dielectric (Pozar, Microwave Engineering):
+The formulas hold for the TEM mode. Above the cutoff of the first higher mode TE₁₁, higher modes can propagate as well. The cutoff is reached at about the frequency where the mean circumference is one wavelength in the dielectric (Pozar, Microwave Engineering). The exact value is a few percent higher, so the estimate errs on the safe side:
 
 ```math
 f_\mathrm{TE11} \approx \frac{c_0}{\sqrt{\varepsilon_r}\,\pi\,(D + d)/2}
@@ -165,7 +165,7 @@ The reverse direction gives the part for a wanted resonance, $`C = 1/((2\pi f_0)
 
 A real capacitor has a series inductance ESL and a series resistance ESR, so $`Z = \mathrm{ESR} + j(\omega\,\mathrm{ESL} - 1/(\omega C))`$. Above its self-resonance $`f_0 = 1/(2\pi\sqrt{\mathrm{ESL} \cdot C})`$, it acts as an inductor. Between the self-resonances of two capacitors in parallel, the larger one is already inductive and the smaller one still capacitive. Together, they form a parallel resonant circuit, so the impedance has a peak there, the anti-resonance. In this model, only the ESR damps it, so the ESR must be greater than zero.
 
-Several equal capacitors in parallel act like one with $`n \cdot C`$, $`\mathrm{ESL}/n`$ and $`\mathrm{ESR}/n`$. The ESL should include the pads and vias, which often add more than the part itself, and $`C`$ should be the value at the DC bias. An optional target impedance shows the frequency ranges in which $`|Z|`$ stays below it. This is the target impedance method for power supplies: the target is the allowed ripple divided by the current step. The model has no plane capacitance and no spreading inductance, and all capacitors sit at one point.
+Several equal capacitors in parallel act like one with $`n \cdot C`$, $`\mathrm{ESL}/n`$ and $`\mathrm{ESR}/n`$. The ESL should include the pads and vias, which often add more than the part itself, and $`C`$ should be the value at the DC bias. An optional target impedance shows the frequency ranges in which $`|Z|`$ stays below it, including narrow anti-resonances between two sample points. A range that ends at the edge of the chart is marked, because it may go on beyond it. This is the target impedance method for power supplies: the target is the allowed ripple divided by the current step. The model has no plane capacitance and no spreading inductance, and all capacitors sit at one point.
 
 ### RC filter
 

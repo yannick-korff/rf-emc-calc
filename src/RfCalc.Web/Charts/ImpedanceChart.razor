@@ -125,7 +125,7 @@
         centerHz = HasSeriesCircuit ? ResonanceHz : FrequencyHz ?? 0;
 
         // Extreme values like 1e-300 pH give a resonance near infinity, and three decades above
-        // 1e306 Hz would overflow. Such charts cannot be drawn, the results are still shown.
+        // 1e306 Hz would overflow. Such charts cannot be drawn, but the results are still shown.
         return centerHz > 0 && Math.Abs(Math.Log10(centerHz)) < 300;
     }
 
@@ -216,7 +216,10 @@
                 ? Reactance.OfInductorOhm(frequencyHz, InductanceHenry!.Value)
                 : Reactance.OfCapacitorOhm(frequencyHz, CapacitanceFarad!.Value);
 
-        dot = (scale.X(frequencyHz), ImpedanceY(impedanceOhm));
+        // Close to f₀, the series impedance lies below the axis. The dot then sits on the bottom edge,
+        // so it stays visible, while the curve itself is cut off there.
+        double decade = impedanceOhm > 0 ? Math.Log10(impedanceOhm) : scale.BottomValue;
+        dot = (scale.X(frequencyHz), scale.Y(Math.Max(decade, scale.BottomValue)));
     }
 
     // ---------- Helpers ----------

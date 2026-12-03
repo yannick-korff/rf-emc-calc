@@ -59,7 +59,7 @@
 
     @if (targetOhm is not null && targetRows.Count == 0)
     {
-        <p class="formula">|Z| does not reach the target anywhere in the chart.</p>
+        <p class="formula">|Z| stays above the target everywhere in the chart.</p>
     }
 
     <DecouplingChart Capacitors="capacitors" LowestDecade="lowestDecade" HighestDecade="highestDecade"
@@ -132,7 +132,7 @@
         }
         catch (ArgumentOutOfRangeException)
         {
-            // Happens for extreme inputs like 1e308 µF, which become infinity in farad.
+            // Happens for extreme inputs like 1e-300 pF with 1e-300 nH, where the self-resonance becomes infinite.
             capacitors = [];
             resonanceRows = [];
             antiResonanceRows = [];
@@ -237,10 +237,18 @@
 
         if (targetOhm is double target)
         {
-            foreach (DecouplingNetwork.Range range in DecouplingNetwork.RangesBelow(capacitors, target, Math.Pow(10, lowestDecade), Math.Pow(10, highestDecade)))
+            IReadOnlyList<DecouplingNetwork.Range> ranges =
+                DecouplingNetwork.RangesBelow(capacitors, target, Math.Pow(10, lowestDecade), Math.Pow(10, highestDecade));
+
+            // With several ranges, each pair gets its number. An edge at the end of the chart is not a real
+            // crossing, the range may go on beyond it.
+            for (int index = 0; index < ranges.Count; index++)
             {
-                targetRows.Add(ResultRow.WithPrefix(range.LowerHz, "Hz", "From", isHighlighted: true));
-                targetRows.Add(ResultRow.WithPrefix(range.UpperHz, "Hz", "To", isHighlighted: true));
+                DecouplingNetwork.Range range = ranges[index];
+                string prefix = ranges.Count > 1 ? $"{index + 1}: " : "";
+
+                targetRows.Add(ResultRow.WithPrefix(range.LowerHz, "Hz", $"{prefix}From{(range.IsLowerAtLimit ? " (chart edge)" : "")}"));
+                targetRows.Add(ResultRow.WithPrefix(range.UpperHz, "Hz", $"{prefix}To{(range.IsUpperAtLimit ? " (chart edge)" : "")}"));
             }
         }
     }

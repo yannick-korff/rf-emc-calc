@@ -32,7 +32,7 @@ public enum RiseTimeDefinition
 /// <remarks>
 /// For one dominant pole, the step response is 1 − e^(−t/RC). It needs RC·ln 9 from 10 % to 90 %,
 /// and the 3 dB bandwidth is 1 / (2π·RC), so BW = ln 9 / (2π·t_r) ≈ 0.35 / t_r. A flat response
-/// gives a faster edge for the same bandwidth, with about 0.4 to 0.45 (Keysight application notes).
+/// gives a slower edge for the same bandwidth: the product is about 0.4 to 0.45 (Keysight application notes).
 ///
 /// The 20–80 % time is converted with the edge of one pole: it needs RC·ln 4, so the 10–90 % time
 /// is ln 9 / ln 4 ≈ 1.58 times as long. For other edge shapes, this is an estimate.

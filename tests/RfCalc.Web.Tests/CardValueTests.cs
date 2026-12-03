@@ -368,6 +368,51 @@ public class CardValueTests : BunitContext
         Assert.Equal("0.501187 ×", RowValue(card, "Power", "×"));
     }
 
+    [Fact]
+    public async Task TheWavelengthCardUsesTheExactVelocityFactorOfAPermittivity()
+    {
+        // εr = 2.25 gives VF = 2/3 exactly, so λ = 1.99862 m at 100 MHz, not 1.99872 m from the rounded 0.6667.
+        IRenderedComponent<WavelengthCard> card = Render<WavelengthCard>();
+        await LoadInputsAsync(card, new ShareValues { ["medium"] = "Cable", ["cable"] = "Custom", ["permittivity"] = "2.25" });
+
+        var cableGroup = card.FindAll(".result-group").Single(group => group.QuerySelector("h3")!.TextContent.StartsWith("In cable"));
+        var firstRow = cableGroup.QuerySelector("tr")!;
+
+        Assert.Equal("1.99862", firstRow.QuerySelector(".value")!.TextContent.Trim());
+        Assert.Equal("m", firstRow.QuerySelector(".unit")!.TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task TheDecouplingCardTakesTheCountFromALink()
+    {
+        // Four equal capacitors keep the self-resonance of one.
+        IRenderedComponent<DecouplingCard> card = Render<DecouplingCard>();
+        string singleResonance = RowValue(card, "C2");
+        await LoadInputsAsync(card, new ShareValues { ["count2"] = "4" });
+
+        Assert.Equal(singleResonance, RowValue(card, "C2"));
+        Assert.DoesNotContain("count", card.Find(".message").TextContent);
+    }
+
+    [Fact]
+    public async Task TheReactanceCardFindsTheInductorForAResonance()
+    {
+        IRenderedComponent<ReactanceCard> card = Render<ReactanceCard>();
+        await LoadInputsAsync(card, new ShareValues { ["direction"] = "InductanceForResonance", ["frequency"] = "15.915494" });
+
+        Assert.Equal("1 nH", RowValue(card, "L"));
+        Assert.Single(card.FindAll("circle.dot"));
+    }
+
+    [Fact]
+    public async Task TheReactanceCardHasNoResonanceWithoutAnInductor()
+    {
+        IRenderedComponent<ReactanceCard> card = Render<ReactanceCard>();
+        await LoadInputsAsync(card, new ShareValues { ["inductance"] = "0" });
+
+        Assert.Equal("∞ Hz", RowValue(card, "f₀ (none)"));
+    }
+
     private static Task LoadInputsAsync<TCard>(IRenderedComponent<TCard> card, ShareValues values)
         where TCard : Microsoft.AspNetCore.Components.IComponent, IShareableCard
     {

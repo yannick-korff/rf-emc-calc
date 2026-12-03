@@ -63,6 +63,14 @@ public sealed class ShareValues
     // ---------- Reading single values ----------
 
     /// <summary>
+    /// Whether the link contains the value, for a card that saves either one input or another.
+    /// </summary>
+    public bool Has(string name)
+    {
+        return values.ContainsKey(name);
+    }
+
+    /// <summary>
     /// A text input. Any text is allowed, because the card shows an error message for invalid numbers anyway.
     /// </summary>
     public string Get(string name, string fallback)

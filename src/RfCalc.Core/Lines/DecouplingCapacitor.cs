@@ -68,9 +68,10 @@ public static class DecouplingNetwork
     public readonly record struct Peak(double FrequencyHz, double ImpedanceOhm);
 
     /// <summary>
-    /// A frequency range in which |Z| stays below a target impedance.
+    /// A frequency range in which |Z| stays below a target impedance. A range that reaches the lowest
+    /// or the highest frequency of the search may go on beyond it, which the two flags tell.
     /// </summary>
-    public readonly record struct Range(double LowerHz, double UpperHz);
+    public readonly record struct Range(double LowerHz, double UpperHz, bool IsLowerAtLimit = false, bool IsUpperAtLimit = false);
 
     public static Complex Impedance(IEnumerable<DecouplingCapacitor> capacitors, double frequencyHz)
     {
@@ -140,6 +141,9 @@ public static class DecouplingNetwork
     /// as long as its impedance is below U_ripple / I_transient. A range that reaches the lowest or the
     /// highest frequency is cut there. The edges are first found between two samples and then searched
     /// exactly by bisection.
+    ///
+    /// A narrow anti-resonance can lie between two samples and reach above the target, although both
+    /// samples are below it. So the exact peaks of <see cref="AntiResonances"/> are added to the samples.
     /// </remarks>
     public static IReadOnlyList<Range> RangesBelow(
         IReadOnlyList<DecouplingCapacitor> capacitors,
@@ -155,22 +159,38 @@ public static class DecouplingNetwork
         double decades = Math.Log10(highestFrequencyHz / lowestFrequencyHz);
         int pointCount = (int)Math.Ceiling(decades * pointsPerDecade);
 
-        var ranges = new List<Range>();
-        double? rangeStartHz = null;
-        double previousHz = lowestFrequencyHz;
+        var frequencies = new List<double>();
 
         for (int index = 0; index <= pointCount; index++)
         {
-            double frequencyHz = Math.Min(lowestFrequencyHz * Math.Pow(10, (double)index / pointsPerDecade), highestFrequencyHz);
+            frequencies.Add(Math.Min(lowestFrequencyHz * Math.Pow(10, (double)index / pointsPerDecade), highestFrequencyHz));
+        }
+
+        foreach (Peak peak in AntiResonances(capacitors, lowestFrequencyHz, highestFrequencyHz, pointsPerDecade))
+        {
+            frequencies.Add(peak.FrequencyHz);
+        }
+
+        frequencies.Sort();
+
+        var ranges = new List<Range>();
+        double? rangeStartHz = null;
+        bool isStartAtLimit = false;
+        double previousHz = lowestFrequencyHz;
+
+        for (int index = 0; index < frequencies.Count; index++)
+        {
+            double frequencyHz = frequencies[index];
             bool isBelow = IsBelow(frequencyHz);
 
             if (isBelow && rangeStartHz is null)
             {
-                rangeStartHz = index == 0 ? frequencyHz : FindCrossing(previousHz, frequencyHz);
+                isStartAtLimit = index == 0;
+                rangeStartHz = isStartAtLimit ? frequencyHz : FindCrossing(previousHz, frequencyHz);
             }
             else if (!isBelow && rangeStartHz is double startHz)
             {
-                ranges.Add(new Range(startHz, FindCrossing(previousHz, frequencyHz)));
+                ranges.Add(new Range(startHz, FindCrossing(previousHz, frequencyHz), isStartAtLimit));
                 rangeStartHz = null;
             }
 
@@ -179,7 +199,7 @@ public static class DecouplingNetwork
 
         if (rangeStartHz is double openStartHz)
         {
-            ranges.Add(new Range(openStartHz, highestFrequencyHz));
+            ranges.Add(new Range(openStartHz, highestFrequencyHz, isStartAtLimit, IsUpperAtLimit: true));
         }
 
         return ranges;

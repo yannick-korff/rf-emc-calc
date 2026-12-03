@@ -1,12 +1,12 @@
 @*
-    |Z| of each decoupling capacitor (gray) and of all of them in parallel (green) over the frequency.
+    |Z| of each capacitor row (gray) and of all of them in parallel (green) over the frequency.
     Between the self-resonances, the parallel impedance has peaks: the anti-resonances.
 *@
 
 <div class="chart-legend">
-    <span class="legend-signal">Single capacitors</span>
+    <span class="legend-signal">Each capacitor row</span>
     <span class="legend-path">All in parallel</span>
-    @if (TargetOhm is not null)
+    @if (targetY is not null)
     {
         <span class="legend-target">Target</span>
     }

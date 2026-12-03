@@ -125,6 +125,12 @@ else
     private string velocityFactorText = "";
     private string permittivityText = "";
 
+    /// <summary>
+    /// Which of the two fields the user typed into. The calculation uses that one, because the other
+    /// one only shows the converted value rounded to four digits.
+    /// </summary>
+    private bool isPermittivityEntered;
+
     private List<ResultRow> freeSpaceRows = [];
     private List<ResultRow> cableRows = [];
     private string cableTitle = "";
@@ -142,6 +148,7 @@ else
     {
         if (selectedCableName != CustomCableName)
         {
+            isPermittivityEntered = false;
             CablePreset preset = CablePreset.FromName(selectedCableName);
             velocityFactorText = NumberFormatting.FormatInput(preset.VelocityFactor);
             permittivityText = NumberFormatting.FormatInput(VelocityFactor.ToRelativePermittivity(preset.VelocityFactor));
@@ -156,6 +163,7 @@ else
     private void OnVelocityFactorChanged()
     {
         selectedCableName = CustomCableName;
+        isPermittivityEntered = false;
 
         if (NumberFormatting.TryParse(velocityFactorText, out double velocityFactor)
             && VelocityFactor.IsValid(velocityFactor))
@@ -172,6 +180,7 @@ else
     private void OnPermittivityChanged()
     {
         selectedCableName = CustomCableName;
+        isPermittivityEntered = true;
 
         if (NumberFormatting.TryParse(permittivityText, out double permittivity)
             && VelocityFactor.IsValidRelativePermittivity(permittivity))
@@ -219,6 +228,10 @@ else
         }
     }
 
+    /// <summary>
+    /// Reads the velocity factor from the field the user typed into. The other field only shows it
+    /// rounded to four digits, so it is not used for the calculation.
+    /// </summary>
     private bool TryReadVelocityFactor(out double velocityFactor)
     {
         velocityFactor = 0;
@@ -230,13 +243,16 @@ else
             return false;
         }
 
-        if (!NumberFormatting.TryParse(velocityFactorText, out velocityFactor)
-            || !VelocityFactor.IsValid(velocityFactor))
+        if (!NumberFormatting.TryParse(velocityFactorText, out double enteredVelocityFactor)
+            || !VelocityFactor.IsValid(enteredVelocityFactor))
         {
             errorMessage = "The velocity factor must be greater than 0 and at most 1.";
             return false;
         }
 
+        velocityFactor = isPermittivityEntered
+            ? VelocityFactor.FromRelativePermittivity(permittivity)
+            : enteredVelocityFactor;
         return true;
     }
 
@@ -299,8 +315,13 @@ else
             ["cable"] = selectedCableName,
         };
 
-        // A preset brings its own velocity factor, so only a custom cable needs it in the link.
-        if (selectedCableName == CustomCableName)
+        // A preset brings its own velocity factor, so only a custom cable needs it in the link,
+        // in the form the user typed it.
+        if (selectedCableName == CustomCableName && isPermittivityEntered)
+        {
+            values["permittivity"] = permittivityText;
+        }
+        else if (selectedCableName == CustomCableName)
         {
             values["velocityFactor"] = velocityFactorText;
         }
@@ -320,9 +341,14 @@ else
         IEnumerable<string> cableNames = CablePreset.All.Select(cable => cable.Name).Append(CustomCableName);
         selectedCableName = values.GetOneOf("cable", selectedCableName, cableNames);
 
-        // A preset brings its own velocity factor. A custom cable takes it from the link,
-        // and the permittivity follows from it. Both methods calculate the results.
-        if (selectedCableName == CustomCableName)
+        // A preset brings its own velocity factor. A custom cable takes the velocity factor or the
+        // permittivity from the link, and the other one follows. Both methods calculate the results.
+        if (selectedCableName == CustomCableName && values.Has("permittivity"))
+        {
+            permittivityText = values.Get("permittivity", permittivityText);
+            OnPermittivityChanged();
+        }
+        else if (selectedCableName == CustomCableName)
         {
             velocityFactorText = values.Get("velocityFactor", velocityFactorText);
             OnVelocityFactorChanged();

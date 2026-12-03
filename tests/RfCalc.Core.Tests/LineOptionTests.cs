@@ -16,7 +16,6 @@ public class LineOptionTests
         double tenToNinety = TimeConstant * Math.Log(9);
         double twentyToEighty = TimeConstant * Math.Log(4);
 
-        Assert.Equal(2.1972e-6, tenToNinety, 1e-10);
         Assert.Equal(tenToNinety, RiseTime.TenToNinetySecond(twentyToEighty, RiseTimeDefinition.TwentyToEighty), 1e-15);
         Assert.Equal(twentyToEighty, RiseTime.TwentyToEightySecond(tenToNinety), 1e-15);
 
@@ -25,7 +24,7 @@ public class LineOptionTests
     }
 
     [Fact]
-    public void AFlatResponseNeedsLessBandwidthForTheSameEdge()
+    public void AFlatResponseNeedsMoreBandwidthForTheSameEdge()
     {
         Assert.Equal(450e6, RiseTime.BandwidthHzFromRiseTime(1e-9, StepResponse.Flat), 1e-3);
         Assert.Equal(1e-9, RiseTime.RiseTimeSecondFromBandwidth(450e6, StepResponse.Flat), 1e-18);
@@ -62,6 +61,33 @@ public class LineOptionTests
     }
 
     [Fact]
+    public void ANarrowAntiResonanceAboveTheTargetSplitsTheRange()
+    {
+        // The peak of 67.7 Ω at 168.6 MHz is narrower than the samples, which only reach about 30 Ω.
+        // A target of 50 Ω must still give two ranges, one on each side of the peak.
+        var large = new DecouplingCapacitor(100e-9, 0.5e-9, 0.002);
+        var small = new DecouplingCapacitor(1e-9, 0.4e-9, 0.002);
+
+        IReadOnlyList<DecouplingNetwork.Range> ranges = DecouplingNetwork.RangesBelow([large, small], 50, 1e5, 1e10);
+
+        Assert.Equal(2, ranges.Count);
+        Assert.True(ranges[0].UpperHz < 168.6e6 && ranges[1].LowerHz > 168.6e6);
+    }
+
+    [Fact]
+    public void ARangeThatReachesTheEndOfTheSearchIsMarked()
+    {
+        // One capacitor of 100 nF with 20 mΩ is below 1 Ω from 1.6 MHz to 159 MHz, and the search starts at 2 MHz.
+        var capacitor = new DecouplingCapacitor(100e-9, 1e-9, 0.02);
+
+        DecouplingNetwork.Range range = Assert.Single(DecouplingNetwork.RangesBelow([capacitor], 1, 2e6, 1e9));
+
+        Assert.True(range.IsLowerAtLimit);
+        Assert.False(range.IsUpperAtLimit);
+        Assert.Equal(2e6, range.LowerHz, 1e-3);
+    }
+
+    [Fact]
     public void ATargetBelowTheEsrIsNeverReached()
     {
         var capacitor = new DecouplingCapacitor(100e-9, 1e-9, 0.02);
@@ -78,7 +104,6 @@ public class LineOptionTests
         double cutoffHz = CoaxialLine.HigherModeCutoffHz(3.04e-3, 7.00e-3, 1);
 
         Assert.Equal(19.01e9, cutoffHz, 0.01e9);
-        Assert.True(cutoffHz > 18e9);
     }
 
     [Fact]
