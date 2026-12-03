@@ -6,6 +6,10 @@
 <div class="chart-legend">
     <span class="legend-signal">Single capacitors</span>
     <span class="legend-path">All in parallel</span>
+    @if (TargetOhm is not null)
+    {
+        <span class="legend-target">Target</span>
+    }
 </div>
 
 <FrequencyChart Scale="scale" ValueUnit="Ω" ValueGridLines="gridLines" Markers="peakMarkers" Description="@description">
@@ -14,6 +18,10 @@
         <polyline class="am-signal" points="@points" />
     }
     <polyline class="smith-path" points="@parallelPoints" />
+    @if (targetY is double y)
+    {
+        <line class="target-line" x1="@Px(scale.X(Math.Pow(10, LowestDecade)))" x2="@Px(scale.X(Math.Pow(10, HighestDecade)))" y1="@Px(y)" y2="@Px(y)" />
+    }
 </FrequencyChart>
 
 @code {
@@ -29,6 +37,12 @@
     [Parameter]
     public IReadOnlyList<DecouplingNetwork.Peak> AntiResonances { get; set; } = [];
 
+    /// <summary>
+    /// The target impedance, drawn as a horizontal line. With null, no line is drawn.
+    /// </summary>
+    [Parameter]
+    public double? TargetOhm { get; set; }
+
     private const int PointsPerDecade = 80;
 
     private FrequencyChartScale scale = null!;
@@ -37,6 +51,7 @@
     private List<string> singlePoints = [];
     private string parallelPoints = "";
     private string description = "";
+    private double? targetY;
 
     protected override void OnParametersSet()
     {
@@ -52,6 +67,13 @@
 
         double top = Math.Ceiling(singleDecades.Max(values => values.Max()));
         double bottom = Math.Floor(parallelDecades.Min());
+
+        // The target line must be inside the chart, so the axis reaches down to it.
+        if (TargetOhm is double target)
+        {
+            bottom = Math.Min(bottom, Math.Floor(Math.Log10(target)));
+        }
+
         bottom = Math.Max(Math.Min(bottom, top - 2), top - 10);
 
         scale = new FrequencyChartScale(LowestDecade, HighestDecade, bottom, top);
@@ -59,6 +81,10 @@
 
         singlePoints = singleDecades.Select(values => ToPoints(frequencies, values)).ToList();
         parallelPoints = ToPoints(frequencies, parallelDecades);
+
+        targetY = TargetOhm is double targetOhm && Math.Log10(targetOhm) >= scale.BottomValue && Math.Log10(targetOhm) <= scale.TopValue
+            ? scale.Y(Math.Log10(targetOhm))
+            : null;
 
         peakMarkers = AntiResonances.Select(peak => new ChartMarker(peak.FrequencyHz, "AR")).ToList();
         description = $"Impedance of {Capacitors.Count} decoupling capacitors with {AntiResonances.Count} anti-resonances.";

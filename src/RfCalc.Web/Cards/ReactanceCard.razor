@@ -1,30 +1,47 @@
 @implements IShareableCard
 
 <p class="hint">
-    X_L = 2π·f·L and X_C = 1/(2π·f·C). A real capacitor has a small series inductance (ESL),
-    so above its resonance it acts as an inductor. Enter the ESL as L to see up to which frequency it decouples.
-    Fields can be left empty. L = 0 is an ideal capacitor, C = 0 an open circuit.
+    X_L = 2π·f·L and X_C = 1/(2π·f·C). With the ESL of a capacitor as L, the capacitor acts as an inductor above f₀,
+    and its impedance rises with the frequency. In the series circuit, L = 0 leaves an ideal capacitor and C = 0 is an open circuit.
+    Fields can be left empty. For several capacitors with ESR, use the decoupling calculator.
 </p>
 
 <div class="input-row">
     <label>
-        Frequency
+        Direction
+        <select @bind="direction" @bind:after="Calculate">
+            <option value="@Direction.Reactance">L, C → X, f₀</option>
+            <option value="@Direction.CapacitanceForResonance">f₀, L → C</option>
+            <option value="@Direction.InductanceForResonance">f₀, C → L</option>
+        </select>
+    </label>
+</div>
+
+<div class="input-row">
+    <label>
+        @(direction == Direction.Reactance ? "Frequency" : "Resonance f₀")
         <input inputmode="decimal" @bind="frequencyText" @bind:event="oninput" @bind:after="Calculate" />
     </label>
     <UnitSelect Units="UnitOption.Frequency" @bind-Value="frequencyUnit" @bind-Value:after="Calculate" />
 </div>
 
 <div class="input-row">
-    <label>
-        Inductance L
-        <input inputmode="decimal" @bind="inductanceText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <UnitSelect Units="UnitOption.Inductance" @bind-Value="inductanceUnit" @bind-Value:after="Calculate" />
-    <label>
-        Capacitance C
-        <input inputmode="decimal" @bind="capacitanceText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <UnitSelect Units="UnitOption.Capacitance" @bind-Value="capacitanceUnit" @bind-Value:after="Calculate" />
+    @if (direction != Direction.InductanceForResonance)
+    {
+        <label>
+            Inductance L
+            <input inputmode="decimal" @bind="inductanceText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <UnitSelect Units="UnitOption.Inductance" @bind-Value="inductanceUnit" @bind-Value:after="Calculate" />
+    }
+    @if (direction != Direction.CapacitanceForResonance)
+    {
+        <label>
+            Capacitance C
+            <input inputmode="decimal" @bind="capacitanceText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
+        <UnitSelect Units="UnitOption.Capacitance" @bind-Value="capacitanceUnit" @bind-Value:after="Calculate" />
+    }
 </div>
 
 <p class="message" role="status">@errorMessage</p>
@@ -47,8 +64,19 @@
 }
 
 @code {
+    /// <summary>
+    /// Forward from L and C, or backward to the part that resonates with the other one at f₀.
+    /// </summary>
+    private enum Direction
+    {
+        Reactance,
+        CapacitanceForResonance,
+        InductanceForResonance,
+    }
+
     // ---------- Inputs ----------
 
+    private Direction direction = Direction.Reactance;
     private string frequencyText = "100";
     private string frequencyUnit = "MHz";
     private string inductanceText = "1";
@@ -79,6 +107,12 @@
     {
         ClearResults();
 
+        if (direction != Direction.Reactance)
+        {
+            CalculateForResonance();
+            return;
+        }
+
         // L = 0 and C = 0 are useful limits: an ideal capacitor without ESL and an open circuit.
         // A frequency of 0 is not, so it must be greater than zero.
         if (!TryReadOptional(frequencyText, frequencyUnit, UnitOption.Frequency, "frequency", allowsZero: false, out double? frequencyHz)
@@ -108,6 +142,63 @@
         }
 
         chartFrequencyHz = frequencyHz;
+        chartInductanceHenry = inductanceHenry;
+        chartCapacitanceFarad = capacitanceFarad;
+    }
+
+    /// <summary>
+    /// The part that resonates with the given one at f₀. At f₀, X_L and X_C are equal.
+    /// </summary>
+    private void CalculateForResonance()
+    {
+        bool isCapacitanceSearched = direction == Direction.CapacitanceForResonance;
+
+        if (!InputReader.TryReadPositive(frequencyText, frequencyUnit, UnitOption.Frequency, "resonance frequency", out double resonanceHz, out errorMessage))
+        {
+            return;
+        }
+
+        double inductanceHenry;
+        double capacitanceFarad;
+
+        if (isCapacitanceSearched)
+        {
+            if (!InputReader.TryReadPositive(inductanceText, inductanceUnit, UnitOption.Inductance, "inductance", out inductanceHenry, out errorMessage))
+            {
+                return;
+            }
+
+            capacitanceFarad = Reactance.CapacitanceForResonanceFarad(resonanceHz, inductanceHenry);
+        }
+        else
+        {
+            if (!InputReader.TryReadPositive(capacitanceText, capacitanceUnit, UnitOption.Capacitance, "capacitance", out capacitanceFarad, out errorMessage))
+            {
+                return;
+            }
+
+            inductanceHenry = Reactance.InductanceForResonanceHenry(resonanceHz, capacitanceFarad);
+        }
+
+        // A tiny f₀ with a tiny part can give a value that no longer fits into a double.
+        if (!double.IsFinite(capacitanceFarad) || !double.IsFinite(inductanceHenry) || capacitanceFarad == 0 || inductanceHenry == 0)
+        {
+            errorMessage = "The inputs are outside the range that can be calculated.";
+            return;
+        }
+
+        if (isCapacitanceSearched)
+        {
+            resonanceRows.Add(ResultRow.WithPrefix(capacitanceFarad, "F", "C", isHighlighted: true));
+        }
+        else
+        {
+            resonanceRows.Add(ResultRow.WithPrefix(inductanceHenry, "H", "L", isHighlighted: true));
+        }
+
+        resonanceRows.Add(ResultRow.WithPrefix(Reactance.OfInductorOhm(resonanceHz, inductanceHenry), "Ω", "X_L = X_C at f₀"));
+
+        chartFrequencyHz = resonanceHz;
         chartInductanceHenry = inductanceHenry;
         chartCapacitanceFarad = capacitanceFarad;
     }
@@ -170,7 +261,12 @@
         if (inductanceHenry.HasValue && capacitanceFarad.HasValue)
         {
             double seriesReactance = Reactance.OfSeriesCircuitOhm(frequency, inductanceHenry.Value, capacitanceFarad.Value);
-            reactanceRows.Add(ResultRow.WithPrefix(seriesReactance, "Ω", "L + C in series", isHighlighted: true));
+
+            // Below f₀, X_C is larger and the circuit is capacitive. Above f₀, it is inductive.
+            bool isCapacitive = Reactance.OfCapacitorOhm(frequency, capacitanceFarad.Value) > Reactance.OfInductorOhm(frequency, inductanceHenry.Value);
+            string behavior = seriesReactance == 0 ? "" : isCapacitive ? " (capacitive)" : " (inductive)";
+
+            reactanceRows.Add(ResultRow.WithPrefix(seriesReactance, "Ω", $"L + C in series{behavior}", isHighlighted: true));
         }
     }
 
@@ -203,6 +299,7 @@
 
     public ShareValues SaveInputs() => new()
     {
+        ["direction"] = direction.ToString(),
         ["frequency"] = frequencyText,
         ["frequencyUnit"] = frequencyUnit,
         ["inductance"] = inductanceText,
@@ -213,6 +310,7 @@
 
     public void LoadInputs(ShareValues values)
     {
+        direction = values.GetEnum("direction", direction);
         frequencyText = values.Get("frequency", frequencyText);
         frequencyUnit = values.GetUnit("frequencyUnit", frequencyUnit, UnitOption.Frequency);
         inductanceText = values.Get("inductance", inductanceText);

@@ -114,6 +114,45 @@ public class CardValueTests : BunitContext
         Assert.Equal("7.95775 mA/m", RowValue(card, null, "mA/m"));
     }
 
+    [Fact]
+    public async Task TheRiseTimeCardConvertsATwentyToEightyRiseTime()
+    {
+        // 1 ns from 20 to 80 % is 1.585 ns from 10 to 90 % for one pole, so the bandwidth is 0.35 / 1.585 ns.
+        IRenderedComponent<RiseTimeCard> card = Render<RiseTimeCard>();
+        await LoadInputsAsync(card, new ShareValues { ["measured"] = "TwentyToEighty" });
+
+        Assert.Equal("1.58496 ns", RowValue(card, "Rise time 10–90 %"));
+        Assert.Equal("220.636 MHz", RowValue(card, "Bandwidth 0.35/t_r"));
+    }
+
+    [Fact]
+    public async Task TheDecouplingCardShowsTheRangeBelowTheTarget()
+    {
+        IRenderedComponent<DecouplingCard> card = Render<DecouplingCard>();
+        await LoadInputsAsync(card, new ShareValues { ["c1"] = "", ["c3"] = "", ["target"] = "100" });
+
+        Assert.Equal("9.92578 MHz", RowValue(card, "From"));
+        Assert.Equal("25.5197 MHz", RowValue(card, "To"));
+        Assert.Single(card.FindAll("line.target-line"));
+    }
+
+    [Fact]
+    public void TheCoaxCardShowsTheCutoffOfTheFirstHigherMode()
+    {
+        IRenderedComponent<CoaxImpedanceCard> card = Render<CoaxImpedanceCard>();
+
+        Assert.Equal("28.2746 GHz", RowValue(card, "TE₁₁ cutoff"));
+    }
+
+    [Fact]
+    public async Task TheReactanceCardFindsTheCapacitorForAResonance()
+    {
+        IRenderedComponent<ReactanceCard> card = Render<ReactanceCard>();
+        await LoadInputsAsync(card, new ShareValues { ["direction"] = "CapacitanceForResonance", ["frequency"] = "15.915494" });
+
+        Assert.Equal("100 nF", RowValue(card, "C"));
+    }
+
     private static Task LoadInputsAsync<TCard>(IRenderedComponent<TCard> card, ShareValues values)
         where TCard : Microsoft.AspNetCore.Components.IComponent, IShareableCard
     {

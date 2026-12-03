@@ -65,6 +65,22 @@ public static class CoaxialLine
         return characteristicImpedanceOhm / PropagationSpeed(relativePermittivity);
     }
 
+    /// <summary>
+    /// The cutoff frequency of TE₁₁, the first mode above the TEM mode: f_c ≈ 2·v / (π·(D + d)),
+    /// where π·(D + d) / 2 is the mean circumference (Pozar, Microwave Engineering, chapter 3.5).
+    /// Above it, the line is no longer a clean TEM line. Both diameters are in meters here.
+    /// </summary>
+    public static double HigherModeCutoffHz(double innerDiameterMeter, double outerDiameterMeter, double relativePermittivity)
+    {
+        if (!IsValidGeometry(innerDiameterMeter, outerDiameterMeter))
+        {
+            throw new ArgumentOutOfRangeException(nameof(outerDiameterMeter), outerDiameterMeter, "The outer diameter must be larger than the inner diameter.");
+        }
+
+        double meanCircumference = Math.PI * (innerDiameterMeter + outerDiameterMeter) / 2;
+        return PropagationSpeed(relativePermittivity) / meanCircumference;
+    }
+
     private static double PropagationSpeed(double relativePermittivity)
     {
         return VelocityFactor.FromRelativePermittivity(relativePermittivity) * PhysicalConstants.SpeedOfLight;

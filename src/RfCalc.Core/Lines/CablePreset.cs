@@ -12,7 +12,8 @@ public sealed class CablePreset
     public static readonly CablePreset Rg58 = new("RG-58 (solid PE)", 0.66);
     public static readonly CablePreset Rg213 = new("RG-213 (solid PE)", 0.66);
     public static readonly CablePreset FoamPe = new("Foam PE", 0.85);
-    public static readonly CablePreset Ptfe = new("PTFE", 0.70);
+    // 0.69 belongs to εr = 2.1, as in the coax calculator. RG-316 and RG-142 data sheets give 0.69 to 0.695.
+    public static readonly CablePreset Ptfe = new("PTFE", 0.69);
 
     /// <summary>
     /// All presets in the order in which they are shown in the user interface.

@@ -1,8 +1,8 @@
 @implements IShareableCard
 
 <p class="hint">
-    Z₀ = 60 Ω / √εr · ln(D/d), with the inner conductor diameter d and the inner diameter D of the outer conductor.
-    Only the ratio counts, so both diameters just need the same unit. Real cables deviate a little,
+    Z₀ = (60 Ω / √εr) · ln(D/d), with the inner conductor diameter d and the inner diameter D of the outer conductor.
+    Above the TE₁₁ cutoff, the line carries more than the TEM mode. Real cables deviate a little,
     for example because of stranded conductors and foam dielectrics.
 </p>
 
@@ -136,6 +136,7 @@
 
         lineRows.Add(ResultRow.WithPrefix(impedanceOhm, "Ω", "Z₀", isHighlighted: true));
         lineRows.Add(ResultRow.Linear(outerDiameter / innerDiameter, "", "D/d"));
+        ShowCutoff(innerDiameter, outerDiameter, permittivity);
         ShowPerMeter(impedanceOhm, permittivity);
     }
 
@@ -157,7 +158,20 @@
 
         lineRows.Add(ResultRow.Linear(innerDiameter * ratio, "mm", "Outer D", isHighlighted: true));
         lineRows.Add(ResultRow.Linear(ratio, "", "D/d"));
+        ShowCutoff(innerDiameter, innerDiameter * ratio, permittivity);
         ShowPerMeter(impedanceOhm, permittivity);
+    }
+
+    /// <summary>
+    /// The diameters are entered in mm, the cutoff needs them in meters.
+    /// </summary>
+    private void ShowCutoff(double innerDiameterMillimeter, double outerDiameterMillimeter, double permittivity)
+    {
+        const double MillimeterPerMeter = 1000;
+        double cutoffHz = CoaxialLine.HigherModeCutoffHz(
+            innerDiameterMillimeter / MillimeterPerMeter, outerDiameterMillimeter / MillimeterPerMeter, permittivity);
+
+        lineRows.Add(ResultRow.WithPrefix(cutoffHz, "Hz", "TE₁₁ cutoff"));
     }
 
     /// <summary>

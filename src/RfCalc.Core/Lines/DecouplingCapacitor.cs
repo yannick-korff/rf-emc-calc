@@ -8,6 +8,9 @@ namespace RfCalc.Core;
 /// <remarks>
 /// Z = ESR + j·(ω·ESL − 1 / (ω·C)). Below its self-resonance f₀ = 1 / (2π·√(ESL·C)), it acts as
 /// a capacitor. At f₀, only the ESR is left. Above f₀, it acts as an inductor.
+///
+/// The ESR must be greater than zero. Without it, the impedance at f₀ would be zero and the
+/// anti-resonance with another capacitor infinitely high, which no real capacitor reaches.
 /// </remarks>
 public sealed class DecouplingCapacitor
 {
@@ -15,7 +18,7 @@ public sealed class DecouplingCapacitor
     {
         Guard.Positive(capacitanceFarad);
         Guard.Positive(eslHenry);
-        Guard.NotNegative(esrOhm);
+        Guard.Positive(esrOhm);
 
         CapacitanceFarad = capacitanceFarad;
         EslHenry = eslHenry;
@@ -30,6 +33,20 @@ public sealed class DecouplingCapacitor
 
     public double SelfResonanceHz => Reactance.ResonanceFrequencyHz(EslHenry, CapacitanceFarad);
 
+    /// <summary>
+    /// Several equal capacitors in parallel act like one with n times the capacitance
+    /// and an n-th of the ESL and the ESR. The self-resonance stays the same.
+    /// </summary>
+    public DecouplingCapacitor InParallel(int count)
+    {
+        if (count < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(count), count, "At least one capacitor is needed.");
+        }
+
+        return new DecouplingCapacitor(CapacitanceFarad * count, EslHenry / count, EsrOhm / count);
+    }
+
     public Complex Impedance(double frequencyHz)
     {
         double reactance = Reactance.OfInductorOhm(frequencyHz, EslHenry) - Reactance.OfCapacitorOhm(frequencyHz, CapacitanceFarad);
@@ -43,12 +60,17 @@ public sealed class DecouplingCapacitor
 /// <remarks>
 /// Between the self-resonances of two capacitors, the larger one already acts as an inductor
 /// and the smaller one still as a capacitor. Together, they form a parallel resonant circuit,
-/// so the impedance has a peak there, the anti-resonance. Only the ESR damps it.
+/// so the impedance has a peak there, the anti-resonance. In this model, only the ESR damps it.
 /// This is why mixing capacitor values does not always help as much as expected.
 /// </remarks>
 public static class DecouplingNetwork
 {
     public readonly record struct Peak(double FrequencyHz, double ImpedanceOhm);
+
+    /// <summary>
+    /// A frequency range in which |Z| stays below a target impedance.
+    /// </summary>
+    public readonly record struct Range(double LowerHz, double UpperHz);
 
     public static Complex Impedance(IEnumerable<DecouplingCapacitor> capacitors, double frequencyHz)
     {
@@ -108,6 +130,84 @@ public static class DecouplingNetwork
         }
 
         return peaks;
+    }
+
+    /// <summary>
+    /// Finds the frequency ranges in which |Z| is below the target impedance.
+    /// </summary>
+    /// <remarks>
+    /// This is the target impedance method for power distribution networks: the supply stays stable
+    /// as long as its impedance is below U_ripple / I_transient. A range that reaches the lowest or the
+    /// highest frequency is cut there. The edges are first found between two samples and then searched
+    /// exactly by bisection.
+    /// </remarks>
+    public static IReadOnlyList<Range> RangesBelow(
+        IReadOnlyList<DecouplingCapacitor> capacitors,
+        double targetOhm,
+        double lowestFrequencyHz,
+        double highestFrequencyHz,
+        int pointsPerDecade = 200)
+    {
+        Guard.Positive(targetOhm);
+        Guard.Positive(lowestFrequencyHz);
+        Guard.Positive(highestFrequencyHz);
+
+        double decades = Math.Log10(highestFrequencyHz / lowestFrequencyHz);
+        int pointCount = (int)Math.Ceiling(decades * pointsPerDecade);
+
+        var ranges = new List<Range>();
+        double? rangeStartHz = null;
+        double previousHz = lowestFrequencyHz;
+
+        for (int index = 0; index <= pointCount; index++)
+        {
+            double frequencyHz = Math.Min(lowestFrequencyHz * Math.Pow(10, (double)index / pointsPerDecade), highestFrequencyHz);
+            bool isBelow = IsBelow(frequencyHz);
+
+            if (isBelow && rangeStartHz is null)
+            {
+                rangeStartHz = index == 0 ? frequencyHz : FindCrossing(previousHz, frequencyHz);
+            }
+            else if (!isBelow && rangeStartHz is double startHz)
+            {
+                ranges.Add(new Range(startHz, FindCrossing(previousHz, frequencyHz)));
+                rangeStartHz = null;
+            }
+
+            previousHz = frequencyHz;
+        }
+
+        if (rangeStartHz is double openStartHz)
+        {
+            ranges.Add(new Range(openStartHz, highestFrequencyHz));
+        }
+
+        return ranges;
+
+        bool IsBelow(double frequencyHz) => Impedance(capacitors, frequencyHz).Magnitude < targetOhm;
+
+        // Between the two frequencies, |Z| crosses the target. 60 halvings make the interval far
+        // smaller than the precision of a double.
+        double FindCrossing(double lowerHz, double upperHz)
+        {
+            bool isLowerBelow = IsBelow(lowerHz);
+
+            for (int step = 0; step < 60; step++)
+            {
+                double middleHz = Math.Sqrt(lowerHz * upperHz);
+
+                if (IsBelow(middleHz) == isLowerBelow)
+                {
+                    lowerHz = middleHz;
+                }
+                else
+                {
+                    upperHz = middleHz;
+                }
+            }
+
+            return Math.Sqrt(lowerHz * upperHz);
+        }
     }
 
     /// <summary>

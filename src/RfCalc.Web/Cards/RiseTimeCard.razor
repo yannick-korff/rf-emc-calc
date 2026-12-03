@@ -1,8 +1,9 @@
 @implements IShareableCard
 
 <p class="hint">
-    BW = 0.35 / t_r applies to systems with one dominant pole, like most oscilloscopes.
-    So a scope with 200 MHz shows no edge faster than about 1.75 ns.
+    BW = 0.35 / t_r links the 3 dB bandwidth to the 10–90 % rise time for one pole.
+    Scopes up to about 1 GHz come close to it, faster scopes with a flat response use 0.45.
+    So a 200 MHz scope shows no edge faster than about 1.75 ns.
 </p>
 
 <div class="input-row">
@@ -13,16 +14,30 @@
             <option value="@Direction.BandwidthToRiseTime">Bandwidth → rise time</option>
         </select>
     </label>
+    <label>
+        Response
+        <select @bind="response" @bind:after="Calculate">
+            <option value="@StepResponse.SinglePole">One pole (0.35)</option>
+            <option value="@StepResponse.Flat">Flat (0.45)</option>
+        </select>
+    </label>
 </div>
 
 <div class="input-row">
     @if (direction == Direction.RiseTimeToBandwidth)
     {
         <label>
-            Rise time (10–90 %)
+            Rise time
             <input inputmode="decimal" @bind="riseTimeText" @bind:event="oninput" @bind:after="Calculate" />
         </label>
         <UnitSelect Units="UnitOption.Time" @bind-Value="riseTimeUnit" @bind-Value:after="Calculate" />
+        <label>
+            Measured
+            <select @bind="definition" @bind:after="Calculate">
+                <option value="@RiseTimeDefinition.TenToNinety">10–90 %</option>
+                <option value="@RiseTimeDefinition.TwentyToEighty">20–80 %</option>
+            </select>
+        </label>
     }
     else
     {
@@ -41,6 +56,11 @@
     <div class="result-groups">
         <ResultGroup Title="Result" Rows="resultRows" />
     </div>
+
+    @if (definition == RiseTimeDefinition.TwentyToEighty || direction == Direction.BandwidthToRiseTime)
+    {
+        <p class="hint">20–80 % is converted with the edge of one pole: t₁₀₋₉₀ = 1.58 · t₂₀₋₈₀.</p>
+    }
 }
 
 @code {
@@ -53,6 +73,8 @@
     // ---------- Inputs ----------
 
     private Direction direction = Direction.RiseTimeToBandwidth;
+    private StepResponse response = StepResponse.SinglePole;
+    private RiseTimeDefinition definition = RiseTimeDefinition.TenToNinety;
     private string riseTimeText = "1";
     private string riseTimeUnit = "ns";
     private string bandwidthText = "200";
@@ -73,28 +95,32 @@
         resultRows = [];
         errorMessage = null;
 
-        double riseTimeSecond;
+        double enteredRiseTimeSecond = 0;
+        double bandwidthHz = 0;
 
         if (direction == Direction.RiseTimeToBandwidth)
         {
-            if (!InputReader.TryReadPositive(riseTimeText, riseTimeUnit, UnitOption.Time, "rise time", out riseTimeSecond, out errorMessage))
+            if (!InputReader.TryReadPositive(riseTimeText, riseTimeUnit, UnitOption.Time, "rise time", out enteredRiseTimeSecond, out errorMessage))
             {
                 return;
             }
         }
         else
         {
-            if (!InputReader.TryReadPositive(bandwidthText, bandwidthUnit, UnitOption.Frequency, "bandwidth", out double bandwidthHz, out errorMessage))
+            if (!InputReader.TryReadPositive(bandwidthText, bandwidthUnit, UnitOption.Frequency, "bandwidth", out bandwidthHz, out errorMessage))
             {
                 return;
             }
-
-            riseTimeSecond = RiseTime.RiseTimeSecondFromBandwidth(bandwidthHz);
         }
 
         try
         {
-            ShowResults(riseTimeSecond);
+            // The formulas use the 10–90 % rise time, so a 20–80 % input is converted first.
+            double tenToNinetySecond = direction == Direction.RiseTimeToBandwidth
+                ? RiseTime.TenToNinetySecond(enteredRiseTimeSecond, definition)
+                : RiseTime.RiseTimeSecondFromBandwidth(bandwidthHz, response);
+
+            ShowResults(tenToNinetySecond);
         }
         catch (ArgumentOutOfRangeException)
         {
@@ -107,13 +133,15 @@
     /// <summary>
     /// Both directions show the same rows. The value that the user is looking for is highlighted.
     /// </summary>
-    private void ShowResults(double riseTimeSecond)
+    private void ShowResults(double tenToNinetySecond)
     {
         bool isBandwidthSearched = direction == Direction.RiseTimeToBandwidth;
+        string product = NumberFormatting.FormatInput(Math.Round(RiseTime.BandwidthRiseTimeProduct(response), 2));
 
-        resultRows.Add(ResultRow.WithPrefix(riseTimeSecond, "s", "Rise time", !isBandwidthSearched));
-        resultRows.Add(ResultRow.WithPrefix(RiseTime.BandwidthHzFromRiseTime(riseTimeSecond), "Hz", "Bandwidth 0.35/t_r", isBandwidthSearched));
-        resultRows.Add(ResultRow.WithPrefix(RiseTime.KneeFrequencyHz(riseTimeSecond), "Hz", "Knee 0.5/t_r"));
+        resultRows.Add(ResultRow.WithPrefix(tenToNinetySecond, "s", "Rise time 10–90 %", !isBandwidthSearched));
+        resultRows.Add(ResultRow.WithPrefix(RiseTime.TwentyToEightySecond(tenToNinetySecond), "s", "Rise time 20–80 %"));
+        resultRows.Add(ResultRow.WithPrefix(RiseTime.BandwidthHzFromRiseTime(tenToNinetySecond, response), "Hz", $"Bandwidth {product}/t_r", isBandwidthSearched));
+        resultRows.Add(ResultRow.WithPrefix(RiseTime.KneeFrequencyHz(tenToNinetySecond), "Hz", "Knee 0.5/t_r"));
     }
 
     // ---------- Sharing ----------
@@ -121,6 +149,8 @@
     public ShareValues SaveInputs() => new()
     {
         ["direction"] = direction.ToString(),
+        ["response"] = response.ToString(),
+        ["measured"] = definition.ToString(),
         ["riseTime"] = riseTimeText,
         ["riseTimeUnit"] = riseTimeUnit,
         ["bandwidth"] = bandwidthText,
@@ -130,6 +160,8 @@
     public void LoadInputs(ShareValues values)
     {
         direction = values.GetEnum("direction", direction);
+        response = values.GetEnum("response", response);
+        definition = values.GetEnum("measured", definition);
         riseTimeText = values.Get("riseTime", riseTimeText);
         riseTimeUnit = values.GetUnit("riseTimeUnit", riseTimeUnit, UnitOption.Time);
         bandwidthText = values.Get("bandwidth", bandwidthText);

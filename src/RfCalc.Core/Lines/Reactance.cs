@@ -67,4 +67,25 @@ public static class Reactance
 
         return 1 / (2 * Math.PI * Math.Sqrt(inductanceHenry * capacitanceFarad));
     }
+
+    /// <summary>
+    /// The capacitance that resonates with the inductance at f₀: C = 1 / ((2π·f₀)² · L).
+    /// </summary>
+    public static double CapacitanceForResonanceFarad(double resonanceHz, double inductanceHenry)
+    {
+        Guard.Positive(resonanceHz);
+        Guard.Positive(inductanceHenry);
+
+        double angularFrequency = 2 * Math.PI * resonanceHz;
+        return 1 / (angularFrequency * angularFrequency * inductanceHenry);
+    }
+
+    /// <summary>
+    /// The inductance that resonates with the capacitance at f₀: L = 1 / ((2π·f₀)² · C).
+    /// The formula is the same as for the capacitance, because only the product L·C counts.
+    /// </summary>
+    public static double InductanceForResonanceHenry(double resonanceHz, double capacitanceFarad)
+    {
+        return CapacitanceForResonanceFarad(resonanceHz, capacitanceFarad);
+    }
 }

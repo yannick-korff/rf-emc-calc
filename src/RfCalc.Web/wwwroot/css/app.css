@@ -689,6 +689,23 @@ tr.highlighted td.unit::after {
     border-color: var(--text);
 }
 
+/* A short number like a count, so several of them fit into one row. */
+.input-row label.narrow {
+    flex: 1 1 58px;
+}
+
+/* Target impedance in the decoupling chart: a dashed line in the warning color, so it stands apart from the curves. */
+.chart .target-line {
+    stroke: var(--warning);
+    stroke-width: 1.5;
+    stroke-dasharray: 5 4;
+}
+
+.chart-legend .legend-target::before {
+    border-color: var(--warning);
+    border-top-style: dashed;
+}
+
 /* AM waveform: the signal is thin and gray, the levels and the envelope stand out. */
 .chart .am-signal {
     stroke: var(--muted);

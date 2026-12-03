@@ -17,10 +17,10 @@ The following table gives an overview of the twenty-four calculators.
 | dB ↔ ratio | Converts between dB and the linear ratio for power and for voltage, also in percent. |
 | dB level sum | Adds two levels in dB, uncorrelated and coherent in phase or in antiphase, or takes the noise floor out of a reading. |
 | Wavelength and frequency | Converts between frequency and wavelength in free space or in a cable. λ, λ/2 and λ/4 are shown. For a given length, the propagation delay is shown as well. |
-| Coax impedance | Calculates the characteristic impedance of a coaxial line from its diameters and the dielectric, or the outer diameter for a target impedance, with C', L' and the delay per meter. |
-| Reactance and resonance | Calculates the reactance of an inductor and a capacitor, of both in series and their resonance frequency, for example for a decoupling capacitor with its ESL. A chart shows the impedance over the frequency. |
-| Decoupling capacitors | Shows the impedance of up to three capacitors with ESL and ESR in parallel, their self-resonances and the anti-resonances between them. |
-| Rise time ↔ bandwidth | Converts between the 10–90 % rise time and the 3 dB bandwidth, for example to check whether an oscilloscope is fast enough. |
+| Coax impedance | Calculates the characteristic impedance of a coaxial line from its diameters and the dielectric, or the outer diameter for a target impedance, with C', L', the delay per meter and the TE₁₁ cutoff. |
+| Reactance and resonance | Calculates the reactance of an inductor and a capacitor, of both in series and their resonance frequency, or the L or C for a wanted resonance. A chart shows the impedance over the frequency. |
+| Decoupling capacitors | Shows the impedance of up to three capacitor types with ESL, ESR and count in parallel, their self-resonances, the anti-resonances between them and the ranges below a target impedance. |
+| Rise time ↔ bandwidth | Converts between the rise time (10–90 % or 20–80 %) and the 3 dB bandwidth, for one pole or a flat response, for example to check whether an oscilloscope is fast enough. |
 | RC filter | Calculates the capacitor of an RC low-pass or high-pass for a corner frequency, with the nearest standard value, or the corner of given R and C, with the frequency response. |
 | LC filter design | Designs a Butterworth or Chebyshev low-pass, high-pass, band-pass or band-stop as an LC ladder, shows the order needed for an attenuation and the frequency response calculated from the element values. |
 | EMI line filter | Estimates the common-mode and differential-mode corners and attenuation of a mains filter with choke, X and Y capacitors, the leakage current and the discharge resistor. |
@@ -141,7 +141,15 @@ C' = \frac{\sqrt{\varepsilon_r}}{c_0 \, Z_0}, \qquad
 L' = \frac{Z_0 \sqrt{\varepsilon_r}}{c_0}
 ```
 
-For 50 Ω, the ratio $`D/d`$ is about 2.3 with air and 3.5 with solid PE. Such a cable has about 100 pF/m and 250 nH/m.
+For 50 Ω, the ratio $`D/d`$ is about 2.3 with air and 3.5 with solid PE. A 50 Ω cable with solid PE has about 100 pF/m and 250 nH/m. L' is the high-frequency value, without the inductance inside the inner conductor.
+
+The formulas hold for the TEM mode. Above the cutoff of the first higher mode TE₁₁, the line carries other modes as well. Its cutoff is reached when the mean circumference is one wavelength in the dielectric (Pozar, Microwave Engineering):
+
+```math
+f_\mathrm{TE11} \approx \frac{c_0}{\sqrt{\varepsilon_r}\,\pi\,(D + d)/2}
+```
+
+For 1 mm and 3.5 mm with solid PE, this is about 28 GHz.
 
 ### Reactance and resonance
 
@@ -151,11 +159,13 @@ The reactance of an inductor rises with the frequency, and the reactance of a ca
 X_L = 2\pi f L, \qquad X_C = \frac{1}{2\pi f C}, \qquad f_0 = \frac{1}{2\pi\sqrt{LC}}
 ```
 
-A real capacitor has a small series inductance (ESL). Above $`f_0`$, it therefore acts as an inductor, so 100 nF with 1 nH only decouple up to about 16 MHz.
+The reverse direction gives the part for a wanted resonance, $`C = 1/((2\pi f_0)^2 L)`$ and the same for $`L`$. A real capacitor has a small series inductance (ESL). Above $`f_0`$, it acts as an inductor, and its impedance rises with the frequency. 100 nF with 1 nH ESL resonate at 15.9 MHz, and at 100 MHz the impedance is about 0.61 Ω.
 
 ### Decoupling capacitors
 
-A real capacitor has a series inductance ESL and a series resistance ESR, so $`Z = \mathrm{ESR} + j(\omega\,\mathrm{ESL} - 1/(\omega C))`$. Above its self-resonance $`f_0 = 1/(2\pi\sqrt{\mathrm{ESL} \cdot C})`$, it acts as an inductor. Between the self-resonances of two capacitors in parallel, the larger one is already inductive and the smaller one still capacitive. Together, they form a parallel resonant circuit, so the impedance has a peak there, the anti-resonance, which only the ESR damps.
+A real capacitor has a series inductance ESL and a series resistance ESR, so $`Z = \mathrm{ESR} + j(\omega\,\mathrm{ESL} - 1/(\omega C))`$. Above its self-resonance $`f_0 = 1/(2\pi\sqrt{\mathrm{ESL} \cdot C})`$, it acts as an inductor. Between the self-resonances of two capacitors in parallel, the larger one is already inductive and the smaller one still capacitive. Together, they form a parallel resonant circuit, so the impedance has a peak there, the anti-resonance. In this model, only the ESR damps it, so the ESR must be greater than zero.
+
+Several equal capacitors in parallel act like one with $`n \cdot C`$, $`\mathrm{ESL}/n`$ and $`\mathrm{ESR}/n`$. The ESL should include the pads and vias, which often add more than the part itself, and $`C`$ should be the value at the DC bias. An optional target impedance shows the frequency ranges in which $`|Z|`$ stays below it. This is the target impedance method for power supplies: the target is the allowed ripple divided by the current step. The model has no plane capacitance and no spreading inductance, and all capacitors sit at one point.
 
 ### RC filter
 
@@ -200,13 +210,15 @@ Above each corner, the attenuation is estimated with 40 dB per decade. The leaka
 
 ### Rise time and bandwidth
 
-For a system with one dominant pole, like an RC low-pass or most oscilloscopes, the 10–90 % rise time $`t_r`$ and the 3 dB bandwidth are linked by:
+For a system with one dominant pole, like an RC low-pass, the 10–90 % rise time $`t_r`$ and the 3 dB bandwidth are linked by:
 
 ```math
 \mathrm{BW} = \frac{\ln 9}{2\pi\,t_r} \approx \frac{0.35}{t_r}
 ```
 
-The knee frequency $`0.5 / t_r`$ is a rule of thumb for digital signals, above which the spectrum hardly changes the signal shape.
+Oscilloscopes up to about 1 GHz have a nearly Gaussian response and come close to this. Faster scopes with a flat response use 0.4 to 0.45, and the calculator offers 0.45 for them. A rise time measured from 20 % to 80 % is converted with the edge of one pole, which needs $`RC \ln 4`$ instead of $`RC \ln 9`$, so $`t_{10\text{–}90} = 1.58 \cdot t_{20\text{–}80}`$.
+
+The knee frequency $`0.5 / t_r`$ (Johnson and Graham) is a rule of thumb for signal integrity: most of the energy of the edge lies below it. For the emission, the spectrum above it can still matter.
 
 ### Field strength
 

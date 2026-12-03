@@ -1,9 +1,11 @@
 @implements IShareableCard
 
 <p class="hint">
-    Each capacitor has a series inductance (ESL) and resistance (ESR), so above its self-resonance it acts as an inductor.
-    In parallel, two capacitors form a resonant circuit between their self-resonances, where the impedance has a peak:
-    the anti-resonance. Only the ESR damps it. Leave C empty to skip a capacitor.
+    Each capacitor is C, ESL and ESR in series, so above its self-resonance it acts as an inductor.
+    Between two different self-resonances, one capacitor is inductive and the other capacitive.
+    Together they form a parallel resonance with a peak of |Z|, the anti-resonance. Only the ESR damps it.
+    The ESL includes pads and vias, which often add more than the part itself. C is the value at the DC bias.
+    Leave C empty to skip a row.
 </p>
 
 @for (int index = 0; index < rows.Length; index++)
@@ -15,16 +17,27 @@
             <input inputmode="decimal" @bind="row.CapacitanceText" @bind:event="oninput" @bind:after="Calculate" />
         </label>
         <UnitSelect Units="UnitOption.Capacitance" @bind-Value="row.CapacitanceUnit" @bind-Value:after="Calculate" />
-        <label>
+        <label class="narrow">
             ESL (nH)
             <input inputmode="decimal" @bind="row.EslText" @bind:event="oninput" @bind:after="Calculate" />
         </label>
-        <label>
+        <label class="narrow">
             ESR (mΩ)
             <input inputmode="decimal" @bind="row.EsrText" @bind:event="oninput" @bind:after="Calculate" />
         </label>
+        <label class="narrow" title="Number of equal capacitors in parallel">
+            Count
+            <input inputmode="numeric" @bind="row.CountText" @bind:event="oninput" @bind:after="Calculate" />
+        </label>
     </div>
 }
+
+<div class="input-row">
+    <label>
+        Target |Z| (mΩ, optional)
+        <input inputmode="decimal" @bind="targetText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+</div>
 
 <p class="message" role="status">@errorMessage</p>
 
@@ -37,9 +50,20 @@
         {
             <ResultGroup Title="Anti-resonances" Rows="antiResonanceRows" />
         }
+
+        @if (targetOhm is not null)
+        {
+            <ResultGroup Title="Below the target" Rows="targetRows" />
+        }
     </div>
 
-    <DecouplingChart Capacitors="capacitors" LowestDecade="lowestDecade" HighestDecade="highestDecade" AntiResonances="antiResonances" />
+    @if (targetOhm is not null && targetRows.Count == 0)
+    {
+        <p class="formula">|Z| does not reach the target anywhere in the chart.</p>
+    }
+
+    <DecouplingChart Capacitors="capacitors" LowestDecade="lowestDecade" HighestDecade="highestDecade"
+                     AntiResonances="antiResonances" TargetOhm="targetOhm" />
 }
 
 @code {
@@ -52,6 +76,7 @@
         public string CapacitanceUnit { get; set; } = "nF";
         public string EslText { get; set; } = "1";
         public string EsrText { get; set; } = "20";
+        public string CountText { get; set; } = "1";
     }
 
     /// <summary>
@@ -67,12 +92,17 @@
     private const double NanohenryPerHenry = 1e9;
     private const double MilliohmPerOhm = 1e3;
 
+    // Empty, so no target is drawn until the user enters one.
+    private string targetText = "";
+
     // ---------- Results ----------
 
     private List<DecouplingCapacitor> capacitors = [];
     private IReadOnlyList<DecouplingNetwork.Peak> antiResonances = [];
     private List<ResultRow> resonanceRows = [];
     private List<ResultRow> antiResonanceRows = [];
+    private List<ResultRow> targetRows = [];
+    private double? targetOhm;
     private double lowestDecade;
     private double highestDecade;
     private string? errorMessage;
@@ -87,11 +117,13 @@
         capacitors = [];
         resonanceRows = [];
         antiResonanceRows = [];
+        targetRows = [];
+        targetOhm = null;
         errorMessage = null;
 
         try
         {
-            if (!TryReadCapacitors())
+            if (!TryReadCapacitors() || !TryReadTarget())
             {
                 return;
             }
@@ -104,15 +136,21 @@
             capacitors = [];
             resonanceRows = [];
             antiResonanceRows = [];
+            targetRows = [];
             errorMessage = "The inputs are outside the range that can be calculated.";
         }
     }
+
+    // The number of the row of each capacitor, for the labels of the self-resonances.
+    private readonly List<int> rowNumbers = [];
 
     /// <summary>
     /// Reads all rows with a capacitance. A row with an empty C is skipped.
     /// </summary>
     private bool TryReadCapacitors()
     {
+        rowNumbers.Clear();
+
         for (int index = 0; index < rows.Length; index++)
         {
             CapacitorInput row = rows[index];
@@ -122,16 +160,26 @@
                 continue;
             }
 
+            // An ESR of 0 would give an infinitely high anti-resonance, which no real capacitor has.
             if (!NumberFormatting.TryParsePositive(row.CapacitanceText, out double capacitance)
                 || !NumberFormatting.TryParsePositive(row.EslText, out double eslNanohenry)
-                || !NumberFormatting.TryParse(row.EsrText, out double esrMilliohm) || esrMilliohm < 0)
+                || !NumberFormatting.TryParsePositive(row.EsrText, out double esrMilliohm))
             {
-                errorMessage = $"C{index + 1}: C and ESL must be numbers greater than zero, ESR a number of at least zero.";
+                errorMessage = $"C{index + 1}: C, ESL and ESR must be numbers greater than zero.";
+                return false;
+            }
+
+            if (!int.TryParse(row.CountText, out int count) || count < 1 || count > 1000)
+            {
+                errorMessage = $"C{index + 1}: the count must be a whole number from 1 to 1000.";
                 return false;
             }
 
             double capacitanceFarad = UnitOption.ToSi(capacitance, row.CapacitanceUnit, UnitOption.Capacitance);
-            capacitors.Add(new DecouplingCapacitor(capacitanceFarad, eslNanohenry / NanohenryPerHenry, esrMilliohm / MilliohmPerOhm));
+            var single = new DecouplingCapacitor(capacitanceFarad, eslNanohenry / NanohenryPerHenry, esrMilliohm / MilliohmPerOhm);
+
+            capacitors.Add(single.InParallel(count));
+            rowNumbers.Add(index + 1);
         }
 
         if (capacitors.Count == 0)
@@ -140,6 +188,26 @@
             return false;
         }
 
+        return true;
+    }
+
+    /// <summary>
+    /// The target impedance is optional. An empty field means no target.
+    /// </summary>
+    private bool TryReadTarget()
+    {
+        if (string.IsNullOrWhiteSpace(targetText))
+        {
+            return true;
+        }
+
+        if (!NumberFormatting.TryParsePositive(targetText, out double targetMilliohm))
+        {
+            errorMessage = "The target |Z| must be a number greater than zero, or empty.";
+            return false;
+        }
+
+        targetOhm = targetMilliohm / MilliohmPerOhm;
         return true;
     }
 
@@ -155,10 +223,9 @@
 
         antiResonances = DecouplingNetwork.AntiResonances(capacitors, Math.Pow(10, lowestDecade), Math.Pow(10, highestDecade));
 
-        foreach (DecouplingCapacitor capacitor in capacitors)
+        for (int index = 0; index < capacitors.Count; index++)
         {
-            (string value, string unit) = NumberFormatting.FormatWithPrefix(capacitor.CapacitanceFarad, "F");
-            resonanceRows.Add(ResultRow.WithPrefix(capacitor.SelfResonanceHz, "Hz", $"{value} {unit}"));
+            resonanceRows.Add(ResultRow.WithPrefix(capacitors[index].SelfResonanceHz, "Hz", $"C{rowNumbers[index]}"));
         }
 
         for (int index = 0; index < antiResonances.Count; index++)
@@ -166,6 +233,15 @@
             DecouplingNetwork.Peak peak = antiResonances[index];
             antiResonanceRows.Add(ResultRow.WithPrefix(peak.FrequencyHz, "Hz", $"AR {index + 1}", isHighlighted: true));
             antiResonanceRows.Add(ResultRow.WithPrefix(peak.ImpedanceOhm, "Ω", "|Z| there"));
+        }
+
+        if (targetOhm is double target)
+        {
+            foreach (DecouplingNetwork.Range range in DecouplingNetwork.RangesBelow(capacitors, target, Math.Pow(10, lowestDecade), Math.Pow(10, highestDecade)))
+            {
+                targetRows.Add(ResultRow.WithPrefix(range.LowerHz, "Hz", "From", isHighlighted: true));
+                targetRows.Add(ResultRow.WithPrefix(range.UpperHz, "Hz", "To", isHighlighted: true));
+            }
         }
     }
 
@@ -187,8 +263,10 @@
             values[$"c{number}Unit"] = row.CapacitanceUnit;
             values[$"esl{number}"] = row.EslText;
             values[$"esr{number}"] = row.EsrText;
+            values[$"count{number}"] = row.CountText;
         }
 
+        values["target"] = targetText;
         return values;
     }
 
@@ -203,7 +281,10 @@
             row.CapacitanceUnit = values.GetUnit($"c{number}Unit", row.CapacitanceUnit, UnitOption.Capacitance);
             row.EslText = values.Get($"esl{number}", row.EslText);
             row.EsrText = values.Get($"esr{number}", row.EsrText);
+            row.CountText = values.Get($"count{number}", row.CountText);
         }
+
+        targetText = values.Get("target", targetText);
 
         Calculate();
         StateHasChanged();
