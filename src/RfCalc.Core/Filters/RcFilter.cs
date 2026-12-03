@@ -11,7 +11,8 @@ namespace RfCalc.Core;
 /// A frequency alone does not fix R and C, because only their product counts. So one of them
 /// is chosen, and the other one follows from the corner.
 ///
-/// The source has 0 Ω, or its resistance is part of R. A load R_L at the output is in parallel to
+/// For the low-pass, the resistance of the source is part of R. The high-pass assumes a source with 0 Ω,
+/// because there the source resistance would be in series with C and not with R. A load R_L at the output is in parallel to
 /// the capacitor of the low-pass or to the resistor of the high-pass. Both then see R ∥ R_L, which
 /// moves the corner up. The low-pass also divides the signal by R_L / (R + R_L) in the passband.
 /// </remarks>

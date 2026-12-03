@@ -3,7 +3,8 @@
 <p class="hint">
     First-order RC low-pass or high-pass. f_c = 1/(2π·R·C) is the 3 dB point. Outside the passband,
     the attenuation rises by 20 dB per decade. Only R·C sets f_c, so you choose R and get C with its nearest
-    standard value. R includes the source resistance. A load R_L is in parallel to the output.
+    standard value. For the low-pass, R includes the source resistance. The high-pass assumes a source with 0 Ω.
+    With a load R_L at the output, R ∥ R_L replaces R in f_c, and the low-pass loses 20·lg((R + R_L)/R_L) in the passband.
 </p>
 
 <div class="input-row">

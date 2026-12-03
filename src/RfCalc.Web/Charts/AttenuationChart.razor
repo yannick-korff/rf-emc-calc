@@ -1,7 +1,7 @@
 @*
     The attenuation of one or more filters over the frequency, drawn as gain: 0 dB at the top
     and the attenuation going down, as filter curves are usually shown. Used by the ladder
-    filter and the EMI line filter.
+    filter, the RC filter and the EMI line filter.
 *@
 
 <div class="chart-legend">
@@ -21,9 +21,9 @@
         <polyline class="@(Curves[index].IsDashed ? "smith-path dashed" : "smith-path")" points="@curvePoints[index]" />
     }
 
-    @if (dot is not null)
+    @foreach ((double X, double Y) dot in dots)
     {
-        <circle class="dot" cx="@Px(dot.Value.X)" cy="@Px(dot.Value.Y)" r="4" />
+        <circle class="dot" cx="@Px(dot.X)" cy="@Px(dot.Y)" r="4" />
     }
 </FrequencyChart>
 
@@ -46,7 +46,7 @@
     public IReadOnlyList<ChartMarker> Markers { get; set; } = [];
 
     /// <summary>
-    /// An optional frequency, where a dot marks the first curve.
+    /// An optional frequency, where a dot marks every curve.
     /// </summary>
     [Parameter]
     public double? DotFrequencyHz { get; set; }
@@ -67,7 +67,7 @@
     private FrequencyChartScale scale = null!;
     private IReadOnlyList<ChartGridLine> gridLines = [];
     private List<string> curvePoints = [];
-    private (double X, double Y)? dot;
+    private List<(double X, double Y)> dots = [];
 
     protected override void OnParametersSet()
     {
@@ -75,9 +75,13 @@
         // A band-stop has its notch in the middle, and both ends are in the passband.
         List<double> frequencies = SampleFrequencies();
 
-        if (DotFrequencyHz is double dotFrequencyHz)
+        // The dot only counts for the axis if it lies inside the chart. Otherwise it is not drawn anyway.
+        bool isDotInChart = DotFrequencyHz is double dotHz
+            && dotHz >= Math.Pow(10, LowestDecade) && dotHz <= Math.Pow(10, HighestDecade);
+
+        if (isDotInChart)
         {
-            frequencies.Add(dotFrequencyHz);
+            frequencies.Add(DotFrequencyHz!.Value);
         }
 
         double deepest = Curves.Max(curve => frequencies.Max(frequencyHz => curve.AttenuationDbAt(frequencyHz)));
@@ -91,9 +95,11 @@
         gridLines = scale.DecibelGridLines(stepDb);
         curvePoints = Curves.Select(DrawCurve).ToList();
 
-        dot = DotFrequencyHz is double frequencyHz && scale.Contains(frequencyHz)
-            ? (scale.X(frequencyHz), GainY(Curves[0].AttenuationDbAt(frequencyHz)))
-            : null;
+        // One dot on every curve, so with two curves both values at the frequency are marked. A dot deeper
+        // than the axis sits on the bottom edge, so it stays visible.
+        dots = DotFrequencyHz is double frequencyHz && scale.Contains(frequencyHz)
+            ? Curves.Select(curve => (scale.X(frequencyHz), scale.Y(Math.Max(-curve.AttenuationDbAt(frequencyHz), scale.BottomValue)))).ToList()
+            : [];
     }
 
     /// <summary>

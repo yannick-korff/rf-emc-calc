@@ -182,10 +182,11 @@ public class FilterTests
             double ideal = LadderFilter.IdealAttenuationDb(spec, frequencyHz);
             double simulated = LadderFilter.AttenuationDb(design, frequencyHz);
 
-            // At the center of a band-stop, both are infinite.
+            // At the center of a band-stop, the ideal filter blocks completely. The simulation can give
+            // a huge finite number there, because rounding leaves a tiny rest.
             if (double.IsPositiveInfinity(ideal))
             {
-                Assert.True(double.IsPositiveInfinity(simulated));
+                Assert.True(simulated > 300, $"Only {simulated} dB at the center of the band-stop.");
                 continue;
             }
 

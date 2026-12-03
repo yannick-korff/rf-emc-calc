@@ -7,7 +7,8 @@ namespace RfCalc.Core;
 /// </summary>
 /// <remarks>
 /// The first element at the source is a shunt element by default. A series element first gives the
-/// dual circuit with the same response: a low-pass then has one more inductor instead of one more capacitor.
+/// dual circuit with the same response. For an odd order, a low-pass then has one more inductor instead of
+/// one more capacitor. For an even order, both have the same number.
 /// </remarks>
 public sealed record LadderFilterSpec(
     FilterResponse Response,

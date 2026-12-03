@@ -1,8 +1,8 @@
 @implements IShareableCard
 
 <p class="hint">
-    Butterworth or Chebyshev LC ladder between Z₀ at the source and at the load. The first element sits at the source,
-    then series and shunt alternate. Band filters use L and C in series (L+C) or in parallel (L∥C), all tuned to f₀.
+    Butterworth or Chebyshev LC ladder fed from Z₀. The load is Z₀ too, except for a Chebyshev of even order.
+    The first element sits at the source. Then series and shunt alternate. Band filters use L and C in series (L+C) or in parallel (L∥C), all tuned to f₀.
     The corners are the 3 dB points for Butterworth and the ends of the ripple band for Chebyshev.
     For band filters, B = f₂ − f₁ and f₀ = √(f₁·f₂). All parts are lossless. The chart is calculated from the element values.
 </p>
@@ -214,12 +214,15 @@
             return null;
         }
 
-        // The ripple only counts for Chebyshev. It must be above 0 dB, a Chebyshev with 0 dB would be a Butterworth.
+        // The ripple only counts for Chebyshev. It must be above 0 dB. With 0 dB, all elements would become zero.
+        // Above 20 dB, a filter makes no sense, and far above, the formulas give infinite elements.
         double rippleDb = 0;
+        const double MaximumRippleDb = 20;
 
-        if (response == FilterResponse.Chebyshev && !NumberFormatting.TryParsePositive(rippleText, out rippleDb))
+        if (response == FilterResponse.Chebyshev
+            && (!NumberFormatting.TryParsePositive(rippleText, out rippleDb) || rippleDb > MaximumRippleDb))
         {
-            errorMessage = "The ripple must be a number greater than 0 dB, typically 0.1 to 1 dB.";
+            errorMessage = "The ripple must be a number greater than 0 dB and at most 20 dB, typically 0.1 to 1 dB.";
             return null;
         }
 
@@ -287,12 +290,21 @@
             return;
         }
 
-        neededFrequencyHz = UnitOption.ToSi(neededFrequency, neededFrequencyUnit, UnitOption.Frequency);
+        double neededHz = UnitOption.ToSi(neededFrequency, neededFrequencyUnit, UnitOption.Frequency);
+
+        // An extreme value like 1e308 GHz is infinite in Hz. It only gives a warning, the design stays.
+        if (!double.IsFinite(neededHz))
+        {
+            warningMessage = "The frequency for the needed attenuation is outside the range that can be calculated.";
+            return;
+        }
+
+        neededFrequencyHz = neededHz;
         double normalizedFrequency = LadderFilter.NormalizedFrequency(spec.Type, neededFrequencyHz.Value, spec.FrequencyHz, spec.BandwidthHz);
 
         if (normalizedFrequency <= 1)
         {
-            warningMessage = "This frequency lies in the passband, where the filter does not attenuate.";
+            warningMessage = "This frequency lies in the passband, where the filter attenuates by at most 3 dB (Butterworth) or the ripple (Chebyshev).";
             return;
         }
 

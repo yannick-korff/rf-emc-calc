@@ -413,6 +413,47 @@ public class CardValueTests : BunitContext
         Assert.Equal("∞ Hz", RowValue(card, "f₀ (none)"));
     }
 
+    [Fact]
+    public async Task TheEmiFilterCountsALeakagePerWindingTwice()
+    {
+        // 1 % of 10 mH for each winding is 200 µH in the loop: f = 1 / (2π·√(200 µH · 470 nF)) = 16.4156 kHz.
+        IRenderedComponent<EmiFilterCard> card = Render<EmiFilterCard>();
+        await LoadInputsAsync(card, new ShareValues { ["leakageBasis"] = "PerWinding" });
+
+        Assert.Equal("16.4156 kHz", RowValue(card, "Diff. mode", "kHz"));
+        Assert.Equal(2, card.FindAll("circle.dot").Count);
+    }
+
+    [Fact]
+    public async Task TheRcFilterDesignsTheCapacitorWithTheLoad()
+    {
+        // 150 kHz with 1 kΩ and a 10 kΩ load: C = 1 / (2π · 150 kHz · 909.1 Ω) = 1.167 nF, E12 gives 1.2 nF.
+        IRenderedComponent<RcFilterCard> card = Render<RcFilterCard>();
+        await LoadInputsAsync(card, new ShareValues { ["load"] = "10" });
+
+        Assert.Equal("1.16714 nF", RowValue(card, "C exact"));
+        Assert.Equal("1.2 nF", RowValue(card, "C E12"));
+    }
+
+    [Fact]
+    public async Task TheRcHighPassHasNoPassbandLossFromTheLoad()
+    {
+        IRenderedComponent<RcFilterCard> card = Render<RcFilterCard>();
+        await LoadInputsAsync(card, new ShareValues { ["type"] = "HighPass", ["load"] = "10" });
+
+        Assert.Equal("0.00 dB", RowValue(card, "Passband loss"));
+    }
+
+    [Fact]
+    public async Task TheLcFilterKeepsTheDesignWithAnExtremeNeededFrequency()
+    {
+        IRenderedComponent<LcFilterCard> card = Render<LcFilterCard>();
+        await LoadInputsAsync(card, new ShareValues { ["neededFrequency"] = "1e308", ["neededFrequencyUnit"] = "GHz" });
+
+        Assert.Contains("outside the range", card.Find(".message").TextContent);
+        Assert.NotEmpty(card.FindAll(".result-group"));
+    }
+
     private static Task LoadInputsAsync<TCard>(IRenderedComponent<TCard> card, ShareValues values)
         where TCard : Microsoft.AspNetCore.Components.IComponent, IShareableCard
     {

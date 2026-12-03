@@ -171,7 +171,7 @@ Several equal capacitors in parallel act like one with $`n \cdot C`$, $`\mathrm{
 
 An RC low-pass or high-pass of the first order has the corner $`f_c = 1/(2\pi R C)`$ and an attenuation of $`10 \lg(1 + \Omega^2)`$, with $`\Omega = f / f_c`$ for a low-pass and $`\Omega = f_c / f`$ for a high-pass. A frequency alone does not fix R and C, because only their product counts. So R is chosen, and $`C = 1/(2\pi f_c R)`$ follows. The nearest standard value shifts the corner by up to 22 % with E6, 12 % with E12, 7.4 % with E24 and 1.5 % with E96, and the calculator shows the shifted corner.
 
-R includes the source resistance. An optional load $`R_L`$ is in parallel to the output. Then $`R \parallel R_L`$ sets the corner, and the low-pass loses $`20 \lg((R + R_L)/R_L)`$ in the passband. For example, 1 kΩ with a 10 kΩ load moves the corner up by 10 % and loses 0.83 dB.
+For the low-pass, R includes the source resistance. The high-pass assumes a source with 0 Ω, because there the source resistance would be in series with C. An optional load $`R_L`$ is in parallel to the output. Then $`R \parallel R_L`$ sets the corner, and the low-pass loses $`20 \lg((R + R_L)/R_L)`$ in the passband. For example, 1 kΩ with a 10 kΩ load moves the corner up by 10 % and loses 0.83 dB.
 
 ### LC filter design
 
@@ -183,7 +183,7 @@ C_k = \frac{g_k}{Z_0\,\omega_c} \;\text{(shunt)}, \qquad L_k = \frac{g_k\,Z_0}{\
 
 For a high-pass, each shunt capacitor becomes a shunt inductor $`Z_0 / (g_k\,\omega_c)`$ and each series inductor a series capacitor $`1 / (g_k\,Z_0\,\omega_c)`$. For a band-pass and a band-stop with the center $`f_0 = \sqrt{f_1 f_2}`$ and the bandwidth $`B = f_2 - f_1`$ between the corners, every element becomes an LC resonator tuned to $`f_0`$, as in Pozar, chapter 8.4.
 
-The first element at the source can be a shunt or a series element. Both give the same response, but a low-pass that starts with a series element has one more inductor and one less capacitor. A Chebyshev filter of even order has its full ripple loss at DC, which only a load that differs from $`Z_0`$ can give. Its load is $`Z_0 / g_{n+1}`$ if the last element is in series and $`Z_0 \cdot g_{n+1}`$ if it is a shunt, for example 25.2 Ω or 99.2 Ω for 50 Ω, 0.5 dB ripple and $`n = 4`$. All parts are lossless.
+The first element at the source can be a shunt or a series element. Both give the same response. For an odd order, a low-pass that starts with a series element has one more inductor and one less capacitor. For an even order, both have the same number. A Chebyshev filter of even order has its full ripple loss where the ladder is a direct connection, for example at DC for a low-pass. Only a load that differs from $`Z_0`$ can give this loss. Its load is $`Z_0 / g_{n+1}`$ if the last element is in series and $`Z_0 \cdot g_{n+1}`$ if it is a shunt, for example 25.2 Ω or 99.2 Ω for 50 Ω, 0.5 dB ripple and $`n = 4`$. All parts are lossless.
 
 All four types share the same attenuation formula, because each frequency is mapped onto the frequency axis $`\Omega`$ of the low-pass prototype, with the fractional bandwidth $`\Delta = B / f_0`$:
 

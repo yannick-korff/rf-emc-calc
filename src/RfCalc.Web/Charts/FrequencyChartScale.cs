@@ -14,8 +14,9 @@ public readonly record struct ChartGridLine(double Position, string Label, bool 
 public readonly record struct ChartMarker(double FrequencyHz, string Label);
 
 /// <summary>
-/// The coordinate system of a chart with a logarithmic frequency axis. It is shared by the
-/// spectrum chart and the impedance chart, so both look and scale the same way.
+/// The coordinate system of a chart with a logarithmic frequency axis. It is shared by all charts
+/// over the frequency, for example the spectrum, impedance, decoupling and attenuation charts,
+/// so they look and scale the same way.
 /// </summary>
 /// <remarks>
 /// All positions are in SVG units. The SVG scales with the width of the card, so the numbers
