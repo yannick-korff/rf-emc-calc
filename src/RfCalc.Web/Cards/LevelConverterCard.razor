@@ -1,8 +1,8 @@
 @implements IShareableCard
 
 <p class="hint">
-    Converts voltage, power and current levels between linear and logarithmic units.
-    All levels are RMS values of the unmodulated carrier. Click a result to copy it.
+    Converts voltage, power and current levels across a resistive impedance.
+    Voltage and current are RMS values across the load. Click a result to copy it.
 </p>
 
 <div class="input-row">
@@ -42,6 +42,14 @@
         <input inputmode="decimal" disabled="@(!isAmplitudeModulated)"
                @bind="modulationDepthText" @bind:event="oninput" @bind:after="Calculate" />
     </label>
+    <label>
+        Value is
+        <select disabled="@(!isAmplitudeModulated)" @bind="inputBasis" @bind:after="Calculate">
+            <option value="@InputBasis.Carrier">Carrier</option>
+            <option value="@InputBasis.Average">Average</option>
+            <option value="@InputBasis.PeakEnvelope">PEP</option>
+        </select>
+    </label>
 </div>
 
 <p class="message" role="status">@errorMessage</p>
@@ -51,7 +59,7 @@
     <div class="result-groups">
         @foreach (Quantity quantity in Enum.GetValues<Quantity>())
         {
-            <ResultGroup Title="@quantity.ToString()" Rows="rowsByQuantity[quantity]" />
+            <ResultGroup Title="@(isAmplitudeModulated ? $"{quantity} (carrier)" : quantity.ToString())" Rows="rowsByQuantity[quantity]" />
         }
 
         <ResultGroup Title="@peakTitle" Rows="peakRows" />
@@ -63,14 +71,26 @@
     </div>
 
     <p class="hint">
-        Peak values assume a sinusoidal carrier, so the peak is √2 times the RMS value.
-        PEP is the peak envelope power, the power averaged over one RF period at the highest point of the envelope.
+        Peak values assume a sine carrier, so the peak is √2 times the RMS value.
+        AM uses a sine modulating signal, and the envelope peak is (1 + m) times the carrier peak.
+        PEP is the power averaged over one RF period at the envelope peak.
     </p>
 
     <AmWaveformChart CarrierRmsVolt="chartCarrierVolts" ModulationDepth="chartModulationDepth" />
 }
 
 @code {
+    /// <summary>
+    /// What the entered value describes when the carrier is modulated. A power meter shows the
+    /// average power, an amplifier is rated in PEP, and immunity tests define the level with the carrier.
+    /// </summary>
+    private enum InputBasis
+    {
+        Carrier,
+        Average,
+        PeakEnvelope,
+    }
+
     // ---------- Inputs ----------
 
     private string valueText = "0";
@@ -78,6 +98,7 @@
     private string impedanceText = "50";
     private bool isAmplitudeModulated;
     private string modulationDepthText = NumberFormatting.FormatInput(AmplitudeModulation.ImmunityTestDepth * 100);
+    private InputBasis inputBasis = InputBasis.Carrier;
 
     // ---------- Results ----------
 
@@ -112,7 +133,8 @@
 
         try
         {
-            double carrierVolts = LevelConverter.ToVolts(value, inputUnit, impedanceOhm);
+            double inputVolts = LevelConverter.ToVolts(value, inputUnit, impedanceOhm);
+            double carrierVolts = inputVolts / Math.Sqrt(InputPowerFactor(modulationDepth));
 
             ShowLevels(carrierVolts, impedanceOhm, inputUnit);
 
@@ -133,6 +155,20 @@
             ClearResults();
             errorMessage = "The value is outside the range that can be calculated.";
         }
+    }
+
+    /// <summary>
+    /// The power of the entered value relative to the carrier power. Without modulation, the depth is 0
+    /// and every factor is 1. The voltage and the current change with the square root of it.
+    /// </summary>
+    private double InputPowerFactor(double modulationDepth)
+    {
+        return inputBasis switch
+        {
+            InputBasis.Average => AmplitudeModulation.AveragePowerFactor(modulationDepth),
+            InputBasis.PeakEnvelope => AmplitudeModulation.PeakEnvelopePowerFactor(modulationDepth),
+            _ => 1,
+        };
     }
 
     /// <summary>
@@ -183,7 +219,8 @@
         foreach (LevelUnit unit in LevelUnit.All)
         {
             double convertedValue = LevelConverter.FromVolts(carrierVolts, unit, impedanceOhm);
-            bool isInputUnit = unit == inputUnit;
+            // The rows show the carrier, so they only contain the entered value if it is the carrier.
+            bool isInputUnit = unit == inputUnit && (!isAmplitudeModulated || inputBasis == InputBasis.Carrier);
 
             ResultRow row = unit.Scale == Scale.Logarithmic
                 ? ResultRow.InDecibel(convertedValue, unit.Symbol, isHighlighted: isInputUnit)
@@ -202,6 +239,7 @@
         double peakEnvelopeDbm = LevelConverter.FromWatts(carrier.PeakEnvelopePowerWatt, LevelUnit.DecibelMilliwatt);
 
         peakRows.Add(ResultRow.WithPrefix(carrier.PeakVoltageVolt, "V", "Peak"));
+        peakRows.Add(ResultRow.WithPrefix(2 * carrier.PeakVoltageVolt, "V", "Peak-peak"));
         peakRows.Add(ResultRow.WithPrefix(carrier.PeakCurrentAmpere, "A", "Peak"));
         peakRows.Add(ResultRow.WithPrefix(carrier.PeakEnvelopePowerWatt, "W", "PEP"));
         peakRows.Add(ResultRow.InDecibel(peakEnvelopeDbm, "dBm", "PEP"));
@@ -238,6 +276,7 @@
         ["impedance"] = impedanceText,
         ["am"] = ShareValues.FromBool(isAmplitudeModulated),
         ["modulationDepth"] = modulationDepthText,
+        ["valueIs"] = inputBasis.ToString(),
     };
 
     public void LoadInputs(ShareValues values)
@@ -247,6 +286,7 @@
         impedanceText = values.Get("impedance", impedanceText);
         isAmplitudeModulated = values.GetBool("am", isAmplitudeModulated);
         modulationDepthText = values.Get("modulationDepth", modulationDepthText);
+        inputBasis = values.GetEnum("valueIs", inputBasis);
 
         Calculate();
         StateHasChanged();

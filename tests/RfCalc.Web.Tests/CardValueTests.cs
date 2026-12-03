@@ -64,6 +64,56 @@ public class CardValueTests : BunitContext
         Assert.True(lowestAxisValue <= -60, $"The axis ends at {lowestAxisValue} dB.");
     }
 
+    [Fact]
+    public async Task TheLevelConverterFindsTheCarrierFromThePeakEnvelopePower()
+    {
+        // 0 dBm PEP with 80 % AM: the carrier is 1.8² = 3.24 times lower, so −5.11 dBm.
+        IRenderedComponent<LevelConverterCard> card = Render<LevelConverterCard>();
+        await LoadInputsAsync(card, new ShareValues { ["am"] = "1", ["modulationDepth"] = "80", ["valueIs"] = "PeakEnvelope" });
+
+        Assert.Equal("-5.11 dBm", RowValue(card, null, "dBm"));
+        Assert.Equal("84.89 dBpW", RowValue(card, null, "dBpW"));
+        Assert.Equal("0.00 dBm", RowValue(card, "PEP", "dBm"));
+    }
+
+    [Fact]
+    public void TheLevelConverterShowsThePeakToPeakVoltage()
+    {
+        // 0 dBm at 50 Ω is 223.6 mV RMS, so 316.2 mV peak and 632.5 mV peak to peak.
+        IRenderedComponent<LevelConverterCard> card = Render<LevelConverterCard>();
+
+        Assert.Equal("632.456 mV", RowValue(card, "Peak-peak", "mV"));
+        Assert.Equal("90.00 dBpW", RowValue(card, null, "dBpW"));
+    }
+
+    [Fact]
+    public void TheLevelSumShowsTheAntiphaseSum()
+    {
+        // 40 dB and 34 dB: the amplitudes are 100 and 50.1, so the difference is 49.9, which is 33.96 dB.
+        IRenderedComponent<LevelSumCard> card = Render<LevelSumCard>();
+
+        Assert.Equal("33.96 dB", RowValue(card, "Coherent, antiphase"));
+    }
+
+    [Fact]
+    public async Task TheDecibelRatioCardRejectsAnOverflowingRatio()
+    {
+        IRenderedComponent<DecibelRatioCard> card = Render<DecibelRatioCard>();
+        await LoadInputsAsync(card, new ShareValues { ["value"] = "4000" });
+
+        Assert.Contains("outside the range", card.Find(".message").TextContent);
+        Assert.Empty(card.FindAll(".result-group"));
+    }
+
+    [Fact]
+    public void TheFieldUnitsCardConvertsThreeVoltPerMeter()
+    {
+        IRenderedComponent<FieldUnitsCard> card = Render<FieldUnitsCard>();
+
+        Assert.Equal("129.54 dBµV/m", RowValue(card, null, "dBµV/m"));
+        Assert.Equal("7.95775 mA/m", RowValue(card, null, "mA/m"));
+    }
+
     private static Task LoadInputsAsync<TCard>(IRenderedComponent<TCard> card, ShareValues values)
         where TCard : Microsoft.AspNetCore.Components.IComponent, IShareableCard
     {
@@ -77,6 +127,22 @@ public class CardValueTests : BunitContext
         where TCard : Microsoft.AspNetCore.Components.IComponent
     {
         var row = card.FindAll(".result-group tr").Single(row => row.QuerySelector(".label")?.TextContent == label);
+        return ValueAndUnit(row);
+    }
+
+    /// <summary>
+    /// The first result row with the label and the unit. Rows without a label are found with null.
+    /// </summary>
+    private static string RowValue<TCard>(IRenderedComponent<TCard> card, string? label, string unit)
+        where TCard : Microsoft.AspNetCore.Components.IComponent
+    {
+        var row = card.FindAll(".result-group tr").First(row =>
+            row.QuerySelector(".label")?.TextContent == label && row.QuerySelector(".unit")!.TextContent.Trim() == unit);
+        return ValueAndUnit(row);
+    }
+
+    private static string ValueAndUnit(AngleSharp.Dom.IElement row)
+    {
         string value = row.QuerySelector(".value")!.TextContent.Trim();
         string unit = row.QuerySelector(".unit")!.TextContent.Trim();
 

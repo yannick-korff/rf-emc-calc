@@ -22,6 +22,11 @@ public sealed class LevelUnit
     public static readonly LevelUnit DecibelWatt = new("dBW", Quantity.Power, Scale.Logarithmic, 1);
     public static readonly LevelUnit DecibelMilliwatt = new("dBm", Quantity.Power, Scale.Logarithmic, 1e-3);
 
+    /// <summary>
+    /// The disturbance power of CISPR 14-1, measured with the absorbing clamp.
+    /// </summary>
+    public static readonly LevelUnit DecibelPicowatt = new("dBpW", Quantity.Power, Scale.Logarithmic, 1e-12);
+
     public static readonly LevelUnit Ampere = new("A", Quantity.Current, Scale.Linear, 1);
     public static readonly LevelUnit Milliampere = new("mA", Quantity.Current, Scale.Linear, 1e-3);
     public static readonly LevelUnit Microampere = new("µA", Quantity.Current, Scale.Linear, 1e-6);
@@ -34,7 +39,7 @@ public sealed class LevelUnit
     public static IReadOnlyList<LevelUnit> All { get; } =
     [
         Volt, Millivolt, Microvolt, DecibelVolt, DecibelMillivolt, DecibelMicrovolt,
-        Watt, Milliwatt, Microwatt, DecibelWatt, DecibelMilliwatt,
+        Watt, Milliwatt, Microwatt, DecibelWatt, DecibelMilliwatt, DecibelPicowatt,
         Ampere, Milliampere, Microampere, DecibelAmpere, DecibelMicroampere,
     ];
 

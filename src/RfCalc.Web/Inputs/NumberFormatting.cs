@@ -53,6 +53,12 @@ public static class NumberFormatting
             return "∞";
         }
 
+        // For example two equal signals in antiphase, which cancel completely.
+        if (double.IsNegativeInfinity(value))
+        {
+            return "−∞";
+        }
+
         if (scale == Scale.Logarithmic)
         {
             // Prevents "-0.00" for values that are just below zero.

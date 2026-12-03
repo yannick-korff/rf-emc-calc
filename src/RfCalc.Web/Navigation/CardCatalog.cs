@@ -54,6 +54,7 @@ public static class CardCatalog
     public static IReadOnlyList<CardEntry> All { get; } =
     [
         new("level-converter", "Level converter", "levels", typeof(LevelConverterCard), isWide: true),
+        new("field-units", "Field strength units", "levels", typeof(FieldUnitsCard)),
         new("db-ratio", "dB ↔ ratio", "levels", typeof(DecibelRatioCard)),
         new("db-sum", "dB level sum", "levels", typeof(LevelSumCard)),
 

@@ -31,6 +31,23 @@ public class LevelAndNoiseTests
         Assert.Equal(3003.0103, LevelSum.UncorrelatedDb(3000, 3000), 1e-4);
     }
 
+    [Fact]
+    public void TwoEqualLevelsInAntiphaseCancel()
+    {
+        Assert.Equal(double.NegativeInfinity, LevelSum.AntiphaseDb(20, 20));
+    }
+
+    [Fact]
+    public void AHalfAmplitudeInAntiphaseLeavesTheOtherHalf()
+    {
+        // 0 dB and −6.02 dB are the amplitudes 1 and 0.5. In phase they give 1.5, in antiphase 0.5.
+        double halfDb = -6.0206;
+
+        Assert.Equal(3.5218, LevelSum.InPhaseDb(0, halfDb), 1e-3);
+        Assert.Equal(-6.0206, LevelSum.AntiphaseDb(0, halfDb), 1e-3);
+        Assert.Equal(LevelSum.AntiphaseDb(0, halfDb), LevelSum.AntiphaseDb(halfDb, 0));
+    }
+
     [Theory]
     [InlineData(10, 0.4576)]
     [InlineData(6, 1.2563)]

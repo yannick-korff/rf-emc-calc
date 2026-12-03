@@ -1,8 +1,9 @@
 @implements IShareableCard
 
 <p class="hint">
-    Power quantities use 10·lg, amplitude quantities like voltage, current and field strength use 20·lg.
-    So 3 dB is a factor of 2 in power, but only a factor of 1.41 in voltage.
+    Power ratios use 10·lg. Ratios of voltage, current or field strength use 20·lg.
+    Both give the same dB value only across the same impedance.
+    3 dB is a power ratio of about 2 and a voltage ratio of about 1.41.
 </p>
 
 <div class="input-row">
@@ -11,7 +12,7 @@
         <select @bind="inputKind" @bind:after="OnInputKindChanged">
             <option value="@InputKind.Decibel">dB</option>
             <option value="@InputKind.PowerRatio">Power ratio</option>
-            <option value="@InputKind.AmplitudeRatio">Voltage ratio</option>
+            <option value="@InputKind.AmplitudeRatio">Voltage or current ratio</option>
         </select>
     </label>
     <label>
@@ -128,12 +129,19 @@
         double powerRatio = Decibel.ToPowerRatio(decibel);
         double amplitudeRatio = Decibel.ToAmplitudeRatio(decibel);
 
+        // Above about 3080 dB, the ratio overflows to infinity. Far below, it underflows to zero.
+        if (!double.IsFinite(powerRatio) || powerRatio == 0)
+        {
+            errorMessage = "The inputs are outside the range that can be calculated.";
+            return;
+        }
+
         ratioRows.Add(ResultRow.InDecibel(decibel, "dB", isHighlighted: inputKind == InputKind.Decibel));
         ratioRows.Add(ResultRow.Linear(powerRatio, "×", "Power", inputKind == InputKind.PowerRatio));
-        ratioRows.Add(ResultRow.Linear(amplitudeRatio, "×", "Voltage", inputKind == InputKind.AmplitudeRatio));
+        ratioRows.Add(ResultRow.Linear(amplitudeRatio, "×", "Voltage, current", inputKind == InputKind.AmplitudeRatio));
 
         percentRows.Add(ResultRow.Linear(powerRatio * 100, "%", "Power"));
-        percentRows.Add(ResultRow.Linear(amplitudeRatio * 100, "%", "Voltage"));
+        percentRows.Add(ResultRow.Linear(amplitudeRatio * 100, "%", "Voltage, current"));
     }
 
     private void ClearResults()

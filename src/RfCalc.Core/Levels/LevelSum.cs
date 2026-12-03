@@ -5,8 +5,8 @@ namespace RfCalc.Core;
 /// </summary>
 /// <remarks>
 /// Levels in dB cannot be added directly. For uncorrelated signals like noise, the powers add,
-/// so 0 dBm + 0 dBm = 3 dBm. For coherent signals in phase, the amplitudes add, so the sum can be
-/// up to 6 dB above each signal. All levels must be in the same unit, for example dBm or dBµV.
+/// so 0 dBm + 0 dBm = 3 dBm. For coherent signals at the same frequency, the amplitudes add with their
+/// phase, so the sum lies between full cancellation in antiphase and 6 dB above each signal in phase. All levels must be in the same unit, for example dBm or dBµV.
 ///
 /// The formulas are written relative to the larger level, so even levels like 3000 dBm do not
 /// overflow: L = L_max + 10·lg(1 + 10^((L_min − L_max) / 10)).
@@ -28,7 +28,7 @@ public static class LevelSum
     }
 
     /// <summary>
-    /// The sum of two coherent signals in phase, which is the worst case. The amplitudes add.
+    /// The sum of two coherent signals in phase, which is the highest possible sum. The amplitudes add.
     /// </summary>
     public static double InPhaseDb(double firstDb, double secondDb)
     {
@@ -42,6 +42,28 @@ public static class LevelSum
     }
 
     /// <summary>
+    /// The sum of two coherent signals in antiphase, which is the lowest possible sum.
+    /// The smaller amplitude is subtracted from the larger one. Two equal levels cancel completely,
+    /// which gives −∞ dB.
+    /// </summary>
+    public static double AntiphaseDb(double firstDb, double secondDb)
+    {
+        Guard.Finite(firstDb);
+        Guard.Finite(secondDb);
+
+        double larger = Math.Max(firstDb, secondDb);
+        double smaller = Math.Min(firstDb, secondDb);
+        double remainingRatio = 1 - Decibel.ToAmplitudeRatio(smaller - larger);
+
+        if (remainingRatio <= 0)
+        {
+            return double.NegativeInfinity;
+        }
+
+        return larger + Decibel.FromAmplitudeRatio(remainingRatio);
+    }
+
+    /// <summary>
     /// Noise can only be taken out of a reading that is above the noise.
     /// </summary>
     public static bool CanSubtract(double totalDb, double noiseDb)
@@ -51,7 +73,8 @@ public static class LevelSum
 
     /// <summary>
     /// The level of the signal alone, when the reading contains the signal and uncorrelated noise.
-    /// A reading 3 dB above the noise is mostly noise: the signal alone is about 3 dB lower.
+    /// A reading 3 dB above the noise is half noise: the signal alone is 3.02 dB lower.
+    /// Both levels must be RMS readings in the same bandwidth.
     /// </summary>
     public static double SubtractUncorrelatedDb(double totalDb, double noiseDb)
     {

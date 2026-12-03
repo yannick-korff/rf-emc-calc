@@ -8,13 +8,14 @@ In the following, the available calculators, the formulas used and the structure
 
 ## Calculators
 
-The following table gives an overview of the twenty-three calculators.
+The following table gives an overview of the twenty-four calculators.
 
 | Calculator | Description |
 |---|---|
-| Level converter | Converts voltage, power and current levels between linear and logarithmic units (V, dBµV, W, dBm, A, dBµA and others) across a given impedance. Peak values and amplitude modulation are included, and a time waveform shows the peak, the carrier peak and the RMS value. |
+| Level converter | Converts voltage, power and current levels between linear and logarithmic units (V, dBµV, W, dBm, A, dBµA and others) across a given impedance. Peak values and amplitude modulation are included, starting from the carrier, the average power or the PEP. A time waveform shows the peak, the carrier peak and the RMS value. |
+| Field strength units | Converts the electric field, the magnetic field and the power density in the far field (V/m, dBµV/m, A/m, dBµA/m, µT, dBpT, W/m², mW/cm²). |
 | dB ↔ ratio | Converts between dB and the linear ratio for power and for voltage, also in percent. |
-| dB level sum | Adds two levels in dB, uncorrelated and coherent, or takes the noise floor out of a reading. |
+| dB level sum | Adds two levels in dB, uncorrelated and coherent in phase or in antiphase, or takes the noise floor out of a reading. |
 | Wavelength and frequency | Converts between frequency and wavelength in free space or in a cable. λ, λ/2 and λ/4 are shown. For a given length, the propagation delay is shown as well. |
 | Coax impedance | Calculates the characteristic impedance of a coaxial line from its diameters and the dielectric, or the outer diameter for a target impedance, with C', L' and the delay per meter. |
 | Reactance and resonance | Calculates the reactance of an inductor and a capacitor, of both in series and their resonance frequency, for example for a decoupling capacitor with its ESL. A chart shows the impedance over the frequency. |
@@ -67,7 +68,7 @@ All voltages, currents and field strengths are RMS values. Field quantities refe
 
 ### Levels
 
-Voltage, current and power are linked via the impedance $`R`$. Thus:
+Voltage, current and power are linked by the resistance $`R`$:
 
 ```math
 P = \frac{U^2}{R}, \qquad I = \frac{U}{R}
@@ -83,30 +84,42 @@ U\,[\text{dBµV}] = P\,[\text{dBm}] + 10 \lg \frac{R}{\Omega} + 90
 I\,[\text{dBµA}] = U\,[\text{dBµV}] - 20 \lg \frac{R}{\Omega}
 ```
 
-At 50 Ω, this gives the well-known offsets of 106.99 dB and 33.98 dB. Amplitude quantities like voltage, current and field strength are converted into dB with $`20 \lg`$, power quantities with $`10 \lg`$.
+At 50 Ω, the offsets are 106.99 dB from dBm to dBµV and 33.98 dB from dBµV to dBµA. Voltage, current and field strength are converted to dB with $`20 \lg`$. Power is converted with $`10 \lg`$. The disturbance power of CISPR 14-1 is given in dBpW, which is dBm + 90 dB.
 
 ### Adding levels
 
-Levels in dB cannot be added directly. For uncorrelated signals like noise, the powers add. For coherent signals in phase, the amplitudes add, which is the worst case:
+Levels in dB cannot be added directly. For uncorrelated signals like noise, the powers add. For coherent signals at the same frequency, the amplitudes add with their phase. In phase gives the highest sum, antiphase the lowest:
 
 ```math
 L_\mathrm{uncorrelated} = 10 \lg \left(10^{L_1/10} + 10^{L_2/10}\right), \qquad
-L_\mathrm{in\,phase} = 20 \lg \left(10^{L_1/20} + 10^{L_2/20}\right)
+L_\mathrm{in\,phase} = 20 \lg \left(10^{L_1/20} + 10^{L_2/20}\right), \qquad
+L_\mathrm{antiphase} = 20 \lg \left|10^{L_1/20} - 10^{L_2/20}\right|
 ```
 
-Two equal levels therefore give 3 dB or 6 dB more. In the same way, the noise floor $`L_\mathrm{N}`$ can be taken out of a reading $`L_\mathrm{M}`$: the signal alone is $`10 \lg (10^{L_\mathrm{M}/10} - 10^{L_\mathrm{N}/10})`$. A reading 10 dB above the noise is only 0.46 dB too high, but a reading 3 dB above the noise is mostly noise.
+Two equal levels therefore give 3 dB more, 6 dB more or cancel completely. In the same way, the noise floor $`L_\mathrm{N}`$ can be taken out of a reading $`L_\mathrm{M}`$: the signal alone is $`10 \lg (10^{L_\mathrm{M}/10} - 10^{L_\mathrm{N}/10})`$. Both must be RMS readings in the same bandwidth. A reading 10 dB above the noise is 0.46 dB too high. A reading 3 dB above the noise is half noise, and the signal alone is 3.02 dB lower.
 
 ### Peak values and amplitude modulation
 
-The peak values assume a sinusoidal carrier, so the peak value is $`\sqrt{2}`$ times the RMS value. With amplitude modulation of the depth $`m`$, the peak voltage, the peak envelope power (PEP) and the average power follow from the values $`U`$ and $`P`$ of the unmodulated carrier:
+The peak values assume a sine carrier, so the peak is $`\sqrt{2}`$ times the RMS value. AM uses a sine modulating signal with the depth $`m`$. $`U`$ and $`P`$ are the RMS voltage and the power of the unmodulated carrier:
 
 ```math
 \hat{U} = \sqrt{2}\,U\,(1 + m), \qquad
 P_\mathrm{PEP} = P\,(1 + m)^2, \qquad
-\bar{P} = P \left(1 + \frac{m^2}{2}\right)
+\bar{P} = P \left(1 + \frac{m^2}{2}\right), \qquad
+U_\mathrm{rms} = U \sqrt{1 + \frac{m^2}{2}}
 ```
 
-For 80 % AM according to IEC 61000-4-3, this gives the factors 1.8, 3.24 and 1.32.
+For 80 % AM, as used in IEC 61000-4-3 and IEC 61000-4-6, the factors are 1.8, 3.24 and 1.32. In dB, this is 5.11 dB for the peak and the PEP, and 1.21 dB for the average power. The level converter can also start from the average power or the PEP, as a power meter shows it or an amplifier is rated. It then divides by these factors to get the carrier.
+
+### Field strength units
+
+In the far field of free space, the electric field, the magnetic field and the power density are linked by the free-space impedance. The flux density follows from the magnetic field with $`\mu_0 = 4\pi \cdot 10^{-7}`$ H/m:
+
+```math
+E = Z_0 H, \qquad S = \frac{E^2}{Z_0}, \qquad B = \mu_0 H
+```
+
+So $`H`$ in dBµA/m is $`E`$ in dBµV/m minus 51.53 dB, and $`B`$ in dBpT is $`H`$ in dBµA/m plus 1.98 dB. 1 mW/cm² is 10 W/m². In the near field, only units of the same quantity can be converted.
 
 ### Wavelength
 
