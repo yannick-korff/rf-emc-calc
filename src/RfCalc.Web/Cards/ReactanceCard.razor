@@ -207,7 +207,6 @@
 
     /// <summary>
     /// Reads an optional input in the selected unit. An empty field gives null.
-    /// An invalid value sets an error message and returns false.
     /// </summary>
     private bool TryReadOptional(string text, string unit, UnitOption[] units, string name, bool allowsZero, out double? siValue)
     {
@@ -234,9 +233,6 @@
 
     // ---------- Showing the results ----------
 
-    /// <summary>
-    /// The reactances need a frequency. Each one is only shown if its L or C is given.
-    /// </summary>
     private void ShowReactances(double? frequencyHz, double? inductanceHenry, double? capacitanceFarad)
     {
         if (!frequencyHz.HasValue)
@@ -270,9 +266,6 @@
         }
     }
 
-    /// <summary>
-    /// The resonance needs both L and C, but no frequency.
-    /// </summary>
     private void ShowResonance(double? inductanceHenry, double? capacitanceFarad)
     {
         if (inductanceHenry.HasValue && capacitanceFarad.HasValue)

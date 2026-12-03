@@ -64,9 +64,6 @@ public static class RiseTime
         return response == StepResponse.Flat ? FlatProduct : SinglePoleProduct;
     }
 
-    /// <summary>
-    /// Converts a rise time of either definition into the 10–90 % rise time.
-    /// </summary>
     public static double TenToNinetySecond(double riseTimeSecond, RiseTimeDefinition definition)
     {
         Guard.Positive(riseTimeSecond);
@@ -76,9 +73,6 @@ public static class RiseTime
             : riseTimeSecond;
     }
 
-    /// <summary>
-    /// Converts the 10–90 % rise time into the 20–80 % rise time.
-    /// </summary>
     public static double TwentyToEightySecond(double tenToNinetySecond)
     {
         Guard.Positive(tenToNinetySecond);

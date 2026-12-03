@@ -49,9 +49,6 @@ public sealed class UnitOption
         new("pF", 1e-12), new("nF", 1e-9), new("µF", 1e-6),
     ];
 
-    /// <summary>
-    /// Converts a value in the unit with the given symbol into the SI unit of the list.
-    /// </summary>
     public static double ToSi(double value, string symbol, UnitOption[] units)
     {
         foreach (UnitOption unit in units)

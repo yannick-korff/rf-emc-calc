@@ -314,9 +314,6 @@
         selectedIndex = 0;
     }
 
-    /// <summary>
-    /// Arrow keys move the selection, Enter jumps to the selected card, Esc closes the window.
-    /// </summary>
     private async Task OnSearchKeyDown(KeyboardEventArgs args)
     {
         switch (args.Key)
@@ -336,9 +333,6 @@
         }
     }
 
-    /// <summary>
-    /// Moves the selection in the results one step down or up, but not past the first or last result.
-    /// </summary>
     private void MoveSelection(string arrowKey)
     {
         if (arrowKey == "ArrowDown")

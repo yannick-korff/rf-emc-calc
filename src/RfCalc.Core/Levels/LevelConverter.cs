@@ -19,7 +19,7 @@ public static class LevelConverter
     }
 
     /// <summary>
-    /// Checks whether a value can be converted. Linear values must be greater than zero,
+    /// Linear values must be greater than zero,
     /// because a quantity of zero has no level in dB.
     /// </summary>
     public static bool IsValidValue(double value, LevelUnit unit)
@@ -55,11 +55,9 @@ public static class LevelConverter
                 return linearValue;
 
             case Quantity.Current:
-                // U = I · R
                 return linearValue * impedanceOhm;
 
             case Quantity.Power:
-                // U = √(P · R)
                 return Math.Sqrt(linearValue * impedanceOhm);
 
             default:
@@ -78,11 +76,9 @@ public static class LevelConverter
                 return FromLinearValue(volts, unit);
 
             case Quantity.Current:
-                // I = U / R
                 return FromLinearValue(volts / impedanceOhm, unit);
 
             case Quantity.Power:
-                // P = U² / R
                 return FromLinearValue(volts * volts / impedanceOhm, unit);
 
             default:

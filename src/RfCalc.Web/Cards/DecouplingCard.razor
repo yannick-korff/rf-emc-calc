@@ -144,9 +144,6 @@
     // The number of the row of each capacitor, for the labels of the self-resonances.
     private readonly List<int> rowNumbers = [];
 
-    /// <summary>
-    /// Reads all rows with a capacitance. A row with an empty C is skipped.
-    /// </summary>
     private bool TryReadCapacitors()
     {
         rowNumbers.Clear();
@@ -191,9 +188,6 @@
         return true;
     }
 
-    /// <summary>
-    /// The target impedance is optional. An empty field means no target.
-    /// </summary>
     private bool TryReadTarget()
     {
         if (string.IsNullOrWhiteSpace(targetText))

@@ -307,9 +307,6 @@ public static class LadderFilter
 
     // ---------- Scaling the prototype ----------
 
-    /// <summary>
-    /// A shunt branch, which is a capacitor in the low-pass prototype.
-    /// </summary>
     private static LadderBranch ShuntBranch(LadderFilterSpec spec, double g)
     {
         double z = spec.ImpedanceOhm;
@@ -325,9 +322,6 @@ public static class LadderFilter
         };
     }
 
-    /// <summary>
-    /// A series branch, which is an inductor in the low-pass prototype.
-    /// </summary>
     private static LadderBranch SeriesBranch(LadderFilterSpec spec, double g)
     {
         double z = spec.ImpedanceOhm;

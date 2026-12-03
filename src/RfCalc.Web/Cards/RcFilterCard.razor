@@ -141,9 +141,6 @@
 
     // ---------- Chart ----------
 
-    /// <summary>
-    /// The chart shows two decades on each side of the corner.
-    /// </summary>
     private const int DecadesAroundCorner = 2;
 
     private List<AttenuationChart.AttenuationCurve> curves = [];
@@ -183,7 +180,6 @@
 
         try
         {
-            // With a load, R ∥ R_L sets the corner instead of R alone.
             double effectiveOhm = RcFilter.EffectiveResistanceOhm(resistanceOhm, loadOhm);
             double passbandLossDb = RcFilter.PassbandLossDb(filterType, resistanceOhm, loadOhm);
 

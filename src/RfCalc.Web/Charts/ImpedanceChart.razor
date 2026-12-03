@@ -64,9 +64,6 @@
     [Parameter]
     public double? FrequencyHz { get; set; }
 
-    /// <summary>
-    /// The chart shows three decades on each side of its center frequency.
-    /// </summary>
     private const int DecadesAroundCenter = 3;
 
     /// <summary>
@@ -97,7 +94,6 @@
 
     protected override void OnParametersSet()
     {
-        // Without a line, or without a frequency to center on, there is nothing to draw.
         if (!(HasInductor || HasCapacitor) || !TryChooseCenterFrequency(out double centerHz))
         {
             canDraw = false;

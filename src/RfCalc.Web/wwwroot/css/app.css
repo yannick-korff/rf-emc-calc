@@ -56,7 +56,6 @@ html {
 
 /* ---------- Navigation ---------- */
 
-/* The bar with the path stays at the top while scrolling. */
 .nav-bar {
     position: sticky;
     top: 0;
@@ -293,7 +292,6 @@ html {
 
 /* ---------- Card slots: link, pin and jump target ---------- */
 
-/* A jump to a card stops below the bar at the top, see scroll-padding-top of html. */
 .card-slot {
     position: relative;
 }

@@ -107,9 +107,6 @@
 }
 
 @code {
-    /// <summary>
-    /// A low-pass and a high-pass are shown two decades on each side of the corner.
-    /// </summary>
     private const int DecadesAroundCorner = 2;
 
     // ---------- Inputs ----------
@@ -184,9 +181,6 @@
 
     // ---------- Reading the inputs ----------
 
-    /// <summary>
-    /// Reads everything that defines the filter. If an input is not valid, an error message is set and null is returned.
-    /// </summary>
     private LadderFilterSpec? TryReadSpec()
     {
         if (!NumberFormatting.TryParsePositive(frequencyText, out double frequency))

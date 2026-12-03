@@ -18,7 +18,6 @@ public enum PadTopology
 
 /// <summary>
 /// The three resistors of an attenuator from the input to the output.
-/// A π pad has a shunt, a series and a shunt resistor, a T pad a series, a shunt and a series resistor.
 /// </summary>
 public sealed class PadResistors
 {

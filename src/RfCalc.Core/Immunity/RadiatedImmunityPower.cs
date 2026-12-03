@@ -27,9 +27,6 @@ public sealed class RadiatedImmunityPower
     /// </summary>
     public double CarrierPowerWatt { get; private init; }
 
-    /// <summary>
-    /// The power at the peak of the modulation envelope.
-    /// </summary>
     public double PeakEnvelopePowerWatt { get; private init; }
 
     /// <summary>
@@ -63,7 +60,6 @@ public sealed class RadiatedImmunityPower
     {
         Guard.Finite(marginDb);
 
-        // The antenna takes 1 − |Γ|² of the forward power, the rest goes back to the amplifier.
         double mismatchLossDb = ReflectionCoefficient.FromVswr(antennaVswr).MismatchLossDb;
 
         TransmitChain carrier = TransmitChain.ForTargetField(testLevelVoltPerMeter, cableLossDb, gainDbi, distanceMeter);

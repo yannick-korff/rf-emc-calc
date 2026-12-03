@@ -48,7 +48,6 @@ public static class FarField
     {
         double powerDensity = PowerDensityWattPerSquareMeter(eirpWatt, distanceMeter);
 
-        // S = E² / Z₀
         return Math.Sqrt(powerDensity * PhysicalConstants.FreeSpaceImpedance);
     }
 

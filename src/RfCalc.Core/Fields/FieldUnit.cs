@@ -1,8 +1,5 @@
 namespace RfCalc.Core;
 
-/// <summary>
-/// The quantity that a field unit describes.
-/// </summary>
 public enum FieldQuantity
 {
     Electric,

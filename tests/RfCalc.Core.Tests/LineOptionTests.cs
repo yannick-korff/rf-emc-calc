@@ -64,7 +64,6 @@ public class LineOptionTests
     public void ANarrowAntiResonanceAboveTheTargetSplitsTheRange()
     {
         // The peak of 67.7 Ω at 168.6 MHz is narrower than the samples, which only reach about 30 Ω.
-        // A target of 50 Ω must still give two ranges, one on each side of the peak.
         var large = new DecouplingCapacitor(100e-9, 0.5e-9, 0.002);
         var small = new DecouplingCapacitor(1e-9, 0.4e-9, 0.002);
 

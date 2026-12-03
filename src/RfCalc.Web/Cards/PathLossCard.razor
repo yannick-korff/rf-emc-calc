@@ -116,7 +116,6 @@
             receivedRows.Add(ResultRow.InDecibel(receivedPowerDbm, "dBm"));
             receivedRows.Add(ResultRow.WithPrefix(LevelConverter.ToWatts(receivedPowerDbm, LevelUnit.DecibelMilliwatt), "W"));
 
-            // With an invalid size, the check still runs for a small antenna, and the note says so.
             string? regionWarning = FieldRegionWarning.For(inputs.DistanceMeter, inputs.FrequencyHz, inputs.AntennaSizeMeter);
             warningMessage = isAntennaSizeInvalid
                 ? $"The antenna size must be a number greater than zero, so the far-field check takes a small antenna. {regionWarning}".TrimEnd()
@@ -132,9 +131,6 @@
 
     // ---------- Reading the inputs ----------
 
-    /// <summary>
-    /// Reads all inputs. If one of them is not valid, an error message is set and null is returned.
-    /// </summary>
     private Inputs? TryReadInputs()
     {
         isAntennaSizeInvalid = false;

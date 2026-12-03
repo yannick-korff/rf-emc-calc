@@ -326,7 +326,6 @@ public class CardValueTests : BunitContext
         Assert.Equal("-1.21 dBm", RowValue(card, null, "dBm"));
         Assert.Equal("105.78 dBµV", RowValue(card, null, "dBµV"));
 
-        // The entered average power is highlighted in its own row.
         var averageRow = card.FindAll(".result-group tr").First(row => row.QuerySelector(".label")?.TextContent == "Average"
             && row.QuerySelector(".unit")!.TextContent.Trim() == "dBm");
         Assert.Contains("highlighted", averageRow.ClassName);

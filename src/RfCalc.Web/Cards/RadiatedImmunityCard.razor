@@ -141,9 +141,6 @@
 
     // ---------- Reading the inputs ----------
 
-    /// <summary>
-    /// Reads all inputs. If one of them is not valid, an error message is set and null is returned.
-    /// </summary>
     private Inputs? TryReadInputs()
     {
         if (!InputReader.TryReadPositive(testLevelText, "test level", out double testLevelVoltPerMeter, out errorMessage))

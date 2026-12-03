@@ -94,7 +94,7 @@ else
     }
 
     /// <summary>
-    /// Free space is the default. With a cable, the results for free space are shown next to
+    /// With a cable, the results for free space are shown next to
     /// the results in the cable, so both can be compared.
     /// </summary>
     private enum Medium
@@ -106,7 +106,6 @@ else
     private const string CustomCableName = "Custom";
 
     /// <summary>
-    /// The fractions of the wavelength that are shown in the results.
     /// λ/2 and λ/4 are common lengths for antennas, stubs and matching lines.
     /// </summary>
     private static readonly (string Label, double Divisor)[] WavelengthFractions =
@@ -141,9 +140,6 @@ else
         ApplyCablePreset();
     }
 
-    /// <summary>
-    /// Fills the velocity factor and the permittivity with the values of the selected preset.
-    /// </summary>
     private void ApplyCablePreset()
     {
         if (selectedCableName != CustomCableName)
@@ -157,9 +153,6 @@ else
         Calculate();
     }
 
-    /// <summary>
-    /// The velocity factor was edited by hand, so the permittivity is updated to match it.
-    /// </summary>
     private void OnVelocityFactorChanged()
     {
         selectedCableName = CustomCableName;
@@ -174,9 +167,6 @@ else
         Calculate();
     }
 
-    /// <summary>
-    /// The permittivity was edited by hand, so the velocity factor is updated to match it.
-    /// </summary>
     private void OnPermittivityChanged()
     {
         selectedCableName = CustomCableName;
@@ -229,8 +219,7 @@ else
     }
 
     /// <summary>
-    /// Reads the velocity factor from the field the user typed into. The other field only shows it
-    /// rounded to four digits, so it is not used for the calculation.
+    /// Reads the velocity factor from the field the user typed into.
     /// </summary>
     private bool TryReadVelocityFactor(out double velocityFactor)
     {
@@ -295,7 +284,6 @@ else
             cableRows.Add(ResultRow.WithPrefix(cableFrequency, "Hz", label));
         }
 
-        // The time the wave needs from one end of the length to the other.
         freeSpaceRows.Add(ResultRow.WithPrefix(PropagationDelay.InFreeSpaceSecond(lengthMeter), "s", "Delay"));
         cableRows.Add(ResultRow.WithPrefix(PropagationDelay.InCableSecond(lengthMeter, velocityFactor), "s", "Delay"));
     }

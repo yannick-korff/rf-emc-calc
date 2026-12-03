@@ -10,9 +10,6 @@ namespace RfCalc.Web.Navigation;
 /// </remarks>
 public static class CardLink
 {
-    /// <summary>
-    /// Separates the card ID from its inputs.
-    /// </summary>
     public const char InputsSeparator = '?';
 
     /// <summary>

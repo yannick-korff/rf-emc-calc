@@ -101,7 +101,7 @@ public class LMatchingNetworkTests
     [InlineData(1, 1e8)]
     public void AVeryLargeLoadStillGetsARealNetwork(double resistance, double reactance)
     {
-        // The shunt element is tiny here, but needed. Every solution must give 50 Ω.
+        // The shunt element is tiny here, but needed.
         IReadOnlyList<LMatchingSolution> solutions = LMatchingNetwork.Design(resistance, reactance, 50);
 
         Assert.NotEmpty(solutions);

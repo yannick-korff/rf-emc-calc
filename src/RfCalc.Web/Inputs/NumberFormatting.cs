@@ -32,9 +32,6 @@ public static class NumberFormatting
             && double.IsFinite(value);
     }
 
-    /// <summary>
-    /// Parses a number that must be greater than zero, like a frequency, a distance or a rise time.
-    /// </summary>
     public static bool TryParsePositive(string? text, out double value)
     {
         return TryParse(text, out value) && value > 0;

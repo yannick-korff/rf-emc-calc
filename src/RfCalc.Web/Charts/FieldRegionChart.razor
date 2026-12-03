@@ -12,7 +12,6 @@
         {
             <g>
                 <rect class="@zone.CssClass" x="@Px(zone.StartX)" y="@BarTop" width="@Px(zone.EndX - zone.StartX)" height="@BarHeight" />
-                @* The name is only shown if it fits into the zone. *@
                 <text class="region-label" x="@Px((zone.StartX + zone.EndX) / 2)" y="@(BarTop + BarHeight / 2 + 4)" text-anchor="middle">@(NameFits(zone) ? zone.Name : "")</text>
             </g>
         }
@@ -67,9 +66,6 @@
     [Parameter, EditorRequired]
     public double FarFieldStartMeter { get; set; }
 
-    /// <summary>
-    /// An optional distance that is marked on the axis.
-    /// </summary>
     [Parameter]
     public double? DistanceMeter { get; set; }
 

@@ -56,14 +56,8 @@ public sealed class LevelUnit
     /// </summary>
     public string Symbol { get; }
 
-    /// <summary>
-    /// Whether the unit describes a voltage, a power or a current.
-    /// </summary>
     public Quantity Quantity { get; }
 
-    /// <summary>
-    /// Whether the unit is linear or logarithmic.
-    /// </summary>
     public Scale Scale { get; }
 
     /// <summary>

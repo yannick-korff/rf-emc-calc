@@ -5,7 +5,7 @@
 
 <PageTitle>RF EMC Calc</PageTitle>
 
-@* Tells a screen reader that a link was copied. The text is only for screen readers. *@
+@* Tells a screen reader that a link was copied. *@
 <p class="visually-hidden" role="status">@announcement</p>
 
 @*
@@ -201,7 +201,6 @@
 
     /// <summary>
     /// Copies the link of the card, with or without its inputs, and selects the card.
-    /// The clipboard comes first, because Safari only allows it directly after the click.
     /// </summary>
     private async Task CopyLink(CardEntry entry, bool withInputs)
     {

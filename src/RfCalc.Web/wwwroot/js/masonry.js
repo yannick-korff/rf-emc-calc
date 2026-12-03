@@ -62,9 +62,6 @@
         return bestColumn;
     }
 
-    /**
-     * Places all cards, one after the other, into the columns that end highest.
-     */
     function placeCards(grid, columns) {
         const columnBottoms = new Array(columns).fill(0);
         const cards = slots(grid);
@@ -88,7 +85,6 @@
         });
     }
 
-    // The number of columns of the last placement.
     let placedColumns = 0;
 
     /**

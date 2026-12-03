@@ -103,9 +103,6 @@
 
     // ---------- Results ----------
 
-    /// <summary>
-    /// One result table per quantity, so voltage, power and current are shown separately.
-    /// </summary>
     private readonly Dictionary<Quantity, List<ResultRow>> rowsByQuantity = [];
     private List<ResultRow> peakRows = [];
     private List<ResultRow> averageRows = [];
@@ -179,9 +176,6 @@
         };
     }
 
-    /// <summary>
-    /// Reads and checks all inputs. If an input is not valid, an error message is set and false is returned.
-    /// </summary>
     private bool TryReadInputs(LevelUnit inputUnit, out double value, out double impedanceOhm, out double modulationDepth)
     {
         impedanceOhm = 0;
@@ -206,7 +200,6 @@
             return false;
         }
 
-        // Without modulation, the depth stays 0 and all modulation factors are 1.
         if (isAmplitudeModulated)
         {
             if (!NumberFormatting.TryParse(modulationDepthText, out double depthPercent)

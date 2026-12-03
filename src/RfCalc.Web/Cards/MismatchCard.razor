@@ -187,8 +187,7 @@
     }
 
     /// <summary>
-    /// Reads VSWR, return loss or |Γ| from the value field. Returns null and sets the error
-    /// message if the value is not valid.
+    /// Reads VSWR, return loss or |Γ| from the value field.
     /// </summary>
     private ReflectionCoefficient? TryReadValue()
     {
@@ -222,8 +221,7 @@
     }
 
     /// <summary>
-    /// Reads the load Z = R + jX and the line impedance Z₀. Returns null and sets the error
-    /// message if one of them is not valid.
+    /// Reads the load Z = R + jX and the line impedance Z₀.
     /// </summary>
     private ReflectionCoefficient? TryReadLoadImpedance()
     {

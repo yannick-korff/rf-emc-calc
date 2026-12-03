@@ -114,7 +114,7 @@
 
     /// <summary>
     /// Free space, or over a conducting ground plane like on an open area test site, where the
-    /// reflected wave adds in phase at most. This gives the highest field for a power, and the lowest power for a field.
+    /// reflected wave adds in phase at most.
     /// </summary>
     private enum Propagation
     {
@@ -192,7 +192,6 @@
             ShowResults(chain);
             CheckFieldRegion(distanceMeter);
 
-            // For the required power, the doubled field is the optimistic case, not the safe one.
             // The note is added to a field-region warning, so neither of them is hidden.
             if (direction == Direction.FieldToPower && IsOverGroundPlane)
             {
@@ -213,8 +212,7 @@
     // ---------- Reading the inputs ----------
 
     /// <summary>
-    /// Reads the inputs that both directions need. If an input is not valid,
-    /// an error message is set and false is returned.
+    /// Reads the inputs that both directions need.
     /// </summary>
     private bool TryReadAntennaInputs(out double cableLossDb, out double gainDbi, out double distanceMeter)
     {

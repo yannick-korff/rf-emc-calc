@@ -149,9 +149,6 @@
 
     // ---------- Reading the inputs ----------
 
-    /// <summary>
-    /// Reads the signal. If an input is not valid, an error message is set and false is returned.
-    /// </summary>
     private bool TryReadSignal(out double amplitudeVolt, out double frequencyHz, out double dutyCycle, out double riseTimeSecond, out double fallTimeSecond)
     {
         frequencyHz = 0;
@@ -193,7 +190,6 @@
 
         dutyCycle = dutyCyclePercent / 100;
 
-        // The trapezoid needs the whole edge from 0 to 100 %.
         riseTimeSecond = ToWholeEdgeSecond(riseTime);
         fallTimeSecond = ToWholeEdgeSecond(fallTime);
 

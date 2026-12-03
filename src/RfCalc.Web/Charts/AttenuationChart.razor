@@ -86,7 +86,6 @@
 
         double deepest = Curves.Max(curve => frequencies.Max(frequencyHz => curve.AttenuationDbAt(frequencyHz)));
 
-        // The axis shows the gain, so 0 dB is at the top and the attenuation goes down.
         double stepDb = deepest > 60 ? 20 : 10;
         double bottomDb = -Math.Min(Math.Ceiling(deepest / stepDb) * stepDb, MaximumAttenuationDb);
         bottomDb = Math.Min(bottomDb, -2 * stepDb);

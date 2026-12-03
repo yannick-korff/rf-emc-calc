@@ -73,9 +73,6 @@ public static class ThermalNoise
         return chainNoiseFigureDb + inputLossDb;
     }
 
-    /// <summary>
-    /// The noise figure of a preamplifier followed by a receiver, with the Friis formula.
-    /// </summary>
     public static double CascadeNoiseFigureDb(double preampNoiseFigureDb, double preampGainDb, double receiverNoiseFigureDb)
     {
         Guard.NotNegative(preampNoiseFigureDb);
