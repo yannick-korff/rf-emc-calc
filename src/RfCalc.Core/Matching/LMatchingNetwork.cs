@@ -9,13 +9,13 @@ public enum ShuntPosition
 {
     /// <summary>
     /// The shunt element is across the load, the series element is on the source side.
-    /// Used when the load resistance is higher than the source resistance.
+    /// Possible if R_L² + X_L² ≥ Z₀·R_L, so always if the load resistance is higher than the source resistance.
     /// </summary>
     AtLoad,
 
     /// <summary>
     /// The series element is at the load, the shunt element is across the source.
-    /// Used when the load resistance is lower than the source resistance.
+    /// Possible if the load resistance is not higher than the source resistance.
     /// </summary>
     AtSource,
 }
@@ -54,9 +54,10 @@ public sealed class LMatchingSolution
 /// a load Z = R + jX to a source resistance, usually 50 Ω.
 /// </summary>
 /// <remarks>
-/// There are usually two solutions, one with each sign of the square root. The formulas follow
-/// Pozar, Microwave Engineering, chapter 5.1. A pure reactance (R = 0) cannot be matched,
-/// because it takes no power.
+/// Each of the two arrangements gives two solutions, one with each sign of the square root.
+/// Often only one arrangement is possible, but for a load with R_L &lt; Z₀ and a large enough
+/// reactance, both are, and there are four solutions. The formulas follow Pozar, Microwave
+/// Engineering, chapter 5.1. A pure reactance (R = 0) cannot be matched, because it takes no power.
 /// </remarks>
 public static class LMatchingNetwork
 {
@@ -74,17 +75,41 @@ public static class LMatchingNetwork
 
         Guard.Positive(sourceResistanceOhm);
 
-        List<LMatchingSolution> solutions = loadResistanceOhm > sourceResistanceOhm
-            ? DesignWithShuntAtLoad(loadResistanceOhm, loadReactanceOhm, sourceResistanceOhm)
-            : DesignWithShuntAtSource(loadResistanceOhm, loadReactanceOhm, sourceResistanceOhm);
+        var solutions = new List<LMatchingSolution>();
 
-        // If R already matches, both signs give the same solution: only the reactance is compensated.
-        if (solutions.Count == 2 && IsSame(solutions[0], solutions[1]))
+        // At least one of the two arrangements is always possible.
+        double magnitudeSquared = loadResistanceOhm * loadResistanceOhm + loadReactanceOhm * loadReactanceOhm;
+
+        if (magnitudeSquared >= sourceResistanceOhm * loadResistanceOhm)
         {
-            solutions.RemoveAt(1);
+            solutions.AddRange(DesignWithShuntAtLoad(loadResistanceOhm, loadReactanceOhm, sourceResistanceOhm));
         }
 
-        return solutions;
+        if (loadResistanceOhm <= sourceResistanceOhm)
+        {
+            solutions.AddRange(DesignWithShuntAtSource(loadResistanceOhm, loadReactanceOhm, sourceResistanceOhm));
+        }
+
+        return WithoutDuplicates(solutions, sourceResistanceOhm);
+    }
+
+    /// <summary>
+    /// At the limits, two solutions can be the same: if the square root is 0, both signs give the same
+    /// solution, and if R already matches, only the reactance is compensated in both arrangements.
+    /// </summary>
+    private static List<LMatchingSolution> WithoutDuplicates(List<LMatchingSolution> solutions, double source)
+    {
+        var distinct = new List<LMatchingSolution>();
+
+        foreach (LMatchingSolution solution in solutions)
+        {
+            if (!distinct.Any(kept => IsSame(kept, solution, source)))
+            {
+                distinct.Add(solution);
+            }
+        }
+
+        return distinct;
     }
 
     /// <summary>
@@ -162,8 +187,8 @@ public static class LMatchingNetwork
     }
 
     /// <summary>
-    /// R_L > Z₀: the shunt element first lowers the resistance to Z₀, then the series element
-    /// cancels the remaining reactance.
+    /// The shunt element brings the conductance of the load to 1/Z₀, then the series element
+    /// cancels the remaining reactance. Only called if R_L² + X_L² ≥ Z₀·R_L.
     /// </summary>
     private static List<LMatchingSolution> DesignWithShuntAtLoad(double resistance, double reactance, double source)
     {
@@ -175,6 +200,16 @@ public static class LMatchingNetwork
         foreach (double sign in new[] { 1.0, -1.0 })
         {
             double susceptance = (reactance + sign * root) / magnitudeSquared;
+
+            // B = 0 happens if R already matches. Then the formula for X divides 0 by 0, and the series
+            // element alone has to cancel the reactance. A B of a millionth of 1/Z₀ is treated the same,
+            // so a load that is only off by rounding does not get a shunt element of kilohenries.
+            if (Math.Abs(susceptance * source) < 1e-6)
+            {
+                solutions.Add(new LMatchingSolution(ShuntPosition.AtLoad, -reactance, 0));
+                continue;
+            }
+
             double seriesReactance = 1 / susceptance + reactance * source / resistance - source / (susceptance * resistance);
 
             solutions.Add(new LMatchingSolution(ShuntPosition.AtLoad, seriesReactance, susceptance));
@@ -184,7 +219,8 @@ public static class LMatchingNetwork
     }
 
     /// <summary>
-    /// R_L ≤ Z₀: the series element and the shunt element together raise the resistance to Z₀.
+    /// The series element brings the resistance of the load, seen through the shunt element, up to Z₀.
+    /// Only called if R_L ≤ Z₀.
     /// </summary>
     private static List<LMatchingSolution> DesignWithShuntAtSource(double resistance, double reactance, double source)
     {
@@ -201,9 +237,15 @@ public static class LMatchingNetwork
         return solutions;
     }
 
-    private static bool IsSame(LMatchingSolution first, LMatchingSolution second)
+    /// <summary>
+    /// Two solutions are the same if their elements differ by less than a billionth of Z₀.
+    /// The two arrangements calculate the same solution in different ways, so it can differ by rounding.
+    /// </summary>
+    private static bool IsSame(LMatchingSolution first, LMatchingSolution second, double source)
     {
-        return first.SeriesReactanceOhm == second.SeriesReactanceOhm
-            && first.ShuntSusceptanceSiemens == second.ShuntSusceptanceSiemens;
+        const double Tolerance = 1e-9;
+
+        return Math.Abs(first.SeriesReactanceOhm - second.SeriesReactanceOhm) < Tolerance * source
+            && Math.Abs(first.ShuntSusceptanceSiemens - second.ShuntSusceptanceSiemens) * source < Tolerance;
     }
 }

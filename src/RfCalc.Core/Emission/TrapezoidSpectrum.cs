@@ -12,6 +12,10 @@ namespace RfCalc.Core;
 /// The amplitudes of the harmonics stay below an envelope with two corner frequencies:
 /// up to f₁ = 1 / (π·τ) the envelope is flat at 2·A·τ / T, between f₁ and f₂ = 1 / (π·t_r)
 /// it falls with 20 dB per decade, and above f₂ with 40 dB per decade.
+///
+/// A duty cycle D gives the same harmonics as 1 − D, because the inverted signal A − x(t) only
+/// differs in the DC value. So τ in these formulas is the shorter of the pulse and the pause.
+/// With the longer one, the envelope would still be above all harmonics, but up to 19 dB too high.
 /// So the rise time decides how far the spectrum reaches into the high frequencies.
 ///
 /// All amplitudes are peak values of the sinusoidal harmonics. A spectrum analyzer shows
@@ -46,9 +50,16 @@ public sealed class TrapezoidSpectrum
     public double PulseWidthSecond => DutyCycle * PeriodSecond;
 
     /// <summary>
+    /// The shorter of the pulse and the pause, which is τ in the formulas.
+    /// </summary>
+    public double ShorterPartSecond => Math.Min(PulseWidthSecond, PeriodSecond - PulseWidthSecond);
+
+    public bool IsPauseShorter => ShorterPartSecond < PulseWidthSecond;
+
+    /// <summary>
     /// The corner frequency f₁ = 1 / (π·τ), where the envelope starts to fall with 20 dB per decade.
     /// </summary>
-    public double FirstCornerFrequencyHz => 1 / (Math.PI * PulseWidthSecond);
+    public double FirstCornerFrequencyHz => 1 / (Math.PI * ShorterPartSecond);
 
     /// <summary>
     /// The corner frequency f₂ = 1 / (π·t_r), where the envelope starts to fall with 40 dB per decade.
@@ -58,7 +69,7 @@ public sealed class TrapezoidSpectrum
     /// <summary>
     /// The flat part of the envelope below f₁, which is 2·A·τ / T.
     /// </summary>
-    public double LowFrequencyEnvelopeVolt => 2 * AmplitudeVolt * DutyCycle;
+    public double LowFrequencyEnvelopeVolt => 2 * AmplitudeVolt * ShorterPartSecond / PeriodSecond;
 
     /// <summary>
     /// The part of a straight edge between 10 % and 90 % of the amplitude.
@@ -148,7 +159,7 @@ public sealed class TrapezoidSpectrum
             throw new ArgumentOutOfRangeException(nameof(harmonicNumber), harmonicNumber, "The first harmonic has the number 1.");
         }
 
-        double pulseTerm = Sinc(harmonicNumber * Math.PI * DutyCycle);
+        double pulseTerm = Sinc(harmonicNumber * Math.PI * ShorterPartSecond / PeriodSecond);
         double riseTerm = Sinc(harmonicNumber * Math.PI * RiseTimeSecond / PeriodSecond);
 
         return LowFrequencyEnvelopeVolt * Math.Abs(pulseTerm) * Math.Abs(riseTerm);

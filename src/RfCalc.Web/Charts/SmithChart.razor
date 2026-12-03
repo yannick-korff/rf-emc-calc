@@ -14,7 +14,7 @@
     }
     @foreach (SmithPath path in Paths)
     {
-        <span class="@(path.IsDashed ? "legend-path-dashed" : "legend-path")">@path.Label</span>
+        <span class="@PathClass(path, "legend-path")">@path.Label</span>
     }
     @if (Load is not null)
     {
@@ -84,8 +84,8 @@
 
     @foreach (SmithPath path in Paths)
     {
-        <polyline class="@(path.IsDashed ? "smith-path dashed" : "smith-path")" points="@ToPoints(path.Reflections)" />
-        <circle class="smith-corner" cx="@Px(ToX(path.Corner.Real))" cy="@Px(ToY(path.Corner.Imaginary))" r="3" />
+        <polyline class="@PathClass(path, "smith-path")" points="@ToPoints(path.Reflections)" />
+        <circle class="@PathClass(path, "smith-corner")" cx="@Px(ToX(path.Corner.Real))" cy="@Px(ToY(path.Corner.Imaginary))" r="3" />
     }
 
     @if (Load is Complex load)
@@ -103,8 +103,29 @@
     /// <summary>
     /// The path of a matching network in the Γ plane, from the load to the center.
     /// The corner is the point after the first element, where the path changes from one circle to the other.
+    /// Dashes and two colors keep up to four paths apart.
     /// </summary>
-    public readonly record struct SmithPath(IReadOnlyList<Complex> Reflections, Complex Corner, string Label, bool IsDashed);
+    public readonly record struct SmithPath(IReadOnlyList<Complex> Reflections, Complex Corner, string Label, bool IsDashed, bool IsInTextColor = false);
+
+    /// <summary>
+    /// The CSS classes of a path, its corner or its legend entry, for example "smith-path dashed text-color".
+    /// </summary>
+    private static string PathClass(SmithPath path, string baseClass)
+    {
+        string classes = baseClass;
+
+        if (path.IsDashed)
+        {
+            classes += " dashed";
+        }
+
+        if (path.IsInTextColor)
+        {
+            classes += " text-color";
+        }
+
+        return classes;
+    }
 
     /// <summary>
     /// The magnitude of the reflection coefficient |Γ|, which is the radius of the VSWR circle.

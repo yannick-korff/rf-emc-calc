@@ -183,7 +183,7 @@ f_\mathrm{CM} = \frac{1}{2\pi\sqrt{L_\mathrm{CM} \cdot 2 C_Y}}, \qquad
 f_\mathrm{DM} = \frac{1}{2\pi\sqrt{L_\mathrm{leak} \cdot C_X}}
 ```
 
-Above each corner, the attenuation is estimated with 40 dB per decade. The leakage current of one Y capacitor is $`I = U \cdot 2\pi f \cdot C_Y`$, and the X capacitor needs a discharge resistor of at most $`R = t / (C_X \ln(\hat{U} / U_\mathrm{safe}))`$. The limits for both come from the safety standard of the device.
+Above each corner, the attenuation is estimated with 40 dB per decade. The leakage current of one Y capacitor is $`I = U \cdot 2\pi f \cdot C_Y`$, and the X capacitors need a discharge resistor of at most $`R = t / (2 C_X \ln(\hat{U} / U_\mathrm{safe}))`$. The filter has one X capacitor on each side of the choke, and the choke connects both for the direct voltage. The limits for both come from the safety standard of the device.
 
 ### Rise time and bandwidth
 
@@ -246,7 +246,6 @@ In the reactive near field, energy is stored in the field and swings back and fo
 
 ```math
 d_\mathrm{R} = \max\left(\frac{\lambda}{2\pi},\ 0.62 \sqrt{\frac{D^3}{\lambda}}\right)
-ight)
 ```
 
 The far field starts where the distance is at least one wavelength and beyond the Fraunhofer distance of the antenna with the largest dimension $`D`$:
@@ -314,14 +313,14 @@ For a purely resistive load, the VSWR is simply the greater of the two resistanc
 
 ### L matching network
 
-An L network with one series reactance $`X`$ and one shunt susceptance $`B`$ matches a load $`Z_L = R_L + jX_L`$ to the source resistance $`Z_0`$. If $`R_L > Z_0`$, the shunt element sits across the load:
+An L network with one series reactance $`X`$ and one shunt susceptance $`B`$ matches a load $`Z_L = R_L + jX_L`$ to the source resistance $`Z_0`$. The shunt element can sit across the load if $`R_L^2 + X_L^2 \ge Z_0 R_L`$, which is always true for $`R_L > Z_0`$:
 
 ```math
 B = \frac{X_L \pm \sqrt{R_L / Z_0}\,\sqrt{R_L^2 + X_L^2 - Z_0 R_L}}{R_L^2 + X_L^2}, \qquad
 X = \frac{1}{B} + \frac{X_L Z_0}{R_L} - \frac{Z_0}{B R_L}
 ```
 
-If $`R_L < Z_0`$, the series element sits at the load and the shunt element across the source:
+The series element can sit at the load and the shunt element across the source if $`R_L \le Z_0`$. If both conditions hold, there are four solutions:
 
 ```math
 X = \pm \sqrt{R_L (Z_0 - R_L)} - X_L, \qquad
@@ -356,7 +355,7 @@ The harmonics stay below an envelope with two corner frequencies:
 f_1 = \frac{1}{\pi\tau}, \qquad f_2 = \frac{1}{\pi t_r}
 ```
 
-Below $`f_1`$, the envelope is flat at $`2A\tau/T`$. Between $`f_1`$ and $`f_2`$, it falls with 20 dB per decade, and above $`f_2`$ with 40 dB per decade. So the rise time decides how far the spectrum reaches into the high frequencies. The amplitudes $`c_n`$ are peak values, while the calculator shows RMS values as a spectrum analyzer does, which are lower by 3.01 dB.
+A duty cycle $`D`$ gives the same harmonics as $`1 - D`$, because the inverted signal only differs in the DC value. So $`\tau`$ is the shorter of the pulse and the pause. Below $`f_1`$, the envelope is flat at $`2A\tau/T`$. Between $`f_1`$ and $`f_2`$, it falls with 20 dB per decade, and above $`f_2`$ with 40 dB per decade. So the rise time decides how far the spectrum reaches into the high frequencies. The amplitudes $`c_n`$ are peak values, while the calculator shows RMS values as a spectrum analyzer does, which are lower by 3.01 dB.
 
 ## Project structure
 

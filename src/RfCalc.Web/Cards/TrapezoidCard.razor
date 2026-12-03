@@ -3,6 +3,7 @@
 <p class="hint">
     Spectrum of a clock or PWM signal. The envelope falls with 20 dB per decade above f₁ = 1/(π·τ)
     and with 40 dB per decade above f₂ = 1/(π·t_r), so a slower edge reduces the emission at high frequencies.
+    τ is the pulse or the pause, whichever is shorter. Both give the same spectrum.
     Levels are RMS values, as a spectrum analyzer shows them.
     The rise time is entered from 10 to 90 %, as datasheets give it. The formulas use the whole edge
     t_r from 0 to 100 %, which is 1.25 times as long.
@@ -199,9 +200,11 @@
 
     private void ShowResults(TrapezoidSpectrum spectrum)
     {
-        cornerRows.Add(ResultRow.WithPrefix(spectrum.FirstCornerFrequencyHz, "Hz", "f₁ (pulse)"));
+        string shorterPart = spectrum.IsPauseShorter ? "pause" : "pulse";
+
+        cornerRows.Add(ResultRow.WithPrefix(spectrum.FirstCornerFrequencyHz, "Hz", $"f₁ ({shorterPart})"));
         cornerRows.Add(ResultRow.WithPrefix(spectrum.SecondCornerFrequencyHz, "Hz", "f₂ (edge)"));
-        cornerRows.Add(ResultRow.WithPrefix(spectrum.PulseWidthSecond, "s", "Pulse τ"));
+        cornerRows.Add(ResultRow.WithPrefix(spectrum.ShorterPartSecond, "s", $"τ ({shorterPart})"));
 
         levelRows.Add(ResultRow.InDecibel(LevelDbuV(spectrum.LowFrequencyEnvelopeVolt), "dBµV", "Below f₁"));
 

@@ -32,7 +32,7 @@
 
 <div class="input-row">
     <label>
-        Cx
+        Cx (each)
         <input inputmode="decimal" @bind="xCapacitanceText" @bind:event="oninput" @bind:after="Calculate" />
     </label>
     <UnitSelect Units="UnitOption.Capacitance" @bind-Value="xCapacitanceUnit" @bind-Value:after="Calculate" />
@@ -72,6 +72,7 @@
 
 <p class="hint">
     Leakage current and discharge are limited by safety standards. Take the limits from the product standard of your device.
+    The discharge counts both Cx, because the choke connects them for the direct voltage.
 </p>
 
 <p class="message" role="status">@errorMessage</p>
@@ -193,6 +194,9 @@
             double enteredLeakageHenry = chokeHenry * leakagePercent / 100;
             double leakageHenry = leakageBasis == LeakageBasis.PerWinding ? 2 * enteredLeakageHenry : enteredLeakageHenry;
             double commonModeCornerHz = EmiLineFilter.CommonModeCornerHz(chokeHenry, yFarad);
+
+            // Only the Cx on the side of the high impedance forms the low-pass with the leakage inductance.
+            // The Cx on the other side faces a low impedance and adds little to the attenuation.
             double differentialModeCornerHz = EmiLineFilter.DifferentialModeCornerHz(leakageHenry, xFarad);
 
             ShowCorners(commonModeCornerHz, differentialModeCornerHz);
@@ -226,7 +230,9 @@
 
     private void ShowSafety(double mainsVoltage, double mainsFrequencyHz, double yFarad, double xFarad, double safeVoltage, double dischargeTimeSecond)
     {
-        double dischargeResistance = EmiLineFilter.MaximumDischargeResistanceOhm(xFarad, mainsVoltage, safeVoltage, dischargeTimeSecond);
+        // The schematic has a Cx on both sides of the choke. For the direct voltage, they are in parallel.
+        double totalXFarad = 2 * xFarad;
+        double dischargeResistance = EmiLineFilter.MaximumDischargeResistanceOhm(totalXFarad, mainsVoltage, safeVoltage, dischargeTimeSecond);
 
         safetyRows.Add(ResultRow.WithPrefix(EmiLineFilter.LeakageCurrentAmpere(mainsVoltage, mainsFrequencyHz, yFarad), "A", "Leakage per Cy"));
         safetyRows.Add(ResultRow.WithPrefix(dischargeResistance, "Ω", "Discharge R max"));

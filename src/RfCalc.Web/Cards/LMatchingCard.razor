@@ -4,7 +4,7 @@
 
 <p class="hint">
     Matches a load Z = R + jX to the source with one series and one shunt element.
-    There are usually two solutions. The elements are listed from the source to the load.
+    There are two or four solutions. The elements are listed from the source to the load.
 </p>
 
 <div class="input-row">
@@ -157,7 +157,8 @@
 
     /// <summary>
     /// Turns the impedance path of each solution into a path in the Γ plane.
-    /// The first solution is drawn solid, the second dashed.
+    /// The solutions of the first arrangement are drawn in green, those of the second one in the text color.
+    /// In each arrangement, the first solution is solid and the second dashed.
     /// </summary>
     private void DrawPaths(IReadOnlyList<LMatchingSolution> solutions, double loadResistanceOhm, double loadReactanceOhm, double sourceResistanceOhm)
     {
@@ -167,10 +168,15 @@
 
         for (int index = 0; index < solutions.Count; index++)
         {
-            IReadOnlyList<Complex> impedances = LMatchingNetwork.ImpedancePath(solutions[index], loadResistanceOhm, loadReactanceOhm, PointsPerElement);
+            LMatchingSolution solution = solutions[index];
+            IReadOnlyList<Complex> impedances = LMatchingNetwork.ImpedancePath(solution, loadResistanceOhm, loadReactanceOhm, PointsPerElement);
             List<Complex> reflections = impedances.Select(impedance => ToReflection(impedance, sourceResistanceOhm)).ToList();
 
-            smithPaths.Add(new SmithChart.SmithPath(reflections, reflections[PointsPerElement], $"Solution {index + 1}", IsDashed: index > 0));
+            bool isSecondArrangement = solution.ShuntPosition != solutions[0].ShuntPosition;
+            bool isSecondInArrangement = index > 0 && solutions[index - 1].ShuntPosition == solution.ShuntPosition;
+
+            smithPaths.Add(new SmithChart.SmithPath(reflections, reflections[PointsPerElement], $"Solution {index + 1}",
+                IsDashed: isSecondInArrangement, IsInTextColor: isSecondArrangement));
         }
     }
 

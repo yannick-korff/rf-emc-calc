@@ -7,7 +7,7 @@
 <div class="chart-legend">
     @foreach (AttenuationCurve curve in Curves)
     {
-        <span class="@(curve.IsDashed ? "legend-path-dashed" : "legend-path")">@curve.Label</span>
+        <span class="@(curve.IsDashed ? "legend-path dashed" : "legend-path")">@curve.Label</span>
     }
     @if (DotFrequencyHz is not null)
     {
@@ -71,9 +71,16 @@
 
     protected override void OnParametersSet()
     {
-        double deepest = Curves.Max(curve => Math.Max(
-            curve.AttenuationDbAt(Math.Pow(10, LowestDecade)),
-            curve.AttenuationDbAt(Math.Pow(10, HighestDecade))));
+        // The deepest point is searched along the whole curve, not only at its ends.
+        // A band-stop has its notch in the middle, and both ends are in the passband.
+        List<double> frequencies = SampleFrequencies();
+
+        if (DotFrequencyHz is double dotFrequencyHz)
+        {
+            frequencies.Add(dotFrequencyHz);
+        }
+
+        double deepest = Curves.Max(curve => frequencies.Max(frequencyHz => curve.AttenuationDbAt(frequencyHz)));
 
         // The axis shows the gain, so 0 dB is at the top and the attenuation goes down.
         double stepDb = deepest > 60 ? 20 : 10;
@@ -89,15 +96,22 @@
             : null;
     }
 
-    private string DrawCurve(AttenuationCurve curve)
+    /// <summary>
+    /// The frequencies of the points of a curve, evenly spaced on the logarithmic axis.
+    /// </summary>
+    private List<double> SampleFrequencies()
     {
         int pointCount = (int)((HighestDecade - LowestDecade) * PointsPerDecade);
 
-        return string.Join(" ", Enumerable.Range(0, pointCount + 1).Select(index =>
-        {
-            double frequencyHz = Math.Pow(10, LowestDecade + (double)index / PointsPerDecade);
-            return $"{Px(scale.X(frequencyHz))},{Px(GainY(curve.AttenuationDbAt(frequencyHz)))}";
-        }));
+        return Enumerable.Range(0, pointCount + 1)
+            .Select(index => Math.Pow(10, LowestDecade + (double)index / PointsPerDecade))
+            .ToList();
+    }
+
+    private string DrawCurve(AttenuationCurve curve)
+    {
+        return string.Join(" ", SampleFrequencies().Select(frequencyHz =>
+            $"{Px(scale.X(frequencyHz))},{Px(GainY(curve.AttenuationDbAt(frequencyHz)))}"));
     }
 
     /// <summary>

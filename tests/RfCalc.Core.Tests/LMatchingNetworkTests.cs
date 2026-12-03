@@ -5,16 +5,18 @@ namespace RfCalc.Core.Tests;
 public class LMatchingNetworkTests
 {
     [Theory]
-    [InlineData(200, -100, 100)]   // R above the source, shunt at the load
-    [InlineData(100, 50, 50)]
-    [InlineData(10, -20, 50)]      // R below the source, shunt at the source
-    [InlineData(25, 0, 50)]
-    [InlineData(12, 30, 50)]
-    public void EverySolutionMatchesTheLoadToTheSource(double resistance, double reactance, double source)
+    [InlineData(200, -100, 100, 2)]   // R above the source: only the shunt at the load works
+    [InlineData(100, 50, 50, 2)]
+    [InlineData(25, 0, 50, 2)]        // R below the source and |Z|² < Z₀·R: only the shunt at the source works
+    [InlineData(12, 30, 50, 4)]       // R below the source and |Z|² > Z₀·R: both arrangements work
+    [InlineData(12, -30, 50, 4)]
+    [InlineData(10, -20, 50, 2)]      // |Z|² = Z₀·R: the shunt element alone is enough, and both arrangements give it
+    [InlineData(50, 30, 50, 2)]       // R matches: the series element alone, or a shunt and a series element
+    public void EverySolutionMatchesTheLoadToTheSource(double resistance, double reactance, double source, int expectedCount)
     {
         IReadOnlyList<LMatchingSolution> solutions = LMatchingNetwork.Design(resistance, reactance, source);
 
-        Assert.Equal(2, solutions.Count);
+        Assert.Equal(expectedCount, solutions.Count);
 
         foreach (LMatchingSolution solution in solutions)
         {
@@ -50,14 +52,72 @@ public class LMatchingNetworkTests
     }
 
     [Fact]
-    public void ALoadWithTheRightResistanceOnlyNeedsTheReactanceCompensated()
+    public void ALoadWithTheRightResistanceCanBeMatchedWithTheSeriesElementAlone()
     {
         IReadOnlyList<LMatchingSolution> solutions = LMatchingNetwork.Design(50, 30, 50);
+        LMatchingSolution seriesOnly = solutions.Single(solution => solution.ShuntSusceptanceSiemens == 0);
+        LMatchingSolution withShunt = solutions.Single(solution => solution.ShuntSusceptanceSiemens != 0);
 
-        Assert.Single(solutions);
-        Assert.Equal(-30, solutions[0].SeriesReactanceOhm, 1e-12);
-        Assert.Equal(0, solutions[0].ShuntSusceptanceSiemens, 1e-12);
-        Assert.Null(LumpedElement.ForShuntSusceptance(solutions[0].ShuntSusceptanceSiemens, 100e6));
+        Assert.Equal(-30, seriesOnly.SeriesReactanceOhm, 1e-12);
+        Assert.Null(LumpedElement.ForShuntSusceptance(seriesOnly.ShuntSusceptanceSiemens, 100e6));
+
+        // The other way: a shunt C of 2·X / |Z|² across the load, then the same reactance again in series.
+        Assert.Equal(ShuntPosition.AtLoad, withShunt.ShuntPosition);
+        Assert.Equal(60.0 / 3400, withShunt.ShuntSusceptanceSiemens, 1e-12);
+        Assert.Equal(30, withShunt.SeriesReactanceOhm, 1e-9);
+    }
+
+    [Fact]
+    public void AMatchedLoadNeedsNoElements()
+    {
+        LMatchingSolution solution = Assert.Single(LMatchingNetwork.Design(50, 0, 50));
+
+        Assert.Equal(0, solution.SeriesReactanceOhm, 1e-12);
+        Assert.Equal(0, solution.ShuntSusceptanceSiemens, 1e-12);
+    }
+
+    [Fact]
+    public void ALoadThatOnlyDiffersByRoundingGetsNoHugeShuntElement()
+    {
+        // B would be −3.3e-11 S, which is an inductor of 47.7 kH at 100 MHz.
+        foreach (LMatchingSolution solution in LMatchingNetwork.Design(50.0000001, 30, 50))
+        {
+            Assert.True(solution.ShuntSusceptanceSiemens == 0 || Math.Abs(solution.ShuntSusceptanceSiemens * 50) > 1e-6);
+        }
+    }
+
+    [Fact]
+    public void BothArrangementsGiveTheKnownComponentsForTheDefaultLoad()
+    {
+        // 12 − j30 Ω on 50 Ω at 100 MHz. Each set was checked separately with Z_in = 50 Ω.
+        IReadOnlyList<LMatchingSolution> solutions = LMatchingNetwork.Design(12, -30, 50);
+        var components = solutions
+            .Select(solution => (
+                solution.ShuntPosition,
+                Series: LumpedElement.ForSeriesReactance(solution.SeriesReactanceOhm, 100e6)!,
+                Shunt: LumpedElement.ForShuntSusceptance(solution.ShuntSusceptanceSiemens, 100e6)!))
+            .ToList();
+
+        Assert.Equal(4, components.Count);
+        AssertComponents(components[0], ShuntPosition.AtLoad, ElementKind.Inductor, 68.46e-9, ElementKind.Inductor, 84.44e-9);
+        AssertComponents(components[1], ShuntPosition.AtLoad, ElementKind.Capacitor, 37.00e-12, ElementKind.Inductor, 41.21e-9);
+        AssertComponents(components[2], ShuntPosition.AtSource, ElementKind.Inductor, 81.73e-9, ElementKind.Capacitor, 56.64e-12);
+        AssertComponents(components[3], ShuntPosition.AtSource, ElementKind.Inductor, 13.76e-9, ElementKind.Inductor, 44.72e-9);
+    }
+
+    private static void AssertComponents(
+        (ShuntPosition Position, LumpedElement Series, LumpedElement Shunt) actual,
+        ShuntPosition position,
+        ElementKind seriesKind,
+        double seriesValue,
+        ElementKind shuntKind,
+        double shuntValue)
+    {
+        Assert.Equal(position, actual.Position);
+        Assert.Equal(seriesKind, actual.Series.Kind);
+        Assert.Equal(seriesValue, actual.Series.Value, seriesValue * 1e-3);
+        Assert.Equal(shuntKind, actual.Shunt.Kind);
+        Assert.Equal(shuntValue, actual.Shunt.Value, shuntValue * 1e-3);
     }
 
     [Theory]
@@ -81,7 +141,7 @@ public class LMatchingNetworkTests
     public void ASeriesElementKeepsTheResistanceConstant()
     {
         // 12 − j30 Ω on 50 Ω: the series element is at the load, so the first half of the path keeps R = 12 Ω.
-        LMatchingSolution solution = LMatchingNetwork.Design(12, -30, 50)[0];
+        LMatchingSolution solution = LMatchingNetwork.Design(12, -30, 50).First(solution => solution.ShuntPosition == ShuntPosition.AtSource);
         IReadOnlyList<System.Numerics.Complex> path = LMatchingNetwork.ImpedancePath(solution, 12, -30, pointsPerElement: 10);
 
         for (int index = 0; index <= 10; index++)

@@ -65,16 +65,20 @@ public static class EmiLineFilter
     }
 
     /// <summary>
-    /// The largest discharge resistor across the X capacitor that brings the voltage from the
+    /// The largest discharge resistor across the X capacitors that brings the voltage from the
     /// mains peak down to the safe voltage within the given time: R = t / (C_X · ln(U_peak / U_safe)).
     /// </summary>
+    /// <param name="totalXCapacitanceFarad">
+    /// All X capacitance between L and N. The choke is a short circuit for the direct voltage,
+    /// so X capacitors on both sides of it are in parallel and discharge together.
+    /// </param>
     public static double MaximumDischargeResistanceOhm(
-        double xCapacitanceFarad,
+        double totalXCapacitanceFarad,
         double mainsVoltageRmsVolt,
         double safeVoltage,
         double dischargeTimeSecond)
     {
-        Guard.Positive(xCapacitanceFarad);
+        Guard.Positive(totalXCapacitanceFarad);
         Guard.Positive(safeVoltage);
         Guard.Positive(dischargeTimeSecond);
 
@@ -85,7 +89,7 @@ public static class EmiLineFilter
             throw new ArgumentOutOfRangeException(nameof(safeVoltage), safeVoltage, "The safe voltage must be below the mains peak voltage.");
         }
 
-        return dischargeTimeSecond / (xCapacitanceFarad * Math.Log(peakVoltage / safeVoltage));
+        return dischargeTimeSecond / (totalXCapacitanceFarad * Math.Log(peakVoltage / safeVoltage));
     }
 
     /// <summary>

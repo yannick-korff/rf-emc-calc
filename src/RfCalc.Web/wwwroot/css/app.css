@@ -655,7 +655,8 @@ tr.highlighted td.unit::after {
     stroke-dasharray: 5 4;
 }
 
-/* Matching paths in the Smith chart: one solid, one dashed, with a dot at the corner between the two elements. */
+/* Matching paths in the Smith chart, with a dot at the corner between the two elements.
+   Up to four paths: two colors for the two arrangements, each solid and dashed. */
 .chart .smith-path {
     stroke: var(--accent);
     stroke-width: 2;
@@ -671,13 +672,21 @@ tr.highlighted td.unit::after {
     stroke-width: 1.5;
 }
 
+.chart .smith-path.text-color,
+.chart .smith-corner.text-color {
+    stroke: var(--text);
+}
+
 .chart-legend .legend-path::before {
     border-color: var(--accent);
 }
 
-.chart-legend .legend-path-dashed::before {
-    border-color: var(--accent);
+.chart-legend .legend-path.dashed::before {
     border-top-style: dashed;
+}
+
+.chart-legend .legend-path.text-color::before {
+    border-color: var(--text);
 }
 
 /* AM waveform: the signal is thin and gray, the levels and the envelope stand out. */
