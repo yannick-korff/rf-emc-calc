@@ -24,9 +24,9 @@ The following table gives an overview of the twenty-four calculators.
 | RC filter | Calculates the capacitor of an RC low-pass or high-pass for a corner frequency, with the nearest standard value from E6 to E96, or the corner of given R and C, with an optional load and the frequency response. |
 | LC filter design | Designs a Butterworth or Chebyshev low-pass, high-pass, band-pass or band-stop as an LC ladder that starts with a shunt or a series element, shows the order needed for an attenuation and the frequency response calculated from the element values. |
 | EMI line filter | Estimates the common-mode and differential-mode corners and attenuation of a mains filter with choke, X and Y capacitors, the leakage current, also with an open neutral, and the discharge resistor for one or two X capacitors. |
-| VSWR ↔ return loss | Calculates VSWR, return loss, reflection coefficient and mismatch loss from one of these values or from the complex load impedance. A Smith chart shows the VSWR circle and the load. |
-| L matching network | Calculates the series and shunt elements that match a load R + jX to the source, usually 50 Ω. A Smith chart shows the path of each solution from the load into the center. |
-| Attenuator pad | Calculates the resistors of a π or T attenuator for a given attenuation and impedance, and how much the nearest E24 or E96 values deviate. |
+| VSWR ↔ return loss | Calculates VSWR, return loss, reflection coefficient and mismatch loss from one of these values or from the complex load impedance, and the mismatch uncertainty with a second port. A Smith chart shows the VSWR circle and the load. |
+| L matching network | Calculates the series and shunt elements that match a load R + jX to the source, usually 50 Ω, with all two or four solutions and their Q. A Smith chart shows the path of each solution from the load into the center. |
+| Attenuator pad | Calculates the resistors of a π or T attenuator for a given attenuation between equal or different impedances, how much the nearest E24 or E96 values deviate and the power in each resistor. |
 | Field strength and transmit power | Calculates the field strength from the transmit power, the cable loss, the antenna gain and the distance. The reverse direction gives the power that is needed for a target field strength. |
 | Near field and far field | Shows the limit of the reactive near field (λ/2π, or 0.62·√(D³/λ) for large antennas), λ and 2D²/λ and where the far field of an antenna with the size D starts. A distance axis shows the three field regions. |
 | Free-space path loss | Calculates the loss between two antennas and the received power with the Friis equation. |
@@ -342,7 +342,15 @@ The reflection coefficient itself follows from the load impedance $`Z = R + jX`$
 \Gamma = \frac{Z - Z_0}{Z + Z_0}
 ```
 
-For a purely resistive load, the VSWR is simply the greater of the two resistances divided by the smaller one, so 25 Ω and 100 Ω on a 50 Ω line both give a VSWR of 2. A reactance always adds to the mismatch, so even 50 + j25 Ω on 50 Ω gives a VSWR of about 1.64.
+For a purely resistive load, the VSWR is simply the greater of the two resistances divided by the smaller one, so 25 Ω and 100 Ω on a 50 Ω line both give a VSWR of 2. For the same R, any reactance increases the mismatch: 50 + j25 Ω on 50 Ω gives a VSWR of 1.64.
+
+The mismatch loss and the delivered power assume a matched source and a lossless line. If the source, or another second port, is not matched, the wave reflected at the load is reflected again and adds with an unknown phase. The power at the load then lies within the mismatch uncertainty (Keysight, Fundamentals of RF and Microwave Power Measurements):
+
+```math
+20 \lg \left(1 - |\Gamma_1|\,|\Gamma_2|\right) \;\dots\; 20 \lg \left(1 + |\Gamma_1|\,|\Gamma_2|\right)
+```
+
+VSWR 1.5 and VSWR 2 give −0.60 dB to +0.56 dB. This is a common term in the uncertainty budget of an EMC measurement, for example between the receiver input and the antenna.
 
 ### L matching network
 
@@ -360,7 +368,9 @@ X = \pm \sqrt{R_L (Z_0 - R_L)} - X_L, \qquad
 B = \pm \frac{\sqrt{(Z_0 - R_L) / R_L}}{Z_0}
 ```
 
-A positive $`X`$ is an inductor and a negative $`X`$ a capacitor. For $`B`$, it is the other way round. The formulas follow Pozar, Microwave Engineering, chapter 5.1.
+A positive $`X`$ is an inductor and a negative $`X`$ a capacitor. For $`B`$, it is the other way round. The formulas follow Pozar, Microwave Engineering, chapter 5.1. If $`R_L = Z_0`$, the series element alone can cancel the reactance.
+
+Each match is exact only at the given frequency. The calculator shows the quality factor $`Q = |X| / R`$ of the node between the two elements. For a resistive load, it is $`Q = \sqrt{R_\mathrm{high} / R_\mathrm{low} - 1}`$ (Bowick, RF Circuit Design). The higher $`Q`$, the narrower the match. L and C are lossless.
 
 ### Attenuator pad
 
@@ -372,7 +382,17 @@ A resistive attenuator with three resistors lowers the signal by $`A`$ in dB and
 \mathrm{T}:\; R_s = Z_0 \frac{K - 1}{K + 1}, \quad R_p = Z_0 \frac{2K}{K^2 - 1}
 ```
 
-For 10 dB at 50 Ω, the π pad has 71.2 Ω in series and 96.2 Ω to ground on each side. With standard resistor values, the attenuation and the input impedance deviate a little, which the calculator shows.
+For 10 dB at 50 Ω, the π pad has 71.2 Ω in series and 96.2 Ω to ground on each side. With standard resistor values, the attenuation and the input impedance deviate a little, which the calculator shows. Tolerance and parasitics are not included.
+
+Between two different impedances $`Z_1`$ and $`Z_2`$, the resistors follow from the power ratio $`N = 10^{A/10}`$ (Reference Data for Radio Engineers):
+
+```math
+\mathrm{T}:\; R_p = \frac{2\sqrt{N Z_1 Z_2}}{N - 1}, \quad R_{s1} = Z_1 \frac{N + 1}{N - 1} - R_p
+\qquad\qquad
+\pi:\; R_s = \frac{N - 1}{2} \sqrt{\frac{Z_1 Z_2}{N}}, \quad \frac{1}{R_{p1}} = \frac{N + 1}{Z_1 (N - 1)} - \frac{1}{R_s}
+```
+
+$`R_{s2}`$ and $`R_{p2}`$ follow in the same way with $`Z_2`$. Such a pad needs at least the minimum loss $`20 \lg(\sqrt{r} + \sqrt{r - 1})`$ with $`r = Z_\mathrm{high} / Z_\mathrm{low}`$, for example 5.72 dB from 75 Ω to 50 Ω. With an input power, the calculator shows the power in each resistor. In a 10 dB π pad, the shunt resistor at the input takes about half of it.
 
 ### Trapezoid spectrum
 

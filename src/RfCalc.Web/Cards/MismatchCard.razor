@@ -1,8 +1,9 @@
 @implements IShareableCard
 
 <p class="hint">
-    VSWR, return loss and the reflection coefficient |Γ| describe the same mismatch.
-    One of them, or the load impedance, is enough to calculate the others.
+    VSWR, return loss and |Γ| describe the same mismatch. Enter one of them or the load impedance.
+    Only the load impedance gives the point in the Smith chart. Mismatch loss assumes a matched source.
+    With the VSWR of a second port, for example the source, the card shows the mismatch uncertainty.
 </p>
 
 <div class="input-row">
@@ -44,6 +45,13 @@
     <p class="hint">Z = R + jX. A positive X is inductive, a negative X is capacitive.</p>
 }
 
+<div class="input-row">
+    <label>
+        Second port VSWR
+        <input inputmode="decimal" placeholder="optional" @bind="secondPortText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+</div>
+
 <p class="message" role="status">@errorMessage</p>
 
 @if (errorMessage is null)
@@ -51,6 +59,11 @@
     <div class="result-groups">
         <ResultGroup Title="Mismatch" Rows="mismatchRows" />
         <ResultGroup Title="Power" Rows="powerRows" />
+
+        @if (uncertaintyRows.Count > 0)
+        {
+            <ResultGroup Title="Uncertainty" Rows="uncertaintyRows" />
+        }
     </div>
 
     @if (currentReflection is not null)
@@ -77,6 +90,9 @@
     private string loadReactanceText = "0";
     private string lineImpedanceText = "50";
 
+    // Empty, so no uncertainty is shown until the user enters the second port.
+    private string secondPortText = "";
+
     // ---------- Results ----------
 
     /// <summary>
@@ -92,6 +108,7 @@
 
     private List<ResultRow> mismatchRows = [];
     private List<ResultRow> powerRows = [];
+    private List<ResultRow> uncertaintyRows = [];
     private string? errorMessage;
 
     protected override void OnInitialized()
@@ -144,6 +161,29 @@
 
         currentReflection = reflection;
         ShowResults(reflection);
+
+        if (!string.IsNullOrWhiteSpace(secondPortText))
+        {
+            ShowUncertainty(reflection);
+        }
+    }
+
+    /// <summary>
+    /// The second port reflects the reflected wave again, so the power at the load varies with the unknown phase.
+    /// </summary>
+    private void ShowUncertainty(ReflectionCoefficient reflection)
+    {
+        if (!NumberFormatting.TryParse(secondPortText, out double secondVswr) || !ReflectionCoefficient.IsValidVswr(secondVswr))
+        {
+            ClearResults();
+            errorMessage = "The VSWR of the second port must be at least 1, or empty.";
+            return;
+        }
+
+        (double lowDb, double highDb) = ReflectionCoefficient.MismatchUncertaintyDb(reflection, ReflectionCoefficient.FromVswr(secondVswr));
+
+        uncertaintyRows.Add(ResultRow.InDecibel(highDb, "dB", "Highest", isHighlighted: true));
+        uncertaintyRows.Add(ResultRow.InDecibel(lowDb, "dB", "Lowest", isHighlighted: true));
     }
 
     /// <summary>
@@ -239,6 +279,7 @@
     {
         mismatchRows = [];
         powerRows = [];
+        uncertaintyRows = [];
         errorMessage = null;
         loadReflection = null;
     }
@@ -252,6 +293,7 @@
         ["loadResistance"] = loadResistanceText,
         ["loadReactance"] = loadReactanceText,
         ["lineImpedance"] = lineImpedanceText,
+        ["secondPort"] = secondPortText,
     };
 
     public void LoadInputs(ShareValues values)
@@ -261,6 +303,7 @@
         loadResistanceText = values.Get("loadResistance", loadResistanceText);
         loadReactanceText = values.Get("loadReactance", loadReactanceText);
         lineImpedanceText = values.Get("lineImpedance", lineImpedanceText);
+        secondPortText = values.Get("secondPort", secondPortText);
 
         Calculate();
         StateHasChanged();

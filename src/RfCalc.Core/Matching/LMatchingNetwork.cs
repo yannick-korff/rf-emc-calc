@@ -128,6 +128,26 @@ public static class LMatchingNetwork
     }
 
     /// <summary>
+    /// The quality factor Q of the node between the two elements, |X| / R of the impedance there.
+    /// It tells how narrow the match is: the higher Q, the faster the match is lost away from the frequency.
+    /// </summary>
+    /// <remarks>
+    /// For a resistive load, it is the known Q = √(R_high / R_low − 1) of an L network (Bowick, RF Circuit Design).
+    /// Each arrangement moves the load in its first step onto the circle that leads to the center,
+    /// R = Z₀ for a shunt at the load and G = 1/Z₀ for a series element at the load.
+    /// </remarks>
+    public static double NodeQualityFactor(LMatchingSolution solution, double loadResistanceOhm, double loadReactanceOhm)
+    {
+        var load = new Complex(loadResistanceOhm, loadReactanceOhm);
+
+        Complex node = solution.ShuntPosition == ShuntPosition.AtLoad
+            ? 1 / (1 / load + new Complex(0, solution.ShuntSusceptanceSiemens))
+            : load + new Complex(0, solution.SeriesReactanceOhm);
+
+        return Math.Abs(node.Imaginary) / node.Real;
+    }
+
+    /// <summary>
     /// The impedances seen from the source side while the two elements are added one after the
     /// other, starting at the load. Each element is added in small steps, so the path can be drawn
     /// in a Smith chart: a series element moves along a circle of constant resistance, a shunt

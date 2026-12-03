@@ -3,8 +3,9 @@
 @using System.Numerics
 
 <p class="hint">
-    Matches a load Z = R + jX to the source with one series and one shunt element.
+    Matches a load Z = R + jX to a real source resistance with one series and one shunt element.
     There are two or four solutions. The elements are listed from the source to the load.
+    Each match is exact only at the given frequency, and a higher Q makes it narrower. L and C are lossless.
 </p>
 
 <div class="input-row">
@@ -115,7 +116,7 @@
 
             foreach (LMatchingSolution solution in solutions)
             {
-                solutionRows.Add(DescribeSolution(solution, frequencyHz));
+                solutionRows.Add(DescribeSolution(solution, frequencyHz, loadResistanceOhm, loadReactanceOhm));
             }
 
             DrawPaths(solutions, loadResistanceOhm, loadReactanceOhm, sourceResistanceOhm);
@@ -134,7 +135,7 @@
     /// Lists the elements in the order from the source to the load, so they can be built as listed.
     /// An element that is not needed, because its value is 0, is left out.
     /// </summary>
-    private static List<ResultRow> DescribeSolution(LMatchingSolution solution, double frequencyHz)
+    private static List<ResultRow> DescribeSolution(LMatchingSolution solution, double frequencyHz, double loadResistanceOhm, double loadReactanceOhm)
     {
         LumpedElement? series = LumpedElement.ForSeriesReactance(solution.SeriesReactanceOhm, frequencyHz);
         LumpedElement? shunt = LumpedElement.ForShuntSusceptance(solution.ShuntSusceptanceSiemens, frequencyHz);
@@ -150,6 +151,12 @@
         {
             AddElement(rows, series, "Series");
             AddElement(rows, shunt, "Shunt");
+        }
+
+        // Only a network has a node between two elements.
+        if (rows.Count > 0)
+        {
+            rows.Add(ResultRow.Linear(LMatchingNetwork.NodeQualityFactor(solution, loadResistanceOhm, loadReactanceOhm), "", "Q"));
         }
 
         return rows;

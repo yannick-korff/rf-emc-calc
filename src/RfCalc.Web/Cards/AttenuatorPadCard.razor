@@ -1,8 +1,9 @@
 @implements IShareableCard
 
 <p class="hint">
-    Three resistors that lower the signal by a fixed amount and stay matched to Z₀ on both sides.
-    The standard values show how much the real pad deviates from the exact one.
+    A π or T pad of three resistors. It attenuates by a fixed amount and is matched to Z₁ at the input and Z₂ at the output.
+    Between different impedances, it needs at least the minimum loss. The second column rounds each resistor
+    to the nearest standard value and shows what that pad really does. Tolerance and parasitics are not included.
 </p>
 
 <div class="input-row">
@@ -11,8 +12,12 @@
         <input inputmode="decimal" @bind="attenuationText" @bind:event="oninput" @bind:after="Calculate" />
     </label>
     <label>
-        Impedance (Ω)
+        Input Z₁ (Ω)
         <input inputmode="decimal" list="impedance-presets" @bind="impedanceText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <label>
+        Output Z₂ (Ω)
+        <input inputmode="decimal" list="impedance-presets" placeholder="= Z₁" @bind="outputImpedanceText" @bind:event="oninput" @bind:after="Calculate" />
     </label>
 </div>
 
@@ -31,6 +36,10 @@
             <option value="@ESeries.E96">E96 (1 %)</option>
         </select>
     </label>
+    <label>
+        Input power (W)
+        <input inputmode="decimal" placeholder="optional" @bind="inputPowerText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
 </div>
 
 <pre class="schematic">@(topology == PadTopology.Pi ? PiSchematic : TeeSchematic)</pre>
@@ -42,6 +51,11 @@
     <div class="result-groups">
         <ResultGroup Title="Exact" Rows="exactRows" />
         <ResultGroup Title="@($"With {series} values")" Rows="standardRows" />
+
+        @if (powerRows.Count > 0)
+        {
+            <ResultGroup Title="Power (exact pad)" Rows="powerRows" />
+        }
     </div>
 }
 
@@ -49,21 +63,25 @@
     private const string PiSchematic =
         """
         in ──┬──[ Rs ]──┬── out
-            [Rp]       [Rp]
+           [Rp1]      [Rp2]
              ┴          ┴
         """;
 
     private const string TeeSchematic =
         """
-        in ──[ Rs ]──┬──[ Rs ]── out
-                    [Rp]
-                     ┴
+        in ──[ Rs1 ]──┬──[ Rs2 ]── out
+                     [Rp]
+                      ┴
         """;
 
     // ---------- Inputs ----------
 
     private string attenuationText = "10";
     private string impedanceText = "50";
+
+    // Empty, so the pad is symmetric until the user enters another output impedance.
+    private string outputImpedanceText = "";
+    private string inputPowerText = "";
     private PadTopology topology = PadTopology.Pi;
     private ESeries series = ESeries.E24;
 
@@ -71,6 +89,7 @@
 
     private List<ResultRow> exactRows = [];
     private List<ResultRow> standardRows = [];
+    private List<ResultRow> powerRows = [];
     private string? errorMessage;
 
     protected override void OnInitialized()
@@ -82,6 +101,7 @@
     {
         exactRows = [];
         standardRows = [];
+        powerRows = [];
         errorMessage = null;
 
         if (!NumberFormatting.TryParsePositive(attenuationText, out double attenuationDb))
@@ -90,54 +110,117 @@
             return;
         }
 
-        if (!InputReader.TryReadPositive(impedanceText, "impedance", out double impedanceOhm, out errorMessage))
+        if (!InputReader.TryReadPositive(impedanceText, "input impedance", out double inputImpedanceOhm, out errorMessage))
         {
             return;
         }
 
+        double outputImpedanceOhm = inputImpedanceOhm;
+
+        if (!string.IsNullOrWhiteSpace(outputImpedanceText)
+            && !InputReader.TryReadPositive(outputImpedanceText, "output impedance", out outputImpedanceOhm, out errorMessage))
+        {
+            return;
+        }
+
+        double? inputPowerWatt = null;
+
+        if (!string.IsNullOrWhiteSpace(inputPowerText))
+        {
+            if (!InputReader.TryReadPositive(inputPowerText, "input power", out double power, out errorMessage))
+            {
+                return;
+            }
+
+            inputPowerWatt = power;
+        }
+
         try
         {
-            PadResistors exact = AttenuatorPad.Design(topology, attenuationDb, impedanceOhm);
+            double minimumDb = AttenuatorPad.MinimumAttenuationDb(inputImpedanceOhm, outputImpedanceOhm);
+
+            if (attenuationDb <= minimumDb)
+            {
+                errorMessage = $"Between {NumberFormatting.FormatInput(inputImpedanceOhm)} Ω and {NumberFormatting.FormatInput(outputImpedanceOhm)} Ω, "
+                    + $"a pad needs more than the minimum loss of {NumberFormatting.Format(minimumDb, Scale.Logarithmic)} dB.";
+                return;
+            }
+
+            PadResistors exact = AttenuatorPad.Design(topology, attenuationDb, inputImpedanceOhm, outputImpedanceOhm);
             var standard = new PadResistors(
                 topology,
-                StandardValue.Nearest(exact.SeriesOhm, series),
-                StandardValue.Nearest(exact.ShuntOhm, series));
+                StandardValue.Nearest(exact.InputOhm, series),
+                StandardValue.Nearest(exact.MiddleOhm, series),
+                StandardValue.Nearest(exact.OutputOhm, series));
 
             AddResistorRows(exactRows, exact);
+
+            if (minimumDb > 0)
+            {
+                exactRows.Add(ResultRow.InDecibel(minimumDb, "dB", "Minimum loss"));
+            }
+
             AddResistorRows(standardRows, standard);
-            AddCheckRows(standard, impedanceOhm);
+            AddCheckRows(standard, inputImpedanceOhm, outputImpedanceOhm);
+
+            if (inputPowerWatt is double inputPower)
+            {
+                AddPowerRows(exact, inputPower, outputImpedanceOhm);
+            }
         }
         catch (ArgumentOutOfRangeException)
         {
             // Happens for extreme inputs like 1000 dB, where the resistors get infinite.
             exactRows = [];
             standardRows = [];
+            powerRows = [];
             errorMessage = "The inputs are outside the range that can be calculated.";
         }
     }
 
     /// <summary>
-    /// A π pad has one series and two shunt resistors, a T pad two series and one shunt resistor.
+    /// The resistors from the input to the output, named as in the schematic.
     /// </summary>
     private static void AddResistorRows(List<ResultRow> rows, PadResistors resistors)
     {
         bool isPi = resistors.Topology == PadTopology.Pi;
 
-        rows.Add(ResultRow.WithPrefix(resistors.SeriesOhm, "Ω", isPi ? "Rs" : "Rs (2×)"));
-        rows.Add(ResultRow.WithPrefix(resistors.ShuntOhm, "Ω", isPi ? "Rp (2×)" : "Rp"));
+        rows.Add(ResultRow.WithPrefix(resistors.InputOhm, "Ω", isPi ? "Rp1" : "Rs1"));
+        rows.Add(ResultRow.WithPrefix(resistors.MiddleOhm, "Ω", isPi ? "Rs" : "Rp"));
+        rows.Add(ResultRow.WithPrefix(resistors.OutputOhm, "Ω", isPi ? "Rp2" : "Rs2"));
     }
 
     /// <summary>
     /// With standard values, the pad is no longer exact. These rows show how far it is off.
     /// </summary>
-    private void AddCheckRows(PadResistors standard, double impedanceOhm)
+    private void AddCheckRows(PadResistors standard, double inputImpedanceOhm, double outputImpedanceOhm)
     {
-        double inputImpedance = AttenuatorPad.InputImpedanceOhm(standard, impedanceOhm);
-        double returnLoss = ReflectionCoefficient.FromLoadImpedance(inputImpedance, 0, impedanceOhm).ReturnLossDb;
+        double inputImpedance = AttenuatorPad.InputImpedanceOhm(standard, outputImpedanceOhm);
+        double returnLoss = ReflectionCoefficient.FromLoadImpedance(inputImpedance, 0, inputImpedanceOhm).ReturnLossDb;
 
-        standardRows.Add(ResultRow.InDecibel(AttenuatorPad.InsertionLossDb(standard, impedanceOhm), "dB", "Attenuation", isHighlighted: true));
+        standardRows.Add(ResultRow.InDecibel(AttenuatorPad.InsertionLossDb(standard, inputImpedanceOhm, outputImpedanceOhm), "dB", "Attenuation", isHighlighted: true));
         standardRows.Add(ResultRow.WithPrefix(inputImpedance, "Ω", "Input Z"));
         standardRows.Add(ResultRow.InDecibel(returnLoss, "dB", "Return loss"));
+
+        // A symmetric pad has the same impedance at the output, so the row only helps between different impedances.
+        if (inputImpedanceOhm != outputImpedanceOhm)
+        {
+            standardRows.Add(ResultRow.WithPrefix(AttenuatorPad.OutputImpedanceOhm(standard, inputImpedanceOhm), "Ω", "Output Z"));
+        }
+    }
+
+    /// <summary>
+    /// The resistors must be rated for these powers. The one at the input takes the most.
+    /// </summary>
+    private void AddPowerRows(PadResistors exact, double inputPowerWatt, double outputImpedanceOhm)
+    {
+        bool isPi = exact.Topology == PadTopology.Pi;
+        (double input, double middle, double output, double load) = AttenuatorPad.PowerWatt(exact, inputPowerWatt, outputImpedanceOhm);
+
+        powerRows.Add(ResultRow.WithPrefix(input, "W", isPi ? "Rp1" : "Rs1", isHighlighted: true));
+        powerRows.Add(ResultRow.WithPrefix(middle, "W", isPi ? "Rs" : "Rp"));
+        powerRows.Add(ResultRow.WithPrefix(output, "W", isPi ? "Rp2" : "Rs2"));
+        powerRows.Add(ResultRow.WithPrefix(load, "W", "To the load"));
     }
 
     // ---------- Sharing ----------
@@ -146,6 +229,8 @@
     {
         ["attenuation"] = attenuationText,
         ["impedance"] = impedanceText,
+        ["outputImpedance"] = outputImpedanceText,
+        ["inputPower"] = inputPowerText,
         ["topology"] = topology.ToString(),
         ["series"] = series.ToString(),
     };
@@ -154,6 +239,8 @@
     {
         attenuationText = values.Get("attenuation", attenuationText);
         impedanceText = values.Get("impedance", impedanceText);
+        outputImpedanceText = values.Get("outputImpedance", outputImpedanceText);
+        inputPowerText = values.Get("inputPower", inputPowerText);
         topology = values.GetEnum("topology", topology);
         series = values.GetEnum("series", series, [ESeries.E24, ESeries.E96]);
 

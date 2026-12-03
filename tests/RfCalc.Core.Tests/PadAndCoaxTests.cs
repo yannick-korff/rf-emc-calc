@@ -15,8 +15,69 @@ public class PadAndCoaxTests
     {
         PadResistors resistors = AttenuatorPad.Design(topology, attenuationDb, 50);
 
-        Assert.Equal(expectedSeries, resistors.SeriesOhm, 1e-2);
-        Assert.Equal(expectedShunt, resistors.ShuntOhm, 1e-2);
+        // A π pad has its shunt resistors at the ends, a T pad its series resistors.
+        double outer = topology == PadTopology.Pi ? expectedShunt : expectedSeries;
+        double middle = topology == PadTopology.Pi ? expectedSeries : expectedShunt;
+
+        Assert.Equal(outer, resistors.InputOhm, 1e-2);
+        Assert.Equal(middle, resistors.MiddleOhm, 1e-2);
+        Assert.Equal(outer, resistors.OutputOhm, 1e-2);
+    }
+
+    [Theory]
+    [InlineData(PadTopology.Pi)]
+    [InlineData(PadTopology.Tee)]
+    public void APadBetween75And50OhmIsMatchedOnBothSides(PadTopology topology)
+    {
+        PadResistors resistors = AttenuatorPad.Design(topology, 10, 75, 50);
+
+        Assert.Equal(75, AttenuatorPad.InputImpedanceOhm(resistors, 50), 1e-9);
+        Assert.Equal(50, AttenuatorPad.OutputImpedanceOhm(resistors, 75), 1e-9);
+        Assert.Equal(10, AttenuatorPad.InsertionLossDb(resistors, 75, 50), 1e-9);
+    }
+
+    [Fact]
+    public void TheTeePadFrom75To50OhmHasTheKnownResistors()
+    {
+        // 10 dB: N = 10, R_p = 2·√(10 · 75 · 50) / 9 = 43.03 Ω, R_s1 = 75 · 11/9 − R_p, R_s2 = 50 · 11/9 − R_p.
+        PadResistors resistors = AttenuatorPad.Design(PadTopology.Tee, 10, 75, 50);
+
+        Assert.Equal(48.63, resistors.InputOhm, 1e-2);
+        Assert.Equal(43.03, resistors.MiddleOhm, 1e-2);
+        Assert.Equal(18.08, resistors.OutputOhm, 1e-2);
+    }
+
+    [Fact]
+    public void TheMinimumLossFrom75To50OhmIs5Point72Decibel()
+    {
+        // r = 1.5: 20·lg(√1.5 + √0.5) = 5.72 dB. Below it, a resistor would have to be negative.
+        Assert.Equal(5.7195, AttenuatorPad.MinimumAttenuationDb(75, 50), 1e-4);
+        Assert.Equal(0, AttenuatorPad.MinimumAttenuationDb(50, 50), 1e-12);
+        Assert.Throws<ArgumentOutOfRangeException>(() => AttenuatorPad.Design(PadTopology.Pi, 5, 75, 50));
+    }
+
+    [Fact]
+    public void TheInputShuntOfATenDecibelPiPadTakesAboutHalfThePower()
+    {
+        // 1 W into a 10 dB π pad at 50 Ω: 0.1 W reaches the load, the rest heats the resistors.
+        PadResistors resistors = AttenuatorPad.Design(PadTopology.Pi, 10, 50);
+        (double input, double middle, double output, double load) = AttenuatorPad.PowerWatt(resistors, 1, 50);
+
+        Assert.Equal(0.1, load, 1e-9);
+        Assert.Equal(1, input + middle + output + load, 1e-12);
+        Assert.Equal(0.5195, input, 1e-3);
+        Assert.Equal(0.3286, middle, 1e-3);
+        Assert.Equal(0.0519, output, 1e-3);
+    }
+
+    [Fact]
+    public void RoundedResistorsChangeTheAttenuationAndTheInputImpedance()
+    {
+        // 10 dB π pad with E24 values: 100 Ω to ground and 68 Ω in series.
+        var rounded = new PadResistors(PadTopology.Pi, 100, 68, 100);
+
+        Assert.Equal(9.63, AttenuatorPad.InsertionLossDb(rounded, 50), 1e-2);
+        Assert.Equal(50.33, AttenuatorPad.InputImpedanceOhm(rounded, 50), 1e-2);
     }
 
     [Theory]

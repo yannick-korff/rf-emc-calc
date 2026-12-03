@@ -186,6 +186,45 @@ public class CardValueTests : BunitContext
         Assert.StartsWith("1 series L", card.Find(".result-group td.label").TextContent);
     }
 
+    [Fact]
+    public async Task TheVswrCardShowsTheUncertaintyWithASecondPort()
+    {
+        IRenderedComponent<MismatchCard> card = Render<MismatchCard>();
+        await LoadInputsAsync(card, new ShareValues { ["secondPort"] = "1.5" });
+
+        Assert.Equal("0.56 dB", RowValue(card, "Highest"));
+        Assert.Equal("-0.60 dB", RowValue(card, "Lowest"));
+    }
+
+    [Fact]
+    public async Task ThePadCardDesignsAPadFrom75To50Ohm()
+    {
+        IRenderedComponent<AttenuatorPadCard> card = Render<AttenuatorPadCard>();
+        await LoadInputsAsync(card, new ShareValues { ["topology"] = "Tee", ["impedance"] = "75", ["outputImpedance"] = "50", ["inputPower"] = "1" });
+
+        // The exact column comes first.
+        Assert.Equal("48.6335 Ω", RowValue(card, "Rs1", "Ω"));
+        Assert.Equal("5.72 dB", RowValue(card, "Minimum loss"));
+        Assert.Equal("100 mW", RowValue(card, "To the load"));
+    }
+
+    [Fact]
+    public async Task ThePadCardRejectsAnAttenuationBelowTheMinimumLoss()
+    {
+        IRenderedComponent<AttenuatorPadCard> card = Render<AttenuatorPadCard>();
+        await LoadInputsAsync(card, new ShareValues { ["attenuation"] = "3", ["impedance"] = "75", ["outputImpedance"] = "50" });
+
+        Assert.Contains("minimum loss of 5.72 dB", card.Find(".message").TextContent);
+    }
+
+    [Fact]
+    public void TheLMatchingCardShowsTheQOfEachSolution()
+    {
+        IRenderedComponent<LMatchingCard> card = Render<LMatchingCard>();
+
+        Assert.Equal(4, card.FindAll(".result-group td.label").Count(label => label.TextContent == "Q"));
+    }
+
     private static Task LoadInputsAsync<TCard>(IRenderedComponent<TCard> card, ShareValues values)
         where TCard : Microsoft.AspNetCore.Components.IComponent, IShareableCard
     {

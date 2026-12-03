@@ -41,6 +41,23 @@ public sealed class ReflectionCoefficient
     /// </summary>
     public double MismatchLossDb => -10 * Math.Log10(1 - ReflectedPowerFraction);
 
+    /// <summary>
+    /// The limits of the mismatch uncertainty between two ports, for example a source and a load:
+    /// 20·lg(1 − |Γ₁|·|Γ₂|) and 20·lg(1 + |Γ₁|·|Γ₂|).
+    /// </summary>
+    /// <remarks>
+    /// The wave reflected at the load is reflected again at the source and adds to the forward wave
+    /// with an unknown phase. So the power at the load lies between these limits around the value
+    /// with a matched source. Example: VSWR 1.5 and VSWR 2 give −0.60 dB to +0.56 dB
+    /// (Keysight, Fundamentals of RF and Microwave Power Measurements).
+    /// </remarks>
+    public static (double LowDb, double HighDb) MismatchUncertaintyDb(ReflectionCoefficient first, ReflectionCoefficient second)
+    {
+        double product = first.Magnitude * second.Magnitude;
+
+        return (Decibel.FromAmplitudeRatio(1 - product), Decibel.FromAmplitudeRatio(1 + product));
+    }
+
     public static bool IsValidMagnitude(double magnitude)
     {
         return double.IsFinite(magnitude) && magnitude >= 0 && magnitude <= 1;

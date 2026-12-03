@@ -17,106 +17,235 @@ public enum PadTopology
 }
 
 /// <summary>
-/// The resistors of an attenuator: the series resistor and the shunt resistor.
-/// A π pad has one series and two shunt resistors, a T pad two series and one shunt resistor.
+/// The three resistors of an attenuator from the input to the output.
+/// A π pad has a shunt, a series and a shunt resistor, a T pad a series, a shunt and a series resistor.
 /// </summary>
 public sealed class PadResistors
 {
-    public PadResistors(PadTopology topology, double seriesOhm, double shuntOhm)
+    public PadResistors(PadTopology topology, double inputOhm, double middleOhm, double outputOhm)
     {
         Topology = topology;
-        SeriesOhm = seriesOhm;
-        ShuntOhm = shuntOhm;
+        InputOhm = inputOhm;
+        MiddleOhm = middleOhm;
+        OutputOhm = outputOhm;
     }
 
     public PadTopology Topology { get; }
 
-    public double SeriesOhm { get; }
+    /// <summary>
+    /// The resistor at the input: the input shunt resistor of a π pad, the input series resistor of a T pad.
+    /// </summary>
+    public double InputOhm { get; }
 
-    public double ShuntOhm { get; }
+    /// <summary>
+    /// The resistor in the middle: the series resistor of a π pad, the shunt resistor of a T pad.
+    /// </summary>
+    public double MiddleOhm { get; }
+
+    /// <summary>
+    /// The resistor at the output: the output shunt resistor of a π pad, the output series resistor of a T pad.
+    /// </summary>
+    public double OutputOhm { get; }
 }
 
 /// <summary>
-/// Designs and checks a symmetric resistive attenuator (pad), which lowers a signal by a fixed
-/// amount and is matched on both sides to the impedance Z₀.
+/// Designs and checks a resistive attenuator (pad), which lowers a signal by a fixed amount and is
+/// matched to the impedance Z₁ at its input and Z₂ at its output.
 /// </summary>
 /// <remarks>
-/// A single series resistor would also attenuate, but the impedance would no longer be Z₀,
-/// so there would be reflections. Three resistors keep both sides matched.
-/// With the voltage ratio K = 10^(A / 20), the resistors are:
-/// π pad: series = Z₀ · (K² − 1) / (2K), shunt = Z₀ · (K + 1) / (K − 1).
-/// T pad: series = Z₀ · (K − 1) / (K + 1), shunt = Z₀ · 2K / (K² − 1).
+/// A single series resistor would also attenuate, but the impedance would no longer match,
+/// so there would be reflections. Three resistors keep both sides matched. With the power ratio
+/// N = 10^(A / 10), the resistors are (Reference Data for Radio Engineers, chapter on attenuators):
+///
+/// T pad: shunt R₃ = 2·√(N·Z₁·Z₂) / (N − 1), series R₁ = Z₁·(N + 1) / (N − 1) − R₃ and R₂ the same with Z₂.
+/// π pad: series R₃ = (N − 1) / 2 · √(Z₁·Z₂ / N), shunt R₁ = 1 / ((N + 1) / (Z₁·(N − 1)) − 1 / R₃) and R₂ the same with Z₂.
+///
+/// For Z₁ = Z₂, they become the symmetric pads of the usual tables. For Z₁ ≠ Z₂, a pad needs at least the
+/// attenuation of the minimum loss pad, 20·lg(√r + √(r − 1)) with r = Z_high / Z_low, for example 5.72 dB
+/// from 75 Ω to 50 Ω. Below it, one resistor would have to be negative.
 /// </remarks>
 public static class AttenuatorPad
 {
-    public static PadResistors Design(PadTopology topology, double attenuationDb, double impedanceOhm)
+    /// <summary>
+    /// The lowest attenuation that a pad between two different impedances can have.
+    /// It is 0 dB for equal impedances.
+    /// </summary>
+    public static double MinimumAttenuationDb(double inputImpedanceOhm, double outputImpedanceOhm)
+    {
+        Guard.Positive(inputImpedanceOhm);
+        Guard.Positive(outputImpedanceOhm);
+
+        double ratio = Math.Max(inputImpedanceOhm, outputImpedanceOhm) / Math.Min(inputImpedanceOhm, outputImpedanceOhm);
+        return Decibel.FromAmplitudeRatio(Math.Sqrt(ratio) + Math.Sqrt(ratio - 1));
+    }
+
+    public static PadResistors Design(PadTopology topology, double attenuationDb, double inputImpedanceOhm, double outputImpedanceOhm)
     {
         Guard.Positive(attenuationDb);
-        Guard.Positive(impedanceOhm);
+        Guard.Positive(inputImpedanceOhm);
+        Guard.Positive(outputImpedanceOhm);
 
-        double k = Decibel.ToAmplitudeRatio(attenuationDb);
+        double n = Decibel.ToPowerRatio(attenuationDb);
+        double z1 = inputImpedanceOhm;
+        double z2 = outputImpedanceOhm;
 
-        return topology == PadTopology.Pi
-            ? new PadResistors(topology, impedanceOhm * (k * k - 1) / (2 * k), impedanceOhm * (k + 1) / (k - 1))
-            : new PadResistors(topology, impedanceOhm * (k - 1) / (k + 1), impedanceOhm * 2 * k / (k * k - 1));
+        PadResistors resistors;
+
+        if (topology == PadTopology.Tee)
+        {
+            double shunt = 2 * Math.Sqrt(n * z1 * z2) / (n - 1);
+            resistors = new PadResistors(topology, z1 * (n + 1) / (n - 1) - shunt, shunt, z2 * (n + 1) / (n - 1) - shunt);
+        }
+        else
+        {
+            double series = (n - 1) / 2 * Math.Sqrt(z1 * z2 / n);
+            resistors = new PadResistors(topology, PiShunt(n, z1, series), series, PiShunt(n, z2, series));
+        }
+
+        // Below the minimum loss, one resistor gets negative. Exactly at it, the shunt resistor
+        // of a π pad gets infinite and the series resistor of a T pad zero, which is an L pad.
+        if (!IsBuildable(resistors))
+        {
+            throw new ArgumentOutOfRangeException(nameof(attenuationDb), attenuationDb,
+                "The attenuation is below the minimum loss for these impedances.");
+        }
+
+        return resistors;
     }
 
     /// <summary>
-    /// The input impedance of the pad when its output is terminated with Z₀.
-    /// For the exact resistors, it equals Z₀. For rounded resistors, it deviates a little.
+    /// The symmetric pad, matched to the same impedance on both sides.
     /// </summary>
-    public static double InputImpedanceOhm(PadResistors resistors, double impedanceOhm)
+    public static PadResistors Design(PadTopology topology, double attenuationDb, double impedanceOhm)
     {
-        Guard.Positive(impedanceOhm);
-
-        double series = resistors.SeriesOhm;
-        double shunt = resistors.ShuntOhm;
-
-        return resistors.Topology == PadTopology.Pi
-            ? Parallel(shunt, series + Parallel(shunt, impedanceOhm))
-            : series + Parallel(shunt, series + impedanceOhm);
+        return Design(topology, attenuationDb, impedanceOhm, impedanceOhm);
     }
 
     /// <summary>
-    /// The insertion loss in a Z₀ system: how much lower the voltage at the load is
-    /// with the pad than without it. For the exact resistors, it equals the designed attenuation.
+    /// The impedance at the input when the output is terminated with Z₂.
+    /// For the exact resistors, it equals Z₁. For rounded resistors, it deviates a little.
     /// </summary>
+    public static double InputImpedanceOhm(PadResistors resistors, double outputImpedanceOhm)
+    {
+        Guard.Positive(outputImpedanceOhm);
+
+        (double a, double b, double c, double d) = Chain(resistors);
+        return (a * outputImpedanceOhm + b) / (c * outputImpedanceOhm + d);
+    }
+
+    /// <summary>
+    /// The impedance at the output when the input is driven from Z₁.
+    /// </summary>
+    public static double OutputImpedanceOhm(PadResistors resistors, double inputImpedanceOhm)
+    {
+        Guard.Positive(inputImpedanceOhm);
+
+        (double a, double b, double c, double d) = Chain(resistors);
+        return (d * inputImpedanceOhm + b) / (c * inputImpedanceOhm + a);
+    }
+
+    /// <summary>
+    /// The insertion loss between a source with Z₁ and a load with Z₂: how much less power reaches
+    /// the load than the source could deliver. For the exact resistors, it equals the designed attenuation.
+    /// </summary>
+    public static double InsertionLossDb(PadResistors resistors, double inputImpedanceOhm, double outputImpedanceOhm)
+    {
+        Guard.Positive(inputImpedanceOhm);
+        Guard.Positive(outputImpedanceOhm);
+
+        (double a, double b, double c, double d) = Chain(resistors);
+        double z1 = inputImpedanceOhm;
+        double z2 = outputImpedanceOhm;
+
+        // Source voltage divided by load voltage, then the transducer loss |Vs / VL|² · Z₂ / (4 · Z₁).
+        double voltageRatio = a + b / z2 + c * z1 + d * z1 / z2;
+        return Decibel.FromPowerRatio(voltageRatio * voltageRatio * z2 / (4 * z1));
+    }
+
     public static double InsertionLossDb(PadResistors resistors, double impedanceOhm)
     {
-        double inputImpedance = InputImpedanceOhm(resistors, impedanceOhm);
-
-        // A source with the EMF 1 V and the impedance Z₀. Without the pad, the load gets 0.5 V.
-        double inputVoltage = inputImpedance / (impedanceOhm + inputImpedance);
-        double outputVoltage = inputVoltage * VoltageTransfer(resistors, impedanceOhm);
-
-        return Decibel.FromAmplitudeRatio(0.5 / outputVoltage);
+        return InsertionLossDb(resistors, impedanceOhm, impedanceOhm);
     }
 
     /// <summary>
-    /// The ratio of the output voltage to the input voltage with Z₀ at the output.
+    /// The power in each resistor from the input to the output, when the input power goes into the pad
+    /// and the output is terminated with Z₂. The rest of the power reaches the load.
     /// </summary>
-    private static double VoltageTransfer(PadResistors resistors, double impedanceOhm)
+    public static (double Input, double Middle, double Output, double Load) PowerWatt(
+        PadResistors resistors, double inputPowerWatt, double outputImpedanceOhm)
     {
-        double series = resistors.SeriesOhm;
-        double shunt = resistors.ShuntOhm;
+        Guard.Positive(inputPowerWatt);
+
+        double inputImpedance = InputImpedanceOhm(resistors, outputImpedanceOhm);
+        double voltage = Math.Sqrt(inputPowerWatt * inputImpedance);
+        double current = voltage / inputImpedance;
+
+        // The resistors are walked from the input to the output. A shunt resistor takes part of the current,
+        // a series resistor takes part of the voltage.
+        double inputPower;
+        double middlePower;
+        double outputPower;
 
         if (resistors.Topology == PadTopology.Pi)
         {
-            // The input shunt resistor does not matter here, because the input voltage is set.
-            double outputSide = Parallel(shunt, impedanceOhm);
-            return outputSide / (series + outputSide);
+            inputPower = voltage * voltage / resistors.InputOhm;
+            current -= voltage / resistors.InputOhm;
+            middlePower = current * current * resistors.MiddleOhm;
+            voltage -= current * resistors.MiddleOhm;
+            outputPower = voltage * voltage / resistors.OutputOhm;
+        }
+        else
+        {
+            inputPower = current * current * resistors.InputOhm;
+            voltage -= current * resistors.InputOhm;
+            middlePower = voltage * voltage / resistors.MiddleOhm;
+            current -= voltage / resistors.MiddleOhm;
+            outputPower = current * current * resistors.OutputOhm;
         }
 
-        // T pad: first divider from the input to the middle, then from the middle to the load.
-        double middle = Parallel(shunt, series + impedanceOhm);
-        double toMiddle = middle / (series + middle);
-        double toLoad = impedanceOhm / (series + impedanceOhm);
-
-        return toMiddle * toLoad;
+        double loadPower = inputPowerWatt - inputPower - middlePower - outputPower;
+        return (inputPower, middlePower, outputPower, loadPower);
     }
 
-    private static double Parallel(double first, double second)
+    private static double PiShunt(double n, double impedanceOhm, double seriesOhm)
     {
-        return first * second / (first + second);
+        return 1 / ((n + 1) / (impedanceOhm * (n - 1)) - 1 / seriesOhm);
+    }
+
+    private static bool IsBuildable(PadResistors resistors)
+    {
+        return IsResistor(resistors.InputOhm) && IsResistor(resistors.MiddleOhm) && IsResistor(resistors.OutputOhm);
+
+        static bool IsResistor(double ohm) => double.IsFinite(ohm) && ohm > 0;
+    }
+
+    /// <summary>
+    /// The ABCD matrix of the pad: a series resistor is [1, R; 0, 1], a shunt resistor [1, 0; 1/R, 1].
+    /// </summary>
+    private static (double A, double B, double C, double D) Chain(PadResistors resistors)
+    {
+        bool isPi = resistors.Topology == PadTopology.Pi;
+        (double a, double b, double c, double d) = (1, 0, 0, 1);
+
+        foreach ((double ohm, bool isShunt) in new[]
+        {
+            (resistors.InputOhm, isPi),
+            (resistors.MiddleOhm, !isPi),
+            (resistors.OutputOhm, isPi),
+        })
+        {
+            if (isShunt)
+            {
+                // [a, b; c, d] · [1, 0; 1/R, 1]
+                (a, c) = (a + b / ohm, c + d / ohm);
+            }
+            else
+            {
+                // [a, b; c, d] · [1, R; 0, 1]
+                (b, d) = (a * ohm + b, c * ohm + d);
+            }
+        }
+
+        return (a, b, c, d);
     }
 }
