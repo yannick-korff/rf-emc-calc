@@ -77,20 +77,22 @@ public class LMatchingNetworkTests
     }
 
     [Theory]
-    [InlineData(50.0000001)]
-    [InlineData(49.9999999)]
-    public void ALoadThatOnlyDiffersByRoundingGetsNoHugeShuntElement(double resistance)
+    [InlineData(50.0000001, 30, 2)]
+    [InlineData(49.9999999, 30, 2)]
+    [InlineData(50.0000001, 0, 1)]   // matched, no elements
+    [InlineData(49.9999999, 0, 1)]
+    public void ALoadThatOnlyDiffersByRoundingGetsNoHugeShuntElement(double resistance, double reactance, int expectedCount)
     {
         // B would be about 3e-11 S, which is an inductor of 47.7 H at 100 MHz. On both sides of 50 Ω,
-        // the series element alone is found, plus the regular solution with a real shunt element.
-        IReadOnlyList<LMatchingSolution> solutions = LMatchingNetwork.Design(resistance, 30, 50);
+        // the series element alone is found, and with a reactance the regular solution with a real shunt element.
+        IReadOnlyList<LMatchingSolution> solutions = LMatchingNetwork.Design(resistance, reactance, 50);
 
-        Assert.Equal(2, solutions.Count);
+        Assert.Equal(expectedCount, solutions.Count);
 
         foreach (LMatchingSolution solution in solutions)
         {
             Assert.True(solution.ShuntSusceptanceSiemens == 0 || Math.Abs(solution.ShuntSusceptanceSiemens * 50) > 1e-3);
-            Assert.Equal(50, LMatchingNetwork.InputImpedance(solution, resistance, 30).Real, 1e-5);
+            Assert.Equal(50, LMatchingNetwork.InputImpedance(solution, resistance, reactance).Real, 1e-5);
         }
     }
 

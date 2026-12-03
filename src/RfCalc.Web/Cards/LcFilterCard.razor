@@ -292,7 +292,7 @@
 
         double neededHz = UnitOption.ToSi(neededFrequency, neededFrequencyUnit, UnitOption.Frequency);
 
-        // An extreme value like 1e308 GHz is infinite in Hz. It only gives a warning, the design stays.
+        // An extreme value like 1e308 GHz is infinite in Hz. It only gives a warning, and the design stays.
         if (!double.IsFinite(neededHz))
         {
             warningMessage = "The frequency for the needed attenuation is outside the range that can be calculated.";

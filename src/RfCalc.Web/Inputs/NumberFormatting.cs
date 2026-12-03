@@ -70,7 +70,7 @@ public static class NumberFormatting
             return value.ToString("0.00", Invariant);
         }
 
-        // Rounded first, so 999999.7 becomes 1E+6 in scientific notation and not "1E+06" from G6.
+        // Rounded first, so 999999.7 is shown as "1.000E+6" in scientific notation and not as "1E+06" from G6.
         value = RoundToSignificantDigits(value);
 
         double magnitude = Math.Abs(value);
@@ -130,6 +130,9 @@ public static class NumberFormatting
             (string text, string unit) = FormatWithPrefix(value, baseUnit);
             return $"{text} {unit}";
         }
+
+        // Rounded first, so 0.99996 V is labeled 1 V and not 1000 mV.
+        value = double.Parse(value.ToString("G4", Invariant), Invariant);
 
         (double factor, string prefix) = ChoosePrefix(value);
         return $"{(value / factor).ToString("G4", Invariant)} {prefix}{baseUnit}";

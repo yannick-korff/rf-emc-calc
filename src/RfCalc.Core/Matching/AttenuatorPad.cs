@@ -60,7 +60,7 @@ public sealed class PadResistors
 /// T pad: shunt R₃ = 2·√(N·Z₁·Z₂) / (N − 1), series R₁ = Z₁·(N + 1) / (N − 1) − R₃ and R₂ the same with Z₂.
 /// π pad: series R₃ = (N − 1) / 2 · √(Z₁·Z₂ / N), shunt R₁ = 1 / ((N + 1) / (Z₁·(N − 1)) − 1 / R₃) and R₂ the same with Z₂.
 ///
-/// For Z₁ = Z₂, they become the symmetric pads of the usual tables. For Z₁ ≠ Z₂, a pad needs at least the
+/// For Z₁ = Z₂, they become the symmetric pads of the usual tables. For Z₁ ≠ Z₂, a pad needs more than the
 /// attenuation of the minimum loss pad, 20·lg(√r + √(r − 1)) with r = Z_high / Z_low, for example 5.72 dB
 /// from 75 Ω to 50 Ω. Below it, one resistor would have to be negative.
 /// </remarks>

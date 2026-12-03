@@ -119,11 +119,23 @@
         IEnumerable<double> levels = bars.SelectMany(bar => new[] { bar.FromDb, bar.ToDb }).Append(0);
         double highest = levels.Max();
         double lowest = levels.Min();
-        double step = highest - lowest > 60 ? 20 : 10;
+        // Steps of 10, 20, 50, 100, 200, 500 and so on, the first that keeps the grid readable.
+        double[] mantissas = [1, 2, 5];
+        double decade = 10;
+        int mantissaIndex = highest - lowest > 60 ? 1 : 0;
+        double step = mantissas[mantissaIndex] * decade;
 
         while ((highest - lowest) / step > MaximumGridLines)
         {
-            step *= 10;
+            mantissaIndex++;
+
+            if (mantissaIndex == mantissas.Length)
+            {
+                mantissaIndex = 0;
+                decade *= 10;
+            }
+
+            step = mantissas[mantissaIndex] * decade;
         }
 
         topDb = Math.Ceiling((highest + 1) / step) * step;

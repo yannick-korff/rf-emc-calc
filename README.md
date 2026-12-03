@@ -171,7 +171,7 @@ Several equal capacitors in parallel act like one with $`n \cdot C`$, $`\mathrm{
 
 An RC low-pass or high-pass of the first order has the corner $`f_c = 1/(2\pi R C)`$ and an attenuation of $`10 \lg(1 + \Omega^2)`$, with $`\Omega = f / f_c`$ for a low-pass and $`\Omega = f_c / f`$ for a high-pass. A frequency alone does not fix R and C, because only their product counts. So R is chosen, and $`C = 1/(2\pi f_c R)`$ follows. The nearest standard value shifts the corner by up to 22 % with E6, 12 % with E12, 7.4 % with E24 and 1.5 % with E96, and the calculator shows the shifted corner.
 
-For the low-pass, R includes the source resistance. The high-pass assumes a source with 0 Ω, because there the source resistance would be in series with C. An optional load $`R_L`$ is in parallel to the output. Then $`R \parallel R_L`$ sets the corner, and the low-pass loses $`20 \lg((R + R_L)/R_L)`$ in the passband. For example, 1 kΩ with a 10 kΩ load moves the corner up by 10 % and loses 0.83 dB.
+For the low-pass, R includes the source resistance. The high-pass assumes a source with 0 Ω. Its output is taken across R alone, so a source resistance $`R_s`$ would move the corner to $`1/(2\pi (R + R_s) C)`$ and add a passband loss of $`20 \lg((R + R_s)/R)`$. An optional load $`R_L`$ is in parallel to the output. Then $`R \parallel R_L`$ sets the corner, and the low-pass loses $`20 \lg((R + R_L)/R_L)`$ in the passband. For example, 1 kΩ with a 10 kΩ load moves the corner up by 10 % and loses 0.83 dB.
 
 ### LC filter design
 
@@ -356,7 +356,7 @@ The mismatch loss and the delivered power assume a matched source and a lossless
 -20 \lg \left(1 + |\Gamma_1|\,|\Gamma_2|\right) \;\dots\; -20 \lg \left(1 - |\Gamma_1|\,|\Gamma_2|\right)
 ```
 
-VSWR 1.5 and VSWR 2 give −0.56 dB to +0.60 dB. Application notes on power measurement often write $`20 \lg(1 \pm |\Gamma_1|\,|\Gamma_2|)`$. That is the error of the reading against the true power, which swaps the two limits. This is a common term in the uncertainty budget of an EMC measurement, for example between the receiver input and the antenna.
+VSWR 1.5 and VSWR 2 give −0.56 dB to +0.60 dB. Application notes on power measurement often write $`20 \lg(1 \pm |\Gamma_1|\,|\Gamma_2|)`$. That is the range of $`|1 - \Gamma_1 \Gamma_2|^2`$ itself, which is in the denominator of the power, so its limits are the other way round. This is a common term in the uncertainty budget of an EMC measurement, for example between the receiver input and the antenna.
 
 ### L matching network
 

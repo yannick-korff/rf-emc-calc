@@ -116,10 +116,11 @@
             receivedRows.Add(ResultRow.InDecibel(receivedPowerDbm, "dBm"));
             receivedRows.Add(ResultRow.WithPrefix(LevelConverter.ToWatts(receivedPowerDbm, LevelUnit.DecibelMilliwatt), "W"));
 
+            // With an invalid size, the check still runs for a small antenna, and the note says so.
+            string? regionWarning = FieldRegionWarning.For(inputs.DistanceMeter, inputs.FrequencyHz, inputs.AntennaSizeMeter);
             warningMessage = isAntennaSizeInvalid
-                ? "The antenna size must be a number greater than zero. The far-field check takes small antennas."
-                : null;
-            warningMessage ??= FieldRegionWarning.For(inputs.DistanceMeter, inputs.FrequencyHz, inputs.AntennaSizeMeter);
+                ? $"The antenna size must be a number greater than zero, so the far-field check takes a small antenna. {regionWarning}".TrimEnd()
+                : regionWarning;
         }
         catch (ArgumentOutOfRangeException)
         {
@@ -157,8 +158,8 @@
             return null;
         }
 
-        // The antenna size is only for the far-field check. An invalid one gives a warning in
-        // the same way as in the field strength calculator, and the path loss is still shown.
+        // The antenna size is only for the far-field check. An invalid one only gives a note,
+        // and the path loss is still shown.
         double? antennaSizeMeter = null;
 
         if (!string.IsNullOrWhiteSpace(antennaSizeText))

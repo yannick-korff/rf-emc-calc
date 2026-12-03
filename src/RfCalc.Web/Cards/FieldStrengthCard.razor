@@ -193,9 +193,11 @@
             CheckFieldRegion(distanceMeter);
 
             // For the required power, the doubled field is the optimistic case, not the safe one.
-            if (warningMessage is null && direction == Direction.FieldToPower && IsOverGroundPlane)
+            // The note is added to a field-region warning, so neither of them is hidden.
+            if (direction == Direction.FieldToPower && IsOverGroundPlane)
             {
-                warningMessage = "Over a ground plane, this is the lowest power that can give the target field. Free space is the safer estimate.";
+                const string GroundPlaneNote = "Over a ground plane, this is the lowest power that can give the target field. Free space is the safer estimate.";
+                warningMessage = warningMessage is null ? GroundPlaneNote : $"{warningMessage} {GroundPlaneNote}";
             }
         }
         catch (ArgumentOutOfRangeException)

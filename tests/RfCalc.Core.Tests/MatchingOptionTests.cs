@@ -51,13 +51,15 @@ public class MatchingOptionTests
         Assert.Equal(1.780, LMatchingNetwork.NodeQualityFactor(solutions[2], 12, -30), 1e-3);
     }
 
-    [Fact]
-    public void ASingleElementShowsTheQOfTheLoad()
+    [Theory]
+    [InlineData(10, -20, 2)]
+    [InlineData(5, -15, 3)]    // here the formula for X leaves a rounding residue of about 3e-14 Ω
+    public void ASingleElementShowsTheQOfTheLoad(double resistance, double reactance, double expectedQ)
     {
-        // 10 − j20 Ω on 50 Ω is matched by a shunt inductor alone. Its bandwidth is set by the load with Q = 2.
-        LMatchingSolution solution = Assert.Single(LMatchingNetwork.Design(10, -20, 50), solution => solution.SeriesReactanceOhm == 0 || Math.Abs(solution.SeriesReactanceOhm) < 1e-9);
+        // These loads have G = 1/50 S, so a shunt inductor alone matches them. The bandwidth is set by the load.
+        LMatchingSolution solution = Assert.Single(LMatchingNetwork.Design(resistance, reactance, 50), solution => solution.SeriesReactanceOhm == 0);
 
-        Assert.Equal(2, LMatchingNetwork.NodeQualityFactor(solution, 10, -20), 1e-6);
+        Assert.Equal(expectedQ, LMatchingNetwork.NodeQualityFactor(solution, resistance, reactance), 1e-6);
     }
 
     [Fact]

@@ -75,6 +75,13 @@ public static class LMatchingNetwork
 
         Guard.Positive(sourceResistanceOhm);
 
+        // A load resistance that is only off by rounding from Z₀ is taken as Z₀. Otherwise, the tiny
+        // difference would give a shunt element of henries, above and below Z₀ alike.
+        if (IsCloseToSource(loadResistanceOhm, sourceResistanceOhm))
+        {
+            loadResistanceOhm = sourceResistanceOhm;
+        }
+
         var solutions = new List<LMatchingSolution>();
 
         // At least one of the two arrangements is always possible.
@@ -90,7 +97,27 @@ public static class LMatchingNetwork
             solutions.AddRange(DesignWithShuntAtSource(loadResistanceOhm, loadReactanceOhm, sourceResistanceOhm));
         }
 
-        return WithoutDuplicates(solutions, sourceResistanceOhm);
+        return WithoutDuplicates(WithoutRoundingResidue(solutions, sourceResistanceOhm), sourceResistanceOhm);
+    }
+
+    /// <summary>
+    /// An element that is a billionth of Z₀ or less is a rounding residue of a solution with only one element.
+    /// It is set to exactly 0, so the card does not list it and the solution counts as one element.
+    /// </summary>
+    private static List<LMatchingSolution> WithoutRoundingResidue(List<LMatchingSolution> solutions, double source)
+    {
+        const double Tolerance = 1e-9;
+        var cleaned = new List<LMatchingSolution>();
+
+        foreach (LMatchingSolution solution in solutions)
+        {
+            double series = Math.Abs(solution.SeriesReactanceOhm) < Tolerance * source ? 0 : solution.SeriesReactanceOhm;
+            double shunt = Math.Abs(solution.ShuntSusceptanceSiemens) * source < Tolerance ? 0 : solution.ShuntSusceptanceSiemens;
+
+            cleaned.Add(new LMatchingSolution(solution.ShuntPosition, series, shunt));
+        }
+
+        return cleaned;
     }
 
     /// <summary>
@@ -228,11 +255,10 @@ public static class LMatchingNetwork
         {
             double susceptance = (reactance + sign * root) / magnitudeSquared;
 
-            // B = 0 happens if R already matches. Then the formula for X divides 0 by 0, and the series
-            // element alone has to cancel the reactance. A B of a millionth of 1/Z₀ with R that close to Z₀
-            // is treated the same, so a load that is only off by rounding does not get a shunt element of henries.
-            // A very large load also has a tiny B, but there it is needed, so R must be close to Z₀ as well.
-            if (Math.Abs(susceptance * source) < 1e-6 && IsCloseToSource(resistance, source))
+            // B = 0 happens if R matches, which Design ensures for an R that is only off by rounding.
+            // Then the formula for X divides 0 by 0, and the series element alone has to cancel the reactance.
+            // A very large load also has a tiny B, but there it is needed, so R must equal Z₀ as well.
+            if (Math.Abs(susceptance * source) < 1e-6 && resistance == source)
             {
                 solutions.Add(new LMatchingSolution(ShuntPosition.AtLoad, -reactance, 0));
                 continue;
@@ -256,14 +282,6 @@ public static class LMatchingNetwork
         double shuntRoot = Math.Sqrt((source - resistance) / resistance) / source;
 
         var solutions = new List<LMatchingSolution>();
-
-        // If R is only off by rounding from Z₀, the roots are tiny and would give a shunt element of henries.
-        // The series element alone cancels the reactance then, as in the other arrangement.
-        if (IsCloseToSource(resistance, source))
-        {
-            solutions.Add(new LMatchingSolution(ShuntPosition.AtSource, -reactance, 0));
-            return solutions;
-        }
 
         foreach (double sign in new[] { 1.0, -1.0 })
         {

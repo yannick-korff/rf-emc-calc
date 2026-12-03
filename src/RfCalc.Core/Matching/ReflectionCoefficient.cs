@@ -51,8 +51,8 @@ public sealed class ReflectionCoefficient
     /// Microwave Engineering, chapter 2), so the power lies between 1 / (1 + p)² and 1 / (1 − p)².
     /// Example: VSWR 1.5 and VSWR 2 give −0.56 dB to +0.60 dB.
     ///
-    /// Application notes on power measurement often write 20·lg(1 ± p). That is the error of the reading
-    /// against the true power, which is the reciprocal and swaps the two limits.
+    /// Application notes on power measurement often write 20·lg(1 ± p). That is the range of |1 − Γ₁·Γ₂|²
+    /// itself, which is in the denominator of the power, so its limits are the other way round.
     /// </remarks>
     public static (double LowDb, double HighDb) MismatchUncertaintyDb(ReflectionCoefficient first, ReflectionCoefficient second)
     {

@@ -241,7 +241,7 @@
                 DecouplingNetwork.RangesBelow(capacitors, target, Math.Pow(10, lowestDecade), Math.Pow(10, highestDecade));
 
             // With several ranges, each pair gets its number. An edge at the end of the chart is not a real
-            // crossing, the range may go on beyond it.
+            // crossing, because the range may go on beyond it.
             for (int index = 0; index < ranges.Count; index++)
             {
                 DecouplingNetwork.Range range = ranges[index];

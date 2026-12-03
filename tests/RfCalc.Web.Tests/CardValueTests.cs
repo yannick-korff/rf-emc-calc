@@ -622,6 +622,44 @@ public class CardValueTests : BunitContext
         Assert.Equal("B", card.Find("select").GetAttribute("value"));
     }
 
+    [Fact]
+    public async Task ThePathLossCardStillChecksTheFieldRegionWithAnInvalidSize()
+    {
+        // 100 MHz at 1 m is below λ. With an invalid size, the check takes a small antenna and still warns.
+        IRenderedComponent<PathLossCard> card = Render<PathLossCard>();
+        await LoadInputsAsync(card, new ShareValues { ["frequency"] = "100", ["frequencyUnit"] = "MHz", ["distance"] = "1", ["antennaSize"] = "abc" });
+
+        string message = card.Find(".message").TextContent;
+        Assert.Contains("small antenna", message);
+        Assert.Contains("below λ", message);
+    }
+
+    [Fact]
+    public async Task TheFieldStrengthCardShowsTheGroundPlaneNoteTogetherWithTheRegionWarning()
+    {
+        // 80 MHz at 3 m is below λ, and the ground plane makes the required power optimistic. Both are shown.
+        IRenderedComponent<FieldStrengthCard> card = Render<FieldStrengthCard>();
+        await LoadInputsAsync(card, new ShareValues
+        {
+            ["direction"] = "FieldToPower", ["field"] = "10", ["propagation"] = "GroundPlane", ["frequency"] = "80",
+        });
+
+        string message = card.Find(".message").TextContent;
+        Assert.Contains("below λ", message);
+        Assert.Contains("lowest power", message);
+    }
+
+    [Fact]
+    public async Task TheWaterfallKeepsAReadableGridForALargeBudget()
+    {
+        // A reading of 250 dBµV gives a budget from 0 to about 280 dB, which needs a step of 50 dB, not 200 dB.
+        IRenderedComponent<ReceiverCard> card = Render<ReceiverCard>();
+        await LoadInputsAsync(card, new ShareValues { ["reading"] = "250", ["readingUnit"] = "dBµV" });
+
+        int gridLines = card.FindAll("svg line.grid").Count;
+        Assert.InRange(gridLines, 5, 14);
+    }
+
     private static Task LoadInputsAsync<TCard>(IRenderedComponent<TCard> card, ShareValues values)
         where TCard : Microsoft.AspNetCore.Components.IComponent, IShareableCard
     {
