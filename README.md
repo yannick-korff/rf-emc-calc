@@ -350,13 +350,13 @@ The reflection coefficient itself follows from the load impedance $`Z = R + jX`$
 
 For a purely resistive load, the VSWR is simply the greater of the two resistances divided by the smaller one, so 25 Ω and 100 Ω on a 50 Ω line both give a VSWR of 2. For the same R, any reactance increases the mismatch: 50 + j25 Ω on 50 Ω gives a VSWR of 1.64.
 
-The mismatch loss and the delivered power assume a matched source and a lossless line. If the source, or another second port, is not matched, the wave reflected at the load is reflected again and adds with an unknown phase. The power at the load then lies within the mismatch uncertainty (Keysight, Fundamentals of RF and Microwave Power Measurements):
+The mismatch loss and the delivered power assume a matched source and a lossless line. If the source, or another second port, is not matched, the wave reflected at the load is reflected again and adds with an unknown phase. The wave at the load is the forward wave divided by $`1 - \Gamma_1 \Gamma_2`$ (Pozar, Microwave Engineering), so the power at the load lies within the mismatch uncertainty, relative to the power with a matched source:
 
 ```math
-20 \lg \left(1 - |\Gamma_1|\,|\Gamma_2|\right) \;\dots\; 20 \lg \left(1 + |\Gamma_1|\,|\Gamma_2|\right)
+-20 \lg \left(1 + |\Gamma_1|\,|\Gamma_2|\right) \;\dots\; -20 \lg \left(1 - |\Gamma_1|\,|\Gamma_2|\right)
 ```
 
-VSWR 1.5 and VSWR 2 give −0.60 dB to +0.56 dB. This is a common term in the uncertainty budget of an EMC measurement, for example between the receiver input and the antenna.
+VSWR 1.5 and VSWR 2 give −0.56 dB to +0.60 dB. Application notes on power measurement often write $`20 \lg(1 \pm |\Gamma_1|\,|\Gamma_2|)`$. That is the error of the reading against the true power, which swaps the two limits. This is a common term in the uncertainty budget of an EMC measurement, for example between the receiver input and the antenna.
 
 ### L matching network
 
@@ -367,7 +367,7 @@ B = \frac{X_L \pm \sqrt{R_L / Z_0}\,\sqrt{R_L^2 + X_L^2 - Z_0 R_L}}{R_L^2 + X_L^
 X = \frac{1}{B} + \frac{X_L Z_0}{R_L} - \frac{Z_0}{B R_L}
 ```
 
-The series element can sit at the load and the shunt element across the source if $`R_L \le Z_0`$. If both conditions hold, there are four solutions:
+The series element can sit at the load and the shunt element across the source if $`R_L \le Z_0`$. If both conditions hold, there are four solutions, except at the limits, where two of them are the same:
 
 ```math
 X = \pm \sqrt{R_L (Z_0 - R_L)} - X_L, \qquad
@@ -376,7 +376,7 @@ B = \pm \frac{\sqrt{(Z_0 - R_L) / R_L}}{Z_0}
 
 A positive $`X`$ is an inductor and a negative $`X`$ a capacitor. For $`B`$, it is the other way round. The formulas follow Pozar, Microwave Engineering, chapter 5.1. If $`R_L = Z_0`$, the series element alone can cancel the reactance.
 
-Each match is exact only at the given frequency. The calculator shows the quality factor $`Q = |X| / R`$ of the node between the two elements. For a resistive load, it is $`Q = \sqrt{R_\mathrm{high} / R_\mathrm{low} - 1}`$ (Bowick, RF Circuit Design). The higher $`Q`$, the narrower the match. L and C are lossless.
+Each match is exact only at the given frequency. The calculator shows the quality factor $`Q = |X_n| / R_n`$, where $`Z_n = R_n + jX_n`$ is the impedance at the node between the two elements. A solution with only one element has no such node, so the Q of the load is shown. For a resistive load, it is $`Q = \sqrt{R_\mathrm{high} / R_\mathrm{low} - 1}`$ (Bowick, RF Circuit Design). The higher $`Q`$, the narrower the match. L and C are lossless.
 
 ### Attenuator pad
 
@@ -398,7 +398,7 @@ Between two different impedances $`Z_1`$ and $`Z_2`$, the resistors follow from 
 \pi:\; R_s = \frac{N - 1}{2} \sqrt{\frac{Z_1 Z_2}{N}}, \quad \frac{1}{R_{p1}} = \frac{N + 1}{Z_1 (N - 1)} - \frac{1}{R_s}
 ```
 
-$`R_{s2}`$ and $`R_{p2}`$ follow in the same way with $`Z_2`$. Such a pad needs at least the minimum loss $`20 \lg(\sqrt{r} + \sqrt{r - 1})`$ with $`r = Z_\mathrm{high} / Z_\mathrm{low}`$, for example 5.72 dB from 75 Ω to 50 Ω. With an input power, the calculator shows the power in each resistor. In a 10 dB π pad, the shunt resistor at the input takes about half of it.
+$`R_{s2}`$ and $`R_{p2}`$ follow in the same way with $`Z_2`$. Such a pad needs more than the minimum loss $`20 \lg(\sqrt{r} + \sqrt{r - 1})`$ with $`r = Z_\mathrm{high} / Z_\mathrm{low}`$, for example 5.72 dB from 75 Ω to 50 Ω. With an input power, the calculator shows the power in each resistor. In a 10 dB π pad between equal impedances, the shunt resistor at the input takes about half of it. Below about 6 dB, the resistor in the middle takes the most. The calculator highlights the one with the highest power.
 
 ### Trapezoid spectrum
 

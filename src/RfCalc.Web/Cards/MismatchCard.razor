@@ -135,12 +135,12 @@
                 _ => currentReflection.Magnitude,
             };
 
-            // An infinite value, like the return loss of a perfect match, cannot be typed in.
+            // An infinite value, like the return loss of a perfect match, cannot be typed in. The field
+            // is emptied then, because the old number would mean something else in the new kind.
             // Six digits keep the rounding small, so VSWR 2 stays 2 after switching back and forth.
-            if (double.IsFinite(valueInNewKind))
-            {
-                valueText = NumberFormatting.FormatInput(valueInNewKind, significantDigits: 6);
-            }
+            valueText = double.IsFinite(valueInNewKind)
+                ? NumberFormatting.FormatInput(valueInNewKind, significantDigits: 6)
+                : "";
         }
 
         Calculate();

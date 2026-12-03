@@ -140,6 +140,13 @@ public static class LMatchingNetwork
     {
         var load = new Complex(loadResistanceOhm, loadReactanceOhm);
 
+        // With only one element, there is no node between two elements. The bandwidth is then set by the
+        // load itself, so its own Q is used. The same network gets the same Q in both arrangements.
+        if (solution.SeriesReactanceOhm == 0 || solution.ShuntSusceptanceSiemens == 0)
+        {
+            return Math.Abs(loadReactanceOhm) / loadResistanceOhm;
+        }
+
         Complex node = solution.ShuntPosition == ShuntPosition.AtLoad
             ? 1 / (1 / load + new Complex(0, solution.ShuntSusceptanceSiemens))
             : load + new Complex(0, solution.SeriesReactanceOhm);
@@ -222,9 +229,10 @@ public static class LMatchingNetwork
             double susceptance = (reactance + sign * root) / magnitudeSquared;
 
             // B = 0 happens if R already matches. Then the formula for X divides 0 by 0, and the series
-            // element alone has to cancel the reactance. A B of a millionth of 1/Z₀ is treated the same,
-            // so a load that is only off by rounding does not get a shunt element of kilohenries.
-            if (Math.Abs(susceptance * source) < 1e-6)
+            // element alone has to cancel the reactance. A B of a millionth of 1/Z₀ with R that close to Z₀
+            // is treated the same, so a load that is only off by rounding does not get a shunt element of henries.
+            // A very large load also has a tiny B, but there it is needed, so R must be close to Z₀ as well.
+            if (Math.Abs(susceptance * source) < 1e-6 && IsCloseToSource(resistance, source))
             {
                 solutions.Add(new LMatchingSolution(ShuntPosition.AtLoad, -reactance, 0));
                 continue;
@@ -249,12 +257,25 @@ public static class LMatchingNetwork
 
         var solutions = new List<LMatchingSolution>();
 
+        // If R is only off by rounding from Z₀, the roots are tiny and would give a shunt element of henries.
+        // The series element alone cancels the reactance then, as in the other arrangement.
+        if (IsCloseToSource(resistance, source))
+        {
+            solutions.Add(new LMatchingSolution(ShuntPosition.AtSource, -reactance, 0));
+            return solutions;
+        }
+
         foreach (double sign in new[] { 1.0, -1.0 })
         {
             solutions.Add(new LMatchingSolution(ShuntPosition.AtSource, sign * seriesRoot - reactance, sign * shuntRoot));
         }
 
         return solutions;
+    }
+
+    private static bool IsCloseToSource(double resistance, double source)
+    {
+        return Math.Abs(resistance - source) < 1e-6 * source;
     }
 
     /// <summary>

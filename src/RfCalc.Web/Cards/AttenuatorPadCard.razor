@@ -2,7 +2,7 @@
 
 <p class="hint">
     A π or T pad of three resistors. It attenuates by a fixed amount and is matched to Z₁ at the input and Z₂ at the output.
-    Between different impedances, it needs at least the minimum loss. The second column rounds each resistor
+    Between different impedances, it needs more than the minimum loss. The second column rounds each resistor
     to the nearest standard value and shows what that pad really does. Tolerance and parasitics are not included.
 </p>
 
@@ -170,7 +170,7 @@
         }
         catch (ArgumentOutOfRangeException)
         {
-            // Happens for extreme inputs like 1000 dB, where the resistors get infinite.
+            // Happens for extreme inputs above about 3000 dB, where the power ratio overflows.
             exactRows = [];
             standardRows = [];
             powerRows = [];
@@ -198,7 +198,7 @@
         double inputImpedance = AttenuatorPad.InputImpedanceOhm(standard, outputImpedanceOhm);
         double returnLoss = ReflectionCoefficient.FromLoadImpedance(inputImpedance, 0, inputImpedanceOhm).ReturnLossDb;
 
-        standardRows.Add(ResultRow.InDecibel(AttenuatorPad.InsertionLossDb(standard, inputImpedanceOhm, outputImpedanceOhm), "dB", "Attenuation", isHighlighted: true));
+        standardRows.Add(ResultRow.InDecibel(AttenuatorPad.TransducerLossDb(standard, inputImpedanceOhm, outputImpedanceOhm), "dB", "Attenuation", isHighlighted: true));
         standardRows.Add(ResultRow.WithPrefix(inputImpedance, "Ω", "Input Z"));
         standardRows.Add(ResultRow.InDecibel(returnLoss, "dB", "Return loss"));
 
@@ -210,16 +210,18 @@
     }
 
     /// <summary>
-    /// The resistors must be rated for these powers. The one at the input takes the most.
+    /// The resistors must be rated for these powers. The one that takes the most is highlighted:
+    /// usually the one at the input, but below about 6 dB the one in the middle.
     /// </summary>
     private void AddPowerRows(PadResistors exact, double inputPowerWatt, double outputImpedanceOhm)
     {
         bool isPi = exact.Topology == PadTopology.Pi;
         (double input, double middle, double output, double load) = AttenuatorPad.PowerWatt(exact, inputPowerWatt, outputImpedanceOhm);
+        double highest = Math.Max(input, Math.Max(middle, output));
 
-        powerRows.Add(ResultRow.WithPrefix(input, "W", isPi ? "Rp1" : "Rs1", isHighlighted: true));
-        powerRows.Add(ResultRow.WithPrefix(middle, "W", isPi ? "Rs" : "Rp"));
-        powerRows.Add(ResultRow.WithPrefix(output, "W", isPi ? "Rp2" : "Rs2"));
+        powerRows.Add(ResultRow.WithPrefix(input, "W", isPi ? "Rp1" : "Rs1", isHighlighted: input == highest));
+        powerRows.Add(ResultRow.WithPrefix(middle, "W", isPi ? "Rs" : "Rp", isHighlighted: middle == highest));
+        powerRows.Add(ResultRow.WithPrefix(output, "W", isPi ? "Rp2" : "Rs2", isHighlighted: output == highest));
         powerRows.Add(ResultRow.WithPrefix(load, "W", "To the load"));
     }
 

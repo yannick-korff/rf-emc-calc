@@ -192,8 +192,8 @@ public class CardValueTests : BunitContext
         IRenderedComponent<MismatchCard> card = Render<MismatchCard>();
         await LoadInputsAsync(card, new ShareValues { ["secondPort"] = "1.5" });
 
-        Assert.Equal("0.56 dB", RowValue(card, "Highest"));
-        Assert.Equal("-0.60 dB", RowValue(card, "Lowest"));
+        Assert.Equal("0.60 dB", RowValue(card, "Highest"));
+        Assert.Equal("-0.56 dB", RowValue(card, "Lowest"));
     }
 
     [Fact]
@@ -452,6 +452,29 @@ public class CardValueTests : BunitContext
 
         Assert.Contains("outside the range", card.Find(".message").TextContent);
         Assert.NotEmpty(card.FindAll(".result-group"));
+    }
+
+    [Fact]
+    public void TheVswrCardEmptiesTheFieldInsteadOfReinterpretingIt()
+    {
+        // VSWR 1 is a perfect match with an infinite return loss. "1" must not stay and become 1 dB.
+        IRenderedComponent<MismatchCard> card = Render<MismatchCard>();
+        card.Find("input").Input("1");
+        card.Find("select").Change("ReturnLoss");
+
+        Assert.Equal("", card.Find("input").GetAttribute("value"));
+    }
+
+    [Fact]
+    public async Task ThePadCardHighlightsTheResistorWithTheMostPower()
+    {
+        IRenderedComponent<AttenuatorPadCard> card = Render<AttenuatorPadCard>();
+        await LoadInputsAsync(card, new ShareValues { ["attenuation"] = "1", ["inputPower"] = "1" });
+
+        var powerGroup = card.FindAll(".result-group").Single(group => group.QuerySelector("h3")!.TextContent.StartsWith("Power"));
+        var highlighted = powerGroup.QuerySelectorAll("tr.highlighted").Select(row => row.QuerySelector(".label")!.TextContent).ToList();
+
+        Assert.Equal(["Rs"], highlighted);
     }
 
     private static Task LoadInputsAsync<TCard>(IRenderedComponent<TCard> card, ShareValues values)

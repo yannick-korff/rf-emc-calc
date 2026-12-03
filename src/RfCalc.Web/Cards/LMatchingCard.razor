@@ -51,7 +51,7 @@
         <SmithChart Load="loadReflection" Paths="smithPaths" />
         <p class="hint">
             Each element moves the load along a circle: a series element along a circle of constant resistance,
-            a shunt element along a circle of constant conductance. The open dot is the point between the two elements.
+            a shunt element along a circle of constant conductance. The open dot is the point after the first element.
         </p>
     }
 }
@@ -153,7 +153,7 @@
             AddElement(rows, shunt, "Shunt");
         }
 
-        // Only a network has a node between two elements.
+        // A load that already matches needs no elements and has no Q to show.
         if (rows.Count > 0)
         {
             rows.Add(ResultRow.Linear(LMatchingNetwork.NodeQualityFactor(solution, loadResistanceOhm, loadReactanceOhm), "", "Q"));

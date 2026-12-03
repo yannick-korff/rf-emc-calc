@@ -76,13 +76,40 @@ public class LMatchingNetworkTests
         Assert.Equal(0, solution.ShuntSusceptanceSiemens, 1e-12);
     }
 
-    [Fact]
-    public void ALoadThatOnlyDiffersByRoundingGetsNoHugeShuntElement()
+    [Theory]
+    [InlineData(50.0000001)]
+    [InlineData(49.9999999)]
+    public void ALoadThatOnlyDiffersByRoundingGetsNoHugeShuntElement(double resistance)
     {
-        // B would be −3.3e-11 S, which is an inductor of 47.7 kH at 100 MHz.
-        foreach (LMatchingSolution solution in LMatchingNetwork.Design(50.0000001, 30, 50))
+        // B would be about 3e-11 S, which is an inductor of 47.7 H at 100 MHz. On both sides of 50 Ω,
+        // the series element alone is found, plus the regular solution with a real shunt element.
+        IReadOnlyList<LMatchingSolution> solutions = LMatchingNetwork.Design(resistance, 30, 50);
+
+        Assert.Equal(2, solutions.Count);
+
+        foreach (LMatchingSolution solution in solutions)
         {
-            Assert.True(solution.ShuntSusceptanceSiemens == 0 || Math.Abs(solution.ShuntSusceptanceSiemens * 50) > 1e-6);
+            Assert.True(solution.ShuntSusceptanceSiemens == 0 || Math.Abs(solution.ShuntSusceptanceSiemens * 50) > 1e-3);
+            Assert.Equal(50, LMatchingNetwork.InputImpedance(solution, resistance, 30).Real, 1e-5);
+        }
+    }
+
+    [Theory]
+    [InlineData(1e14, 0)]
+    [InlineData(1, 1e8)]
+    public void AVeryLargeLoadStillGetsARealNetwork(double resistance, double reactance)
+    {
+        // The shunt element is tiny here, but needed. Every solution must give 50 Ω.
+        IReadOnlyList<LMatchingSolution> solutions = LMatchingNetwork.Design(resistance, reactance, 50);
+
+        Assert.NotEmpty(solutions);
+
+        foreach (LMatchingSolution solution in solutions)
+        {
+            System.Numerics.Complex input = LMatchingNetwork.InputImpedance(solution, resistance, reactance);
+
+            Assert.Equal(50, input.Real, 1e-3);
+            Assert.Equal(0, input.Imaginary, 1e-3);
         }
     }
 

@@ -145,10 +145,12 @@ public static class AttenuatorPad
     }
 
     /// <summary>
-    /// The insertion loss between a source with Z₁ and a load with Z₂: how much less power reaches
+    /// The transducer loss between a source with Z₁ and a load with Z₂: how much less power reaches
     /// the load than the source could deliver. For the exact resistors, it equals the designed attenuation.
+    /// Between equal impedances, it is also the insertion loss. Between different ones, the insertion loss
+    /// against a direct connection is lower by the mismatch loss of that connection.
     /// </summary>
-    public static double InsertionLossDb(PadResistors resistors, double inputImpedanceOhm, double outputImpedanceOhm)
+    public static double TransducerLossDb(PadResistors resistors, double inputImpedanceOhm, double outputImpedanceOhm)
     {
         Guard.Positive(inputImpedanceOhm);
         Guard.Positive(outputImpedanceOhm);
@@ -162,49 +164,57 @@ public static class AttenuatorPad
         return Decibel.FromPowerRatio(voltageRatio * voltageRatio * z2 / (4 * z1));
     }
 
-    public static double InsertionLossDb(PadResistors resistors, double impedanceOhm)
+    public static double TransducerLossDb(PadResistors resistors, double impedanceOhm)
     {
-        return InsertionLossDb(resistors, impedanceOhm, impedanceOhm);
+        return TransducerLossDb(resistors, impedanceOhm, impedanceOhm);
     }
 
     /// <summary>
     /// The power in each resistor from the input to the output, when the input power goes into the pad
     /// and the output is terminated with Z₂. The rest of the power reaches the load.
     /// </summary>
+    /// <remarks>
+    /// The resistors are walked from the load back to the input, starting with 1 V at the load.
+    /// On this way, the voltages and currents only grow by additions, so a high attenuation does not
+    /// lose precision by subtracting nearly equal numbers. At the end, all powers are scaled to the input power.
+    /// </remarks>
     public static (double Input, double Middle, double Output, double Load) PowerWatt(
         PadResistors resistors, double inputPowerWatt, double outputImpedanceOhm)
     {
         Guard.Positive(inputPowerWatt);
+        Guard.Positive(outputImpedanceOhm);
 
-        double inputImpedance = InputImpedanceOhm(resistors, outputImpedanceOhm);
-        double voltage = Math.Sqrt(inputPowerWatt * inputImpedance);
-        double current = voltage / inputImpedance;
+        double voltage = 1;
+        double current = voltage / outputImpedanceOhm;
+        double loadPower = voltage * current;
 
-        // The resistors are walked from the input to the output. A shunt resistor takes part of the current,
-        // a series resistor takes part of the voltage.
         double inputPower;
         double middlePower;
         double outputPower;
 
         if (resistors.Topology == PadTopology.Pi)
         {
-            inputPower = voltage * voltage / resistors.InputOhm;
-            current -= voltage / resistors.InputOhm;
-            middlePower = current * current * resistors.MiddleOhm;
-            voltage -= current * resistors.MiddleOhm;
+            // Output shunt, then the series resistor, then the input shunt.
             outputPower = voltage * voltage / resistors.OutputOhm;
+            current += voltage / resistors.OutputOhm;
+            middlePower = current * current * resistors.MiddleOhm;
+            voltage += current * resistors.MiddleOhm;
+            inputPower = voltage * voltage / resistors.InputOhm;
+            current += voltage / resistors.InputOhm;
         }
         else
         {
-            inputPower = current * current * resistors.InputOhm;
-            voltage -= current * resistors.InputOhm;
-            middlePower = voltage * voltage / resistors.MiddleOhm;
-            current -= voltage / resistors.MiddleOhm;
+            // Output series resistor, then the shunt, then the input series resistor.
             outputPower = current * current * resistors.OutputOhm;
+            voltage += current * resistors.OutputOhm;
+            middlePower = voltage * voltage / resistors.MiddleOhm;
+            current += voltage / resistors.MiddleOhm;
+            inputPower = current * current * resistors.InputOhm;
+            voltage += current * resistors.InputOhm;
         }
 
-        double loadPower = inputPowerWatt - inputPower - middlePower - outputPower;
-        return (inputPower, middlePower, outputPower, loadPower);
+        double scale = inputPowerWatt / (voltage * current);
+        return (inputPower * scale, middlePower * scale, outputPower * scale, loadPower * scale);
     }
 
     private static double PiShunt(double n, double impedanceOhm, double seriesOhm)

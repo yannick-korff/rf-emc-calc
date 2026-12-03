@@ -33,7 +33,7 @@ public class PadAndCoaxTests
 
         Assert.Equal(75, AttenuatorPad.InputImpedanceOhm(resistors, 50), 1e-9);
         Assert.Equal(50, AttenuatorPad.OutputImpedanceOhm(resistors, 75), 1e-9);
-        Assert.Equal(10, AttenuatorPad.InsertionLossDb(resistors, 75, 50), 1e-9);
+        Assert.Equal(10, AttenuatorPad.TransducerLossDb(resistors, 75, 50), 1e-9);
     }
 
     [Fact]
@@ -71,12 +71,46 @@ public class PadAndCoaxTests
     }
 
     [Fact]
+    public void ThePiPadFrom75To50OhmHasTheKnownResistors()
+    {
+        // 10 dB: N = 10, R_s = 4.5 · √(75 · 50 / 10) = 87.14 Ω, then the two shunt resistors.
+        PadResistors resistors = AttenuatorPad.Design(PadTopology.Pi, 10, 75, 50);
+
+        Assert.Equal(207.4, resistors.InputOhm, 0.1);
+        Assert.Equal(87.14, resistors.MiddleOhm, 0.01);
+        Assert.Equal(77.11, resistors.OutputOhm, 0.01);
+    }
+
+    [Fact]
+    public void InAOneDecibelPadTheMiddleResistorTakesTheMostPower()
+    {
+        // 1 dB π at 50 Ω with 1 W: the input shunt takes 0.0575 W, the series resistor 0.1025 W.
+        (double input, double middle, double output, double load) = AttenuatorPad.PowerWatt(AttenuatorPad.Design(PadTopology.Pi, 1, 50), 1, 50);
+
+        Assert.Equal(0.0575, input, 1e-4);
+        Assert.Equal(0.1025, middle, 1e-4);
+        Assert.Equal(1, input + middle + output + load, 1e-12);
+    }
+
+    [Theory]
+    [InlineData(PadTopology.Pi, 160)]
+    [InlineData(PadTopology.Pi, 320)]
+    [InlineData(PadTopology.Tee, 320)]
+    public void TheLoadPowerStaysRightAtAHighAttenuation(PadTopology topology, double attenuationDb)
+    {
+        // 1 W in, so the load gets 10^(−A/10) W. Subtracting from 1 W would lose this completely.
+        (_, _, _, double load) = AttenuatorPad.PowerWatt(AttenuatorPad.Design(topology, attenuationDb, 50), 1, 50);
+
+        Assert.Equal(1, load / Math.Pow(10, -attenuationDb / 10), 1e-6);
+    }
+
+    [Fact]
     public void RoundedResistorsChangeTheAttenuationAndTheInputImpedance()
     {
         // 10 dB π pad with E24 values: 100 Ω to ground and 68 Ω in series.
         var rounded = new PadResistors(PadTopology.Pi, 100, 68, 100);
 
-        Assert.Equal(9.63, AttenuatorPad.InsertionLossDb(rounded, 50), 1e-2);
+        Assert.Equal(9.63, AttenuatorPad.TransducerLossDb(rounded, 50), 1e-2);
         Assert.Equal(50.33, AttenuatorPad.InputImpedanceOhm(rounded, 50), 1e-2);
     }
 
@@ -90,7 +124,7 @@ public class PadAndCoaxTests
         PadResistors resistors = AttenuatorPad.Design(topology, attenuationDb, 50);
 
         Assert.Equal(50, AttenuatorPad.InputImpedanceOhm(resistors, 50), 1e-9);
-        Assert.Equal(attenuationDb, AttenuatorPad.InsertionLossDb(resistors, 50), 1e-9);
+        Assert.Equal(attenuationDb, AttenuatorPad.TransducerLossDb(resistors, 50), 1e-9);
     }
 
     [Fact]
