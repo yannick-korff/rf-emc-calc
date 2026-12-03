@@ -1,8 +1,9 @@
 @implements IShareableCard
 
 <p class="hint">
-    Loss between two antennas in free space: FSPL = 20·lg(4π·d/λ).
-    The received power is the transmit power plus both antenna gains minus the path loss.
+    Friis equation for two antennas in free space, in each other's main beam: FSPL = 20·lg(4π·d/λ).
+    Received power = transmit power + both gains − FSPL − other losses. It applies in the far field of both antennas.
+    Other losses cover polarization, mismatch and cables.
 </p>
 
 <div class="input-row">
@@ -33,6 +34,17 @@
     </label>
 </div>
 
+<div class="input-row">
+    <label>
+        Other losses (dB)
+        <input inputmode="decimal" @bind="otherLossText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <label>
+        Larger antenna D (m, optional)
+        <input inputmode="decimal" @bind="antennaSizeText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+</div>
+
 <p role="status" class="message @(warningMessage is not null ? "warning" : null)">@(errorMessage ?? warningMessage)</p>
 
 @if (errorMessage is null)
@@ -53,6 +65,10 @@
     private string transmitPowerText = "0";
     private string transmitGainText = "0";
     private string receiveGainText = "0";
+    private string otherLossText = "0";
+
+    // Empty, so the far-field check takes small antennas until the user enters a size.
+    private string antennaSizeText = "";
 
     // ---------- Results ----------
 
@@ -74,7 +90,9 @@
         double DistanceMeter,
         double TransmitPowerDbm,
         double TransmitGainDbi,
-        double ReceiveGainDbi);
+        double ReceiveGainDbi,
+        double OtherLossDb,
+        double? AntennaSizeMeter);
 
     private void Calculate()
     {
@@ -89,7 +107,7 @@
         {
             double pathLossDb = PathLoss.FreeSpaceDb(inputs.DistanceMeter, inputs.FrequencyHz);
             double receivedPowerDbm = PathLoss.ReceivedPowerDbm(
-                inputs.TransmitPowerDbm, inputs.TransmitGainDbi, inputs.ReceiveGainDbi, pathLossDb);
+                inputs.TransmitPowerDbm, inputs.TransmitGainDbi, inputs.ReceiveGainDbi, pathLossDb) - inputs.OtherLossDb;
 
             lossRows.Add(ResultRow.InDecibel(pathLossDb, "dB", "FSPL", isHighlighted: true));
             lossRows.Add(ResultRow.WithPrefix(Wavelength.InFreeSpaceMeter(inputs.FrequencyHz), "m", "λ"));
@@ -97,7 +115,7 @@
             receivedRows.Add(ResultRow.InDecibel(receivedPowerDbm, "dBm"));
             receivedRows.Add(ResultRow.WithPrefix(LevelConverter.ToWatts(receivedPowerDbm, LevelUnit.DecibelMilliwatt), "W"));
 
-            CheckFarField(inputs.DistanceMeter, inputs.FrequencyHz);
+            warningMessage = FieldRegionWarning.For(inputs.DistanceMeter, inputs.FrequencyHz, inputs.AntennaSizeMeter);
         }
         catch (ArgumentOutOfRangeException)
         {
@@ -126,10 +144,23 @@
 
         if (!NumberFormatting.TryParse(transmitPowerText, out double transmitPowerDbm)
             || !NumberFormatting.TryParse(transmitGainText, out double transmitGainDbi)
-            || !NumberFormatting.TryParse(receiveGainText, out double receiveGainDbi))
+            || !NumberFormatting.TryParse(receiveGainText, out double receiveGainDbi)
+            || !NumberFormatting.TryParse(otherLossText, out double otherLossDb))
         {
-            errorMessage = "Transmit power and gains must be numbers. Use 0 dBi for an isotropic antenna.";
+            errorMessage = "Transmit power, gains and losses must be numbers. Use 0 dBi for an isotropic antenna.";
             return null;
+        }
+
+        double? antennaSizeMeter = null;
+
+        if (!string.IsNullOrWhiteSpace(antennaSizeText))
+        {
+            if (!InputReader.TryReadPositive(antennaSizeText, "antenna size", out double size, out errorMessage))
+            {
+                return null;
+            }
+
+            antennaSizeMeter = size;
         }
 
         return new Inputs(
@@ -137,19 +168,9 @@
             UnitOption.ToSi(distance, distanceUnit, UnitOption.Length),
             transmitPowerDbm,
             transmitGainDbi,
-            receiveGainDbi);
-    }
-
-    /// <summary>
-    /// The Friis equation only applies in the far field. For small antennas, λ is the limit.
-    /// </summary>
-    private void CheckFarField(double distanceMeter, double frequencyHz)
-    {
-        if (FarField.GetFieldRegion(distanceMeter, frequencyHz) != FieldRegion.FarField)
-        {
-            string wavelength = NumberFormatting.Format(Wavelength.InFreeSpaceMeter(frequencyHz), Scale.Linear);
-            warningMessage = $"The distance is below λ ({wavelength} m). The formula only applies in the far field.";
-        }
+            receiveGainDbi,
+            otherLossDb,
+            antennaSizeMeter);
     }
 
     private void ClearResults()
@@ -171,6 +192,8 @@
         ["transmitPower"] = transmitPowerText,
         ["transmitGain"] = transmitGainText,
         ["receiveGain"] = receiveGainText,
+        ["otherLoss"] = otherLossText,
+        ["antennaSize"] = antennaSizeText,
     };
 
     public void LoadInputs(ShareValues values)
@@ -182,6 +205,8 @@
         transmitPowerText = values.Get("transmitPower", transmitPowerText);
         transmitGainText = values.Get("transmitGain", transmitGainText);
         receiveGainText = values.Get("receiveGain", receiveGainText);
+        otherLossText = values.Get("otherLoss", otherLossText);
+        antennaSizeText = values.Get("antennaSize", antennaSizeText);
 
         Calculate();
         StateHasChanged();

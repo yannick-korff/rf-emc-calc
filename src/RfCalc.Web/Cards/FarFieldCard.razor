@@ -1,10 +1,10 @@
 @implements IShareableCard
 
 <p class="hint">
-    In the reactive near field, energy is stored in the field and swings back and forth, mostly in E for a
-    short dipole and in H for a loop. It reaches λ/2π for a small antenna and about 0.62·√(D³/λ) for a large one,
-    where D is the largest dimension of the antenna. The far field starts beyond one wavelength and beyond
-    the Fraunhofer distance 2·D²/λ. For large antennas at high frequencies, 2·D²/λ decides.
+    D is the largest dimension of the antenna, for a device under test including its cables.
+    The reactive near field ends at λ/2π, or at 0.62·√(D³/λ) if D is larger than 0.4·λ. There the field stores energy,
+    mostly in E for a short dipole and in H for a loop, and E/H is not Z₀. The far field starts at the larger of λ and 2·D²/λ.
+    2·D²/λ decides if D is larger than 0.71·λ. All limits are rules of thumb.
 </p>
 
 <div class="input-row">
@@ -110,7 +110,7 @@
             chartReactiveLabel = reactiveLabel;
             chartFarFieldStartMeter = farFieldStart;
 
-            DescribeDistance(reactiveLimit, farFieldStart);
+            DescribeDistance(frequencyHz, antennaSizeMeter);
         }
         catch (ArgumentOutOfRangeException)
         {
@@ -123,7 +123,7 @@
     /// <summary>
     /// Says in which region the optional distance lies. An empty field skips the check.
     /// </summary>
-    private void DescribeDistance(double reactiveLimitMeter, double farFieldStartMeter)
+    private void DescribeDistance(double frequencyHz, double antennaSizeMeter)
     {
         if (string.IsNullOrWhiteSpace(distanceText))
         {
@@ -132,25 +132,24 @@
 
         if (!NumberFormatting.TryParsePositive(distanceText, out double distanceMeter))
         {
-            warningMessage = "The distance must be a number greater than zero, the check is skipped.";
+            warningMessage = "The distance must be a number greater than zero. The check is skipped.";
             return;
         }
 
         chartDistanceMeter = distanceMeter;
         string distance = NumberFormatting.Format(distanceMeter, Scale.Linear);
 
-        if (distanceMeter < reactiveLimitMeter)
+        regionText = FarField.GetFieldRegion(distanceMeter, frequencyHz, antennaSizeMeter) switch
         {
-            regionText = $"At {distance} m: reactive near field. E and H are not linked by Z₀, so a field probe for E alone is not enough.";
-        }
-        else if (distanceMeter < farFieldStartMeter)
-        {
-            regionText = $"At {distance} m: radiating near field. The far-field formulas only give a rough estimate.";
-        }
-        else
-        {
-            regionText = $"At {distance} m: far field. E = Z₀ · H and the field falls with 1/d.";
-        }
+            FieldRegion.ReactiveNearField =>
+                $"At {distance} m: reactive near field. E and H are not linked by Z₀, so a field probe for E alone is not enough.",
+            FieldRegion.Transition =>
+                $"At {distance} m: transition region. The far-field formulas give an estimate, which is closer for E than for H.",
+            FieldRegion.RadiatingNearField =>
+                $"At {distance} m: radiating near field. The antenna is not a point source yet, so its pattern and gain do not apply.",
+            _ =>
+                $"At {distance} m: far field. E = Z₀ · H and the field falls with 1/d.",
+        };
     }
 
     private void ClearResults()

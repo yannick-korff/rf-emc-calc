@@ -225,6 +225,46 @@ public class CardValueTests : BunitContext
         Assert.Equal(4, card.FindAll(".result-group td.label").Count(label => label.TextContent == "Q"));
     }
 
+    [Fact]
+    public async Task TheFieldStrengthCardDoublesTheFieldOverAGroundPlane()
+    {
+        // 10 W, 6 dBi and 3 m give 11.52 V/m in free space.
+        IRenderedComponent<FieldStrengthCard> card = Render<FieldStrengthCard>();
+        await LoadInputsAsync(card, new ShareValues { ["propagation"] = "GroundPlane" });
+
+        Assert.Equal("23.0393 V/m", RowValue(card, null, "V/m"));
+    }
+
+    [Fact]
+    public async Task TheFieldStrengthCardWarnsInTheRadiatingNearFieldOfALargeAntenna()
+    {
+        // 1 GHz and D = 1 m: 2·D²/λ = 6.67 m, so 3 m is too close.
+        IRenderedComponent<FieldStrengthCard> card = Render<FieldStrengthCard>();
+        await LoadInputsAsync(card, new ShareValues { ["frequency"] = "1000", ["antennaSize"] = "1" });
+
+        Assert.Contains("2·D²/λ (6.67128 m)", card.Find(".message").TextContent);
+    }
+
+    [Fact]
+    public async Task ThePathLossCardSubtractsTheOtherLosses()
+    {
+        // 3 m at 1 GHz: FSPL = 42.0 dB, so 0 dBm with 0 dBi gives −42.0 dBm and −45.0 dBm with 3 dB more loss.
+        IRenderedComponent<PathLossCard> card = Render<PathLossCard>();
+        await LoadInputsAsync(card, new ShareValues { ["otherLoss"] = "3" });
+
+        Assert.Equal("-44.99 dBm", RowValue(card, null, "dBm"));
+    }
+
+    [Fact]
+    public async Task TheFarFieldCardNamesTheTransitionRegionOfASmallAntenna()
+    {
+        IRenderedComponent<FarFieldCard> card = Render<FarFieldCard>();
+        await LoadInputsAsync(card, new ShareValues { ["antennaSize"] = "1", ["antennaSizeUnit"] = "cm", ["distance"] = "0.2" });
+
+        Assert.Contains("transition region", card.Find("p.formula").TextContent);
+        Assert.Contains("transition", card.Find("svg.region-chart").TextContent);
+    }
+
     private static Task LoadInputsAsync<TCard>(IRenderedComponent<TCard> card, ShareValues values)
         where TCard : Microsoft.AspNetCore.Components.IComponent, IShareableCard
     {

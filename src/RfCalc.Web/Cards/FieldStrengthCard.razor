@@ -1,8 +1,8 @@
 @implements IShareableCard
 
 <p class="hint">
-    Free-space far-field estimate: E = √(30 · P · G) / d.
-    The gain includes the antenna efficiency, so the directivity alone would give a too high field.
+    Far field in the main beam: E = √(30 · P · G) / d. P is the power at the antenna input, G the gain, not the directivity.
+    An RMS power gives an RMS field. Over a ground plane, the reflected wave can double the field in the worst case.
 </p>
 
 <div class="input-row">
@@ -71,11 +71,26 @@
 </div>
 
 <div class="input-row">
-    <label>
-        Frequency (MHz, optional, for the near-field check)
-        <input inputmode="decimal" @bind="frequencyText" @bind:event="oninput" @bind:after="Calculate" />
+    <label class="wide">
+        Propagation
+        <select @bind="propagation" @bind:after="Calculate">
+            <option value="@Propagation.FreeSpace">Free space</option>
+            <option value="@Propagation.GroundPlane">Over a ground plane (+6 dB)</option>
+        </select>
     </label>
 </div>
+
+<div class="input-row">
+    <label>
+        Frequency (MHz, optional)
+        <input inputmode="decimal" @bind="frequencyText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <label>
+        Antenna size D (m, optional)
+        <input inputmode="decimal" @bind="antennaSizeText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+</div>
+<p class="hint">With the frequency, the card checks the field region. D is the largest dimension of the antenna.</p>
 
 <p role="status" class="message @(warningMessage is not null ? "warning" : null)">@(errorMessage ?? warningMessage)</p>
 
@@ -96,6 +111,16 @@
         FieldToPower,
     }
 
+    /// <summary>
+    /// Free space, or over a conducting ground plane like on an open area test site, where the
+    /// reflected wave adds in phase in the worst case.
+    /// </summary>
+    private enum Propagation
+    {
+        FreeSpace,
+        GroundPlane,
+    }
+
     private const string VoltPerMeter = "V/m";
     private const string DecibelMicrovoltPerMeter = "dBµV/m";
 
@@ -114,6 +139,8 @@
     private string gainUnit = GainUnit.Dbi;
     private string distanceText = "3";
     private string frequencyText = "";
+    private string antennaSizeText = "";
+    private Propagation propagation = Propagation.FreeSpace;
 
     // ---------- Results ----------
 
@@ -149,7 +176,7 @@
                     return;
                 }
 
-                chain = TransmitChain.FromTransmitPower(transmitPowerWatt, cableLossDb, gainDbi, distanceMeter);
+                chain = TransmitChain.FromTransmitPower(transmitPowerWatt, cableLossDb, gainDbi, distanceMeter, IsOverGroundPlane);
             }
             else
             {
@@ -158,7 +185,7 @@
                     return;
                 }
 
-                chain = TransmitChain.ForTargetField(targetFieldVoltPerMeter, cableLossDb, gainDbi, distanceMeter);
+                chain = TransmitChain.ForTargetField(targetFieldVoltPerMeter, cableLossDb, gainDbi, distanceMeter, IsOverGroundPlane);
             }
 
             ShowResults(chain);
@@ -171,6 +198,8 @@
             errorMessage = "The inputs are outside the range that can be calculated.";
         }
     }
+
+    private bool IsOverGroundPlane => propagation == Propagation.GroundPlane;
 
     // ---------- Reading the inputs ----------
 
@@ -276,8 +305,8 @@
     }
 
     /// <summary>
-    /// Warns if the distance is too small for the far-field formula. The frequency is optional,
-    /// so the check is skipped if the field is empty.
+    /// Warns if the distance is too small for the far-field formula. The frequency and the antenna size
+    /// are optional, so the check is skipped without a frequency and takes a small antenna without D.
     /// </summary>
     private void CheckFieldRegion(double distanceMeter)
     {
@@ -288,24 +317,25 @@
 
         if (!NumberFormatting.TryParsePositive(frequencyText, out double frequencyMhz))
         {
-            warningMessage = "The frequency must be a number greater than zero, the near-field check is skipped.";
+            warningMessage = "The frequency must be a number greater than zero. The near-field check is skipped.";
             return;
         }
 
-        double frequencyHz = UnitOption.ToSi(frequencyMhz, "MHz", UnitOption.Frequency);
-        double wavelength = Wavelength.InFreeSpaceMeter(frequencyHz);
+        double? antennaSizeMeter = null;
 
-        switch (FarField.GetFieldRegion(distanceMeter, frequencyHz))
+        if (!string.IsNullOrWhiteSpace(antennaSizeText))
         {
-            case FieldRegion.ReactiveNearField:
-                string limit = NumberFormatting.Format(FarField.ReactiveNearFieldLimitMeter(wavelength), Scale.Linear);
-                warningMessage = $"The distance is below λ/2π ({limit} m). This is the reactive near field, the far-field formula does not apply.";
-                break;
+            if (!NumberFormatting.TryParsePositive(antennaSizeText, out double size))
+            {
+                warningMessage = "The antenna size must be a number greater than zero. The near-field check is skipped.";
+                return;
+            }
 
-            case FieldRegion.Transition:
-                warningMessage = $"The distance is below λ ({NumberFormatting.Format(wavelength, Scale.Linear)} m). The far-field formula only gives a rough estimate here.";
-                break;
+            antennaSizeMeter = size;
         }
+
+        double frequencyHz = UnitOption.ToSi(frequencyMhz, "MHz", UnitOption.Frequency);
+        warningMessage = FieldRegionWarning.For(distanceMeter, frequencyHz, antennaSizeMeter);
     }
 
     private static double ToDbm(double watts)
@@ -337,6 +367,8 @@
         ["gainUnit"] = gainUnit,
         ["distance"] = distanceText,
         ["frequency"] = frequencyText,
+        ["antennaSize"] = antennaSizeText,
+        ["propagation"] = propagation.ToString(),
     };
 
     public void LoadInputs(ShareValues values)
@@ -351,6 +383,8 @@
         gainUnit = values.GetOneOf("gainUnit", gainUnit, GainUnit.All);
         distanceText = values.Get("distance", distanceText);
         frequencyText = values.Get("frequency", frequencyText);
+        antennaSizeText = values.Get("antennaSize", antennaSizeText);
+        propagation = values.GetEnum("propagation", propagation);
 
         Calculate();
         StateHasChanged();

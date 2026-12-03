@@ -1,7 +1,7 @@
 @*
     A logarithmic distance axis with the three field regions around an antenna:
-    reactive near field up to its limit, radiating near field up to the start of the far field,
-    and the far field beyond it. An optional distance is marked, so its region can be seen at a glance.
+    reactive near field up to its limit, then the radiating near field of a large antenna or the
+    transition region of a small one up to the start of the far field, and the far field beyond it. An optional distance is marked, so its region can be seen at a glance.
 *@
 
 @* Extreme inputs like a distance of 1e308 m give an axis without end, which cannot be drawn. *@
@@ -112,10 +112,14 @@
             return;
         }
 
+        // Only a large antenna, where 2·D²/λ decides, has a radiating near field. For a small one,
+        // the region between λ/2π and λ is a transition region.
+        string middleName = FarFieldStartMeter > WavelengthMeter ? "radiating near field" : "transition";
+
         zones =
         [
             new Zone(Left, X(reactiveLimit), "reactive", "region-reactive"),
-            new Zone(X(reactiveLimit), X(FarFieldStartMeter), "radiating near field", "region-radiating"),
+            new Zone(X(reactiveLimit), X(FarFieldStartMeter), middleName, "region-radiating"),
             new Zone(X(FarFieldStartMeter), Width - Right, "far field", "region-far"),
         ];
 

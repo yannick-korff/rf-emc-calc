@@ -27,9 +27,9 @@ The following table gives an overview of the twenty-four calculators.
 | VSWR ↔ return loss | Calculates VSWR, return loss, reflection coefficient and mismatch loss from one of these values or from the complex load impedance, and the mismatch uncertainty with a second port. A Smith chart shows the VSWR circle and the load. |
 | L matching network | Calculates the series and shunt elements that match a load R + jX to the source, usually 50 Ω, with all two or four solutions and their Q. A Smith chart shows the path of each solution from the load into the center. |
 | Attenuator pad | Calculates the resistors of a π or T attenuator for a given attenuation between equal or different impedances, how much the nearest E24 or E96 values deviate and the power in each resistor. |
-| Field strength and transmit power | Calculates the field strength from the transmit power, the cable loss, the antenna gain and the distance. The reverse direction gives the power that is needed for a target field strength. |
+| Field strength and transmit power | Calculates the field strength from the transmit power, the cable loss, the antenna gain and the distance. The reverse direction gives the power that is needed for a target field strength. Free space or over a ground plane, with a check of the field region. |
 | Near field and far field | Shows the limit of the reactive near field (λ/2π, or 0.62·√(D³/λ) for large antennas), λ and 2D²/λ and where the far field of an antenna with the size D starts. A distance axis shows the three field regions. |
-| Free-space path loss | Calculates the loss between two antennas and the received power with the Friis equation. |
+| Free-space path loss | Calculates the loss between two antennas and the received power with the Friis equation, with other losses and a check of the far field. |
 | Antenna factor ↔ gain | Converts between the antenna factor and the antenna gain at a given frequency and impedance. |
 | Receiver reading → field strength | Corrects the reading of an EMI receiver by the antenna factor, the cable loss, an attenuator and a preamplifier, as it is done for radiated emission measurements. A waterfall chart shows how much each term adds. |
 | Receiver noise floor | Calculates the noise floor of a receiver from the RBW and the noise figure, optionally with a preamplifier. |
@@ -230,7 +230,7 @@ The knee frequency $`0.5 / t_r`$ (Johnson and Graham) is a rule of thumb for sig
 
 ### Field strength
 
-The power of an isotropic antenna spreads evenly over a sphere with the area $`4\pi d^2`$. The antenna gain $`G`$ concentrates this power in the main direction. Thus:
+The power of an isotropic antenna spreads evenly over a sphere with the area $`4\pi d^2`$. The antenna gain $`G`$ concentrates this power in the main direction. $`G`$ is the gain in the direction of the point of interest, not the directivity. Thus:
 
 ```math
 S = \frac{P \cdot G}{4\pi d^2}, \qquad
@@ -238,7 +238,9 @@ E = \sqrt{S \cdot Z_0} = \frac{\sqrt{30 \cdot P \cdot G}}{d}, \qquad
 H = \frac{E}{Z_0}
 ```
 
-In dB, the magnetic field level is therefore 51.53 dB below the electric field level, because $`20 \lg (120\pi) = 51.53`$. The power $`P`$ is the power at the antenna input, so the cable loss is subtracted from the transmit power first.
+In dB, H in dBµA/m is E in dBµV/m minus 51.53 dB, because $`20 \lg (120\pi) = 51.53`$. The power $`P`$ is the power at the antenna input, so the cable loss is subtracted from the transmit power first.
+
+Over a conducting ground plane, as on an open area test site, the wave reflected by the ground can add in phase to the direct wave. The calculator then doubles the field (+6 dB) as the worst case. The real gain depends on the heights of both antennas and on the frequency. With the frequency and the optional antenna size $`D`$, the calculator checks the field region, as described in the section on near field and far field.
 
 ### Radiated immunity
 
@@ -271,23 +273,23 @@ The power of the transmitting antenna spreads over a sphere, and the receiving a
 P_\mathrm{rx} = P_\mathrm{tx} + G_\mathrm{tx} + G_\mathrm{rx} - \mathrm{FSPL}
 ```
 
-All values are in dB, dBm and dBi. In practical units, $`\mathrm{FSPL} = 20 \lg(d/\mathrm{m}) + 20 \lg(f/\mathrm{Hz}) - 147.55`$, so 1 km at 1 GHz gives 92.45 dB.
+All values are in dB, dBm and dBi. In practical units, $`\mathrm{FSPL} = 20 \lg(d/\mathrm{m}) + 20 \lg(f/\mathrm{Hz}) - 147.55`$, so 1 km at 1 GHz gives 92.45 dB (ITU-R P.525). The equation assumes free space, both antennas in each other's main beam and in each other's far field. Polarization, mismatch and cable losses can be entered as other losses, which are subtracted from the received power. With the size of the larger antenna, the calculator checks 2·D²/λ.
 
 ### Near field and far field
 
-In the reactive near field, energy is stored in the field and swings back and forth, mostly in E for a short dipole and in H for a loop. For a small antenna, it ends at $`\lambda / 2\pi`$. For an antenna that is large compared to the wavelength, it reaches farther (Balanis, Antenna Theory). The calculator uses the larger of both limits:
+$`D`$ is the largest dimension of the antenna, for a device under test including its cables. In the reactive near field, energy is stored in the field and swings back and forth, mostly in E for a short dipole and in H for a loop. For a small antenna, it ends at $`\lambda / 2\pi`$. For an antenna that is large compared to the wavelength, it reaches farther (Balanis, Antenna Theory). The calculator uses the larger of both limits, so the second one decides above $`D = 0.4\,\lambda`$:
 
 ```math
 d_\mathrm{R} = \max\left(\frac{\lambda}{2\pi},\ 0.62 \sqrt{\frac{D^3}{\lambda}}\right)
 ```
 
-The far field starts where the distance is at least one wavelength and beyond the Fraunhofer distance of the antenna with the largest dimension $`D`$:
+The far field starts where the distance is at least one wavelength and beyond the Fraunhofer distance:
 
 ```math
 d_\mathrm{F} = \frac{2 D^2}{\lambda}
 ```
 
-For small antennas, the wavelength decides. For large antennas at high frequencies, the Fraunhofer distance decides, for example 6.7 m for an antenna of 1 m at 1 GHz.
+If $`D`$ is smaller than $`0.71\,\lambda`$, λ decides. Otherwise $`2 D^2/\lambda`$ decides, for example 6.7 m for $`D`$ = 1 m at 1 GHz. Between the reactive near field and the far field, a large antenna has its radiating near field, where its pattern and gain do not apply yet. For a small antenna, the region between $`\lambda / 2\pi`$ and λ is a transition region. There, the far-field formulas give an estimate, which is closer for E than for H. All limits are rules of thumb with soft boundaries.
 
 ### Radiated emission
 
@@ -318,7 +320,7 @@ The antenna factor follows from the effective aperture of the antenna:
 \mathrm{AF} = \frac{1}{\lambda} \sqrt{\frac{4\pi \cdot Z_0}{Z \cdot G}}
 ```
 
-At 50 Ω, this becomes the well-known rule in dB:
+$`Z_0`$ is the free-space impedance, $`Z`$ the load impedance and $`G`$ the linear gain. AF assumes a plane wave from the main beam, matched polarization and an antenna matched to the load. At 50 Ω and with $`Z_0 = 120\pi\,\Omega`$, this becomes in dB:
 
 ```math
 \mathrm{AF}\,[\mathrm{dB/m}] = 20 \lg \frac{f}{\mathrm{MHz}} - G\,[\mathrm{dBi}] - 29.77

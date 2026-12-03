@@ -8,6 +8,10 @@ namespace RfCalc.Core;
 /// The chain can be calculated in both directions. <see cref="FromTransmitPower"/> starts at the
 /// amplifier and calculates the field, <see cref="ForTargetField"/> starts at the field and
 /// calculates the power that the amplifier has to deliver. Both give the same set of values.
+///
+/// Over a conducting ground plane, as on an open area test site, the wave reflected by the ground
+/// can add in phase to the direct wave. In the worst case, the field doubles (+6 dB), and the
+/// power density quadruples. The real gain depends on the heights and the frequency.
 /// </remarks>
 public sealed class TransmitChain
 {
@@ -35,7 +39,13 @@ public sealed class TransmitChain
 
     public double PowerDensityWattPerSquareMeter { get; private init; }
 
-    public static TransmitChain FromTransmitPower(double transmitPowerWatt, double cableLossDb, double gainDbi, double distanceMeter)
+    /// <summary>
+    /// The field over a ground plane in the worst case, relative to free space.
+    /// </summary>
+    public const double GroundPlaneFieldFactor = 2;
+
+    public static TransmitChain FromTransmitPower(
+        double transmitPowerWatt, double cableLossDb, double gainDbi, double distanceMeter, bool isOverGroundPlane = false)
     {
         Guard.Positive(transmitPowerWatt);
         Guard.Finite(cableLossDb);
@@ -43,23 +53,33 @@ public sealed class TransmitChain
         double antennaInputPower = transmitPowerWatt / Decibel.ToPowerRatio(cableLossDb);
         double eirp = FarField.EffectiveIsotropicRadiatedPowerWatt(antennaInputPower, gainDbi);
 
-        return Create(transmitPowerWatt, antennaInputPower, eirp, distanceMeter);
+        return Create(transmitPowerWatt, antennaInputPower, eirp, distanceMeter, isOverGroundPlane);
     }
 
-    public static TransmitChain ForTargetField(double electricFieldVoltPerMeter, double cableLossDb, double gainDbi, double distanceMeter)
+    public static TransmitChain ForTargetField(
+        double electricFieldVoltPerMeter, double cableLossDb, double gainDbi, double distanceMeter, bool isOverGroundPlane = false)
     {
+        Guard.Positive(electricFieldVoltPerMeter);
         Guard.Finite(cableLossDb);
 
-        double eirp = FarField.RequiredEirpWatt(electricFieldVoltPerMeter, distanceMeter);
+        // Over a ground plane, the direct wave only has to give a part of the target field.
+        double directField = electricFieldVoltPerMeter / FieldFactor(isOverGroundPlane);
+        double eirp = FarField.RequiredEirpWatt(directField, distanceMeter);
         double antennaInputPower = FarField.AntennaInputPowerForEirpWatt(eirp, gainDbi);
         double transmitPower = antennaInputPower * Decibel.ToPowerRatio(cableLossDb);
 
-        return Create(transmitPower, antennaInputPower, eirp, distanceMeter);
+        return Create(transmitPower, antennaInputPower, eirp, distanceMeter, isOverGroundPlane);
     }
 
-    private static TransmitChain Create(double transmitPowerWatt, double antennaInputPowerWatt, double eirpWatt, double distanceMeter)
+    private static double FieldFactor(bool isOverGroundPlane)
     {
-        double electricField = FarField.ElectricFieldStrengthVoltPerMeter(eirpWatt, distanceMeter);
+        return isOverGroundPlane ? GroundPlaneFieldFactor : 1;
+    }
+
+    private static TransmitChain Create(
+        double transmitPowerWatt, double antennaInputPowerWatt, double eirpWatt, double distanceMeter, bool isOverGroundPlane)
+    {
+        double electricField = FarField.ElectricFieldStrengthVoltPerMeter(eirpWatt, distanceMeter) * FieldFactor(isOverGroundPlane);
 
         return new TransmitChain
         {
@@ -69,7 +89,9 @@ public sealed class TransmitChain
             ErpWatt = eirpWatt / Decibel.ToPowerRatio(AntennaGain.DipoleGainDbi),
             ElectricFieldVoltPerMeter = electricField,
             MagneticFieldAmperePerMeter = FarField.MagneticFieldStrengthAmperePerMeter(electricField),
-            PowerDensityWattPerSquareMeter = FarField.PowerDensityWattPerSquareMeter(eirpWatt, distanceMeter),
+
+            // S = E² / Z₀, so it follows the field, also over a ground plane.
+            PowerDensityWattPerSquareMeter = electricField * electricField / PhysicalConstants.FreeSpaceImpedance,
         };
     }
 }

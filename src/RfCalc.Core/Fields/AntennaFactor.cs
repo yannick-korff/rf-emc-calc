@@ -9,7 +9,7 @@ namespace RfCalc.Core;
 /// The antenna receives the power P = S · A = E² / Z₀ · G · λ² / 4π, which gives the voltage
 /// U = √(P · Z) across the impedance Z. Thus:
 /// AF = (1 / λ) · √(4π · Z₀ / (Z · G)).
-/// In dB and at 50 Ω, this becomes the well-known rule AF [dB/m] = 20·lg(f / MHz) − G [dBi] − 29.77.
+/// In dB, at 50 Ω and with Z₀ = 120π Ω, this becomes AF [dB/m] = 20·lg(f / MHz) − G [dBi] − 29.77.
 /// </remarks>
 public static class AntennaFactor
 {

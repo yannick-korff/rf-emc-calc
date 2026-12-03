@@ -76,22 +76,43 @@ public static class FarField
     }
 
     /// <summary>
-    /// Decides in which field region the given distance lies.
-    /// The limits λ/2π and λ are common rules of thumb for small antennas.
+    /// Decides in which field region the given distance lies, for an antenna that is small compared to λ.
+    /// The limits λ/2π and λ are common rules of thumb.
     /// </summary>
     public static FieldRegion GetFieldRegion(double distanceMeter, double frequencyHz)
+    {
+        return GetFieldRegion(distanceMeter, frequencyHz, antennaSizeMeter: null);
+    }
+
+    /// <summary>
+    /// Decides in which field region the given distance lies. With the largest dimension D of the
+    /// antenna, the limits grow for large antennas, as in <see cref="ReactiveNearFieldLimitMeter(double, double)"/>
+    /// and <see cref="FarFieldStartDistanceMeter"/>. Without D, the antenna is taken as small.
+    /// </summary>
+    /// <remarks>
+    /// The limits are rules of thumb with soft boundaries, not sharp edges.
+    /// </remarks>
+    public static FieldRegion GetFieldRegion(double distanceMeter, double frequencyHz, double? antennaSizeMeter)
     {
         Guard.Positive(distanceMeter);
         double wavelength = Wavelength.InFreeSpaceMeter(frequencyHz);
 
-        if (distanceMeter < ReactiveNearFieldLimitMeter(wavelength))
+        double reactiveLimit = antennaSizeMeter is double size
+            ? ReactiveNearFieldLimitMeter(size, wavelength)
+            : ReactiveNearFieldLimitMeter(wavelength);
+        double farFieldStart = antennaSizeMeter is double sizeForFarField
+            ? FarFieldStartDistanceMeter(sizeForFarField, wavelength)
+            : wavelength;
+
+        if (distanceMeter < reactiveLimit)
         {
             return FieldRegion.ReactiveNearField;
         }
 
-        if (distanceMeter < wavelength)
+        if (distanceMeter < farFieldStart)
         {
-            return FieldRegion.Transition;
+            // Only a large antenna has a radiating near field. For a small one, λ decides.
+            return farFieldStart > wavelength ? FieldRegion.RadiatingNearField : FieldRegion.Transition;
         }
 
         return FieldRegion.FarField;
