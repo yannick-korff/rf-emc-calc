@@ -6,7 +6,7 @@ namespace RfCalc.Core;
 /// <remarks>
 /// Amplitude quantities like voltage, current and field strength are converted with 20·lg.
 /// Power quantities are converted with 10·lg, because the power is proportional to the
-/// square of the amplitude. Both ways therefore give the same dB value for the same signal.
+/// square of the amplitude. Both ways therefore give the same dB value for the same signal across the same impedance.
 /// </remarks>
 public static class Decibel
 {

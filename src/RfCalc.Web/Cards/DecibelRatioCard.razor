@@ -110,8 +110,13 @@
                 _ => value,
             };
 
-            currentDecibel = decibel;
             ShowResults(decibel);
+
+            // Only a value that could be calculated is carried over to another input kind.
+            if (errorMessage is null)
+            {
+                currentDecibel = decibel;
+            }
         }
         catch (ArgumentOutOfRangeException)
         {
@@ -129,8 +134,8 @@
         double powerRatio = Decibel.ToPowerRatio(decibel);
         double amplitudeRatio = Decibel.ToAmplitudeRatio(decibel);
 
-        // Above about 3080 dB, the ratio overflows to infinity. Far below, it underflows to zero.
-        if (!double.IsFinite(powerRatio) || powerRatio == 0)
+        // Above about 3060 dB, the ratio in percent overflows to infinity. Far below, the ratio underflows to zero.
+        if (!double.IsFinite(powerRatio * 100) || powerRatio == 0)
         {
             errorMessage = "The inputs are outside the range that can be calculated.";
             return;

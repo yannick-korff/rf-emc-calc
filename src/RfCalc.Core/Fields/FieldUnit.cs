@@ -152,6 +152,9 @@ public static class FieldConverter
 
         double ratio = baseValue / unit.ReferenceValue;
 
+        // A power density of a huge field overflows to infinity and of a tiny one underflows to zero.
+        Guard.Positive(ratio);
+
         if (unit.Scale == Scale.Linear)
         {
             return ratio;

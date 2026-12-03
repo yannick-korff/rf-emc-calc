@@ -14,10 +14,11 @@ public class FieldUnitTests
     public void TheIcnirpReferenceLevelsBelongTogether()
     {
         // ICNIRP 1998, general public from 10 to 400 MHz: 28 V/m, 0.073 A/m, 0.092 µT and 2 W/m².
-        // The table rounds its values, so they agree to about 2 % in the field and 4 % in the power density.
-        Assert.Equal(0.073, FieldConverter.FromVoltPerMeter(28, FieldUnit.AmperePerMeter), 0.073 * 0.02);
-        Assert.Equal(0.092, FieldConverter.FromVoltPerMeter(28, FieldUnit.Microtesla), 0.092 * 0.02);
-        Assert.Equal(2, FieldConverter.FromVoltPerMeter(28, FieldUnit.WattPerSquareMeter), 2 * 0.04);
+        // The table rounds its values, so they only agree within a few percent. The tolerance of 5 % also covers
+        // the difference between 120π and the measured 376.73 Ω.
+        Assert.Equal(0.073, FieldConverter.FromVoltPerMeter(28, FieldUnit.AmperePerMeter), 0.073 * 0.05);
+        Assert.Equal(0.092, FieldConverter.FromVoltPerMeter(28, FieldUnit.Microtesla), 0.092 * 0.05);
+        Assert.Equal(2, FieldConverter.FromVoltPerMeter(28, FieldUnit.WattPerSquareMeter), 2 * 0.05);
     }
 
     [Fact]
@@ -65,5 +66,12 @@ public class FieldUnitTests
     public void AnOverflowingLevelIsRejected()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => FieldConverter.ToVoltPerMeter(10000, FieldUnit.DecibelMicrovoltPerMeter));
+    }
+
+    [Fact]
+    public void APowerDensityThatOverflowsIsRejected()
+    {
+        // 1e160 V/m is a finite field, but E² / Z₀ overflows to infinity.
+        Assert.Throws<ArgumentOutOfRangeException>(() => FieldConverter.FromVoltPerMeter(1e160, FieldUnit.WattPerSquareMeter));
     }
 }

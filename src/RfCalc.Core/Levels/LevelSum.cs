@@ -6,9 +6,10 @@ namespace RfCalc.Core;
 /// <remarks>
 /// Levels in dB cannot be added directly. For uncorrelated signals like noise, the powers add,
 /// so 0 dBm + 0 dBm = 3 dBm. For coherent signals at the same frequency, the amplitudes add with their
-/// phase, so the sum lies between full cancellation in antiphase and 6 dB above each signal in phase. All levels must be in the same unit, for example dBm or dBµV.
+/// phase, so the sum lies between full cancellation in antiphase and at most 6.02 dB above the larger
+/// signal in phase, which is reached for two equal levels. All levels must be in the same unit, for example dBm or dBµV.
 ///
-/// The formulas are written relative to the larger level, so even levels like 3000 dBm do not
+/// The formulas are written relative to the larger level, so even levels like 4000 dBm do not
 /// overflow: L = L_max + 10·lg(1 + 10^((L_min − L_max) / 10)).
 /// </remarks>
 public static class LevelSum
@@ -68,7 +69,13 @@ public static class LevelSum
     /// </summary>
     public static bool CanSubtract(double totalDb, double noiseDb)
     {
-        return double.IsFinite(totalDb) && double.IsFinite(noiseDb) && totalDb > noiseDb;
+        if (!double.IsFinite(totalDb) || !double.IsFinite(noiseDb) || totalDb <= noiseDb)
+        {
+            return false;
+        }
+
+        // A reading only a tiny bit above the noise leaves a signal power that rounds to zero.
+        return 1 - Decibel.ToPowerRatio(noiseDb - totalDb) > 0;
     }
 
     /// <summary>

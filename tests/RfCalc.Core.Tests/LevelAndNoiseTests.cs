@@ -28,7 +28,18 @@ public class LevelAndNoiseTests
     [Fact]
     public void HugeLevelsDoNotOverflow()
     {
-        Assert.Equal(3003.0103, LevelSum.UncorrelatedDb(3000, 3000), 1e-4);
+        // 10^(4000/10) and 10^(7000/20) do not fit into a double, so a direct sum would give infinity.
+        Assert.Equal(4003.0103, LevelSum.UncorrelatedDb(4000, 4000), 1e-4);
+        Assert.Equal(7006.0206, LevelSum.InPhaseDb(7000, 7000), 1e-4);
+        Assert.Equal(7000 - 6.0206, LevelSum.AntiphaseDb(7000, 7000 - 6.0206), 1e-3);
+    }
+
+    [Fact]
+    public void AReadingThatOnlyDiffersByRoundingCannotBeSubtracted()
+    {
+        // 1e-16 dB above the noise leaves a signal power of 1 − 10^(−1e-17) = 0 in a double.
+        Assert.False(LevelSum.CanSubtract(1e-16, 0));
+        Assert.True(LevelSum.CanSubtract(1e-6, 0));
     }
 
     [Fact]

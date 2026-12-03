@@ -12,7 +12,7 @@ The following table gives an overview of the twenty-four calculators.
 
 | Calculator | Description |
 |---|---|
-| Level converter | Converts voltage, power and current levels between linear and logarithmic units (V, dBµV, W, dBm, A, dBµA and others) across a given impedance. Peak values and amplitude modulation are included, starting from the carrier, the average power or the PEP. A time waveform shows the peak, the carrier peak and the RMS value. |
+| Level converter | Converts voltage, power and current levels between linear and logarithmic units (V, dBµV, W, dBm, A, dBµA and others) across a given impedance. Peak values and amplitude modulation are included, starting from the carrier, the average power or the PEP. A time waveform shows the peak, the RMS value and, with AM, the carrier peak. |
 | Field strength units | Converts the electric field, the magnetic field and the power density in the far field (V/m, dBµV/m, A/m, dBµA/m, µT, dBpT, W/m², mW/cm²). |
 | dB ↔ ratio | Converts between dB and the linear ratio for power and for voltage, also in percent. |
 | dB level sum | Adds two levels in dB, uncorrelated and coherent in phase or in antiphase, or takes the noise floor out of a reading. |
@@ -44,7 +44,7 @@ All results can be copied with a click. A decimal comma is accepted as well as a
 The bar at the top shows the path of the selected card, for example `~/rf-emc-calc/filters/lc-filter`. Every card has its own link, like `…/rf-emc-calc/#lc-filter`, which opens the page directly at that card. The buttons at the top right of each card do the following:
 
 - `link`: Copies the link to the card.
-- `share`: Copies a link that also holds all inputs of the card, for example `…/#lc-filter?type=BandPass&response=Chebyshev&order=3&frequency=433…`. Whoever opens it sees the same calculation. Every input has a name in the link, so old links still work when a card gets a new input. A missing or invalid value keeps the default of the card.
+- `share`: Copies a link that also holds all inputs of the card, for example `…/#lc-filter?type=BandPass&response=Chebyshev&order=3&frequency=433…`. Whoever opens it sees the same calculation. Every input has a name in the link, so old links still work when a card gets a new input. A missing or invalid value keeps the value that the card has at that moment, which is its default on a freshly opened page.
 - `☆`: Pins the card to the top of the page. The pinned cards are only saved in the own browser.
 
 A click into a card or on one of its buttons selects it. The selected card keeps a green border, also after a link, a jump or the search, and `j`, `l` and the arrow keys go on from it.
@@ -109,7 +109,7 @@ P_\mathrm{PEP} = P\,(1 + m)^2, \qquad
 U_\mathrm{rms} = U \sqrt{1 + \frac{m^2}{2}}
 ```
 
-For 80 % AM, as used in IEC 61000-4-3 and IEC 61000-4-6, the factors are 1.8, 3.24 and 1.32. In dB, this is 5.11 dB for the peak and the PEP, and 1.21 dB for the average power. The level converter can also start from the average power or the PEP, as a power meter shows it or an amplifier is rated. It then divides by these factors to get the carrier.
+For 80 % AM, as used in IEC 61000-4-3 and IEC 61000-4-6, the factors are 1.8, 3.24 and 1.32. In dB, this is 5.11 dB for the peak and the PEP, and 1.21 dB for the average power. The level converter can also start from the average power, which a power meter shows, or from the PEP, which an amplifier must deliver. To get the carrier, it divides a power by 1.32 or 3.24 and a voltage or current by 1.149 or 1.8. The average power is not the reading of the average detector of a receiver, which shows the carrier itself for sine AM.
 
 ### Field strength units
 

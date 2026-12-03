@@ -63,7 +63,7 @@
     /// </summary>
     private readonly record struct LevelLine(double Volt, string Label, string CssClass, bool IsLabelRight = false);
 
-    // ---------- Geometry in SVG units, the SVG scales with the width of the card ----------
+    // ---------- Geometry in SVG units. The SVG scales with the width of the card. ----------
 
     private const double Width = 480;
     private const double Height = 170;
@@ -105,7 +105,7 @@
         envelopePeakVolt = carrierPeakVolt * AmplitudeModulation.PeakAmplitudeFactor(ModulationDepth);
         axisLimitVolt = envelopePeakVolt * 1.1;
 
-        // Extreme levels like 3000 dBm overflow to infinity, which cannot be drawn.
+        // Extreme levels like 4000 dBm overflow to infinity, which cannot be drawn.
         canDraw = double.IsFinite(axisLimitVolt) && axisLimitVolt > 0;
 
         if (!canDraw)
@@ -139,7 +139,8 @@
         {
             double time = (double)index / pointCount;
             double envelopeVolt = carrierPeakVolt * (1 + ModulationDepth * Math.Sin(2 * Math.PI * time));
-            double signalVolt = envelopeVolt * Math.Sin(2 * Math.PI * carrierPeriods * time);
+            // A cosine carrier has its crest at the top of the envelope, so the drawn signal reaches the peak line.
+            double signalVolt = envelopeVolt * Math.Cos(2 * Math.PI * carrierPeriods * time);
             double x = X(time);
 
             signal.Append($"{Px(x)},{Px(Y(signalVolt))} ");
@@ -154,7 +155,7 @@
 
     /// <summary>
     /// Horizontal lines for the peak and the RMS value, and with AM for the carrier peak.
-    /// Each line is drawn above and below zero, the label shows the positive value.
+    /// Each line is drawn above and below zero, and the label shows the positive value.
     /// </summary>
     private void DrawLevelLines()
     {

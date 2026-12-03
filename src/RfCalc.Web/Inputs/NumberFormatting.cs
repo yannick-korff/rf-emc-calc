@@ -12,7 +12,7 @@ public static class NumberFormatting
 
     /// <summary>
     /// Parses a number. Both "1.5" and "1,5" are accepted, because a decimal comma
-    /// is common in many countries.
+    /// is common in many countries. The typographic minus "−", as in the hints, works like "-".
     /// </summary>
     /// <remarks>
     /// Inputs like "1e400" are too large for a double and would become infinity.
@@ -27,7 +27,7 @@ public static class NumberFormatting
             return false;
         }
 
-        string normalizedText = text.Trim().Replace(',', '.');
+        string normalizedText = text.Trim().Replace(',', '.').Replace('−', '-');
         return double.TryParse(normalizedText, NumberStyles.Float, Invariant, out value)
             && double.IsFinite(value);
     }
@@ -70,6 +70,9 @@ public static class NumberFormatting
             return value.ToString("0.00", Invariant);
         }
 
+        // Rounded first, so 999999.7 becomes 1E+6 in scientific notation and not "1E+06" from G6.
+        value = RoundToSignificantDigits(value);
+
         double magnitude = Math.Abs(value);
         if (magnitude == 0)
         {
@@ -101,8 +104,19 @@ public static class NumberFormatting
             return ("∞", baseUnit);
         }
 
+        // Rounded first, so 0.9999996 V is shown as 1 V and not as 1000 mV.
+        value = RoundToSignificantDigits(value);
+
         (double factor, string prefix) = ChoosePrefix(value);
         return (Format(value / factor, Scale.Linear), prefix + baseUnit);
+    }
+
+    /// <summary>
+    /// Rounds to the six significant digits that the results show.
+    /// </summary>
+    private static double RoundToSignificantDigits(double value)
+    {
+        return double.Parse(value.ToString("G6", Invariant), Invariant);
     }
 
     /// <summary>

@@ -316,6 +316,58 @@ public class CardValueTests : BunitContext
         Assert.Equal("2.62751 W", RowValue(card, "Average"));
     }
 
+    [Fact]
+    public async Task TheLevelConverterFindsTheCarrierFromTheAveragePower()
+    {
+        // 0 dBm average power with 80 % AM: the carrier is 1.32 times lower, so −1.21 dBm and 105.78 dBµV.
+        IRenderedComponent<LevelConverterCard> card = Render<LevelConverterCard>();
+        await LoadInputsAsync(card, new ShareValues { ["am"] = "1", ["modulationDepth"] = "80", ["valueIs"] = "Average" });
+
+        Assert.Equal("-1.21 dBm", RowValue(card, null, "dBm"));
+        Assert.Equal("105.78 dBµV", RowValue(card, null, "dBµV"));
+
+        // The entered average power is highlighted in its own row.
+        var averageRow = card.FindAll(".result-group tr").First(row => row.QuerySelector(".label")?.TextContent == "Average"
+            && row.QuerySelector(".unit")!.TextContent.Trim() == "dBm");
+        Assert.Contains("highlighted", averageRow.ClassName);
+    }
+
+    [Fact]
+    public async Task TheLevelSumTakesTheNoiseOutOfAReading()
+    {
+        // 40 dB reading, 34 dB noise: the signal alone is 38.74 dB, 1.26 dB lower.
+        IRenderedComponent<LevelSumCard> card = Render<LevelSumCard>();
+        await LoadInputsAsync(card, new ShareValues { ["operation"] = "SubtractNoise" });
+
+        Assert.Equal("38.74 dB", RowValue(card, "Signal alone"));
+        Assert.Equal("1.26 dB", RowValue(card, "Correction"));
+    }
+
+    [Fact]
+    public void TheDecibelRatioCardDoesNotCarryOverAValueThatFailed()
+    {
+        // 3500 dB is out of range. Switching to the power ratio must not read "3500" as a ratio,
+        // but carry over the last valid value, 3 dB.
+        IRenderedComponent<DecibelRatioCard> card = Render<DecibelRatioCard>();
+        card.Find("input").Input("3500");
+
+        Assert.Contains("outside the range", card.Find(".message").TextContent);
+
+        card.Find("select").Change("PowerRatio");
+
+        Assert.Equal("1.99526", card.Find("input").GetAttribute("value"));
+        Assert.Equal("3.00 dB", RowValue(card, "", "dB"));
+    }
+
+    [Fact]
+    public async Task TheDecibelRatioCardAcceptsATypographicMinus()
+    {
+        IRenderedComponent<DecibelRatioCard> card = Render<DecibelRatioCard>();
+        await LoadInputsAsync(card, new ShareValues { ["value"] = "−3" });
+
+        Assert.Equal("0.501187 ×", RowValue(card, "Power", "×"));
+    }
+
     private static Task LoadInputsAsync<TCard>(IRenderedComponent<TCard> card, ShareValues values)
         where TCard : Microsoft.AspNetCore.Components.IComponent, IShareableCard
     {

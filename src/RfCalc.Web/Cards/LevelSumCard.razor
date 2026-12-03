@@ -2,8 +2,8 @@
 
 <p class="hint">
     Levels in dB cannot be added directly. Uncorrelated signals like noise add their powers:
-    0 dBm + 0 dBm = 3.01 dBm. Coherent signals at the same frequency add their amplitudes with the phase,
-    between −∞ in antiphase and 6.02 dBm in phase. Enter both levels in the same unit.
+    0 dBm + 0 dBm = 3.01 dBm. Coherent signals at the same frequency add their amplitudes with the phase.
+    For 0 dBm + 0 dBm, they give between −∞ dBm in antiphase and 6.02 dBm in phase. Enter both levels in the same unit.
     Taking noise out needs RMS readings in the same bandwidth.
 </p>
 
@@ -96,8 +96,8 @@
     }
 
     /// <summary>
-    /// The uncorrelated sum is the usual case. Coherent signals, for example two harmonics of the same
-    /// clock at the same frequency, lie between the sum in antiphase and the sum in phase.
+    /// The uncorrelated sum is the usual case. Coherent signals, for example the same harmonic of one clock
+    /// that arrives on two paths, lie between the sum in antiphase and the sum in phase.
     /// </summary>
     private void ShowSum(double firstDb, double secondDb)
     {
