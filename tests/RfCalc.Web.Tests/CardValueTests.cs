@@ -477,6 +477,75 @@ public class CardValueTests : BunitContext
         Assert.Equal(["Rs"], highlighted);
     }
 
+    [Fact]
+    public async Task TheFieldStrengthCardFindsThePowerForATargetField()
+    {
+        // 140 dBµV/m = 10 V/m at 3 m with 6 dBi: EIRP = (10 · 3)² / 30 = 30 W, so 7.54 W at the antenna.
+        IRenderedComponent<FieldStrengthCard> card = Render<FieldStrengthCard>();
+        await LoadInputsAsync(card, new ShareValues { ["direction"] = "FieldToPower", ["field"] = "140", ["fieldUnit"] = "dBµV/m" });
+
+        Assert.Equal("7.53566 W", RowValue(card, "Transmit", "W"));
+    }
+
+    [Fact]
+    public async Task TheFieldStrengthCardWarnsThatTheGroundPlaneIsOptimisticForThePower()
+    {
+        // Over a ground plane, a quarter of the power is enough, but only if the reflection adds in phase.
+        IRenderedComponent<FieldStrengthCard> card = Render<FieldStrengthCard>();
+        await LoadInputsAsync(card, new ShareValues { ["direction"] = "FieldToPower", ["field"] = "10", ["propagation"] = "GroundPlane" });
+
+        Assert.Equal("1.88391 W", RowValue(card, "Transmit", "W"));
+        Assert.Contains("lowest power", card.Find(".message").TextContent);
+    }
+
+    [Fact]
+    public async Task TheFieldStrengthCardKeepsTheResultsWithAnExtremeFrequency()
+    {
+        IRenderedComponent<FieldStrengthCard> card = Render<FieldStrengthCard>();
+        await LoadInputsAsync(card, new ShareValues { ["frequency"] = "1e303" });
+
+        Assert.Contains("check is skipped", card.Find(".message").TextContent);
+        Assert.Equal("11.5197 V/m", RowValue(card, null, "V/m"));
+    }
+
+    [Fact]
+    public async Task ThePathLossCardWarnsBelowTheFraunhoferDistanceAndKeepsTheResult()
+    {
+        // 1 GHz and D = 1 m: 2·D²/λ = 6.67 m, so 3 m is too close for the Friis equation.
+        IRenderedComponent<PathLossCard> card = Render<PathLossCard>();
+        await LoadInputsAsync(card, new ShareValues { ["antennaSize"] = "1" });
+
+        Assert.Contains("2·D²/λ", card.Find(".message").TextContent);
+        Assert.Equal("41.99 dB", RowValue(card, "FSPL"));
+
+        await LoadInputsAsync(card, new ShareValues { ["antennaSize"] = "abc" });
+
+        Assert.Contains("antenna size", card.Find(".message").TextContent);
+        Assert.Equal("41.99 dB", RowValue(card, "FSPL"));
+    }
+
+    [Fact]
+    public void TheFarFieldCardNamesTheLimitsOfALargeAntenna()
+    {
+        // 1 GHz and D = 1 m: the reactive limit is 0.62·√(D³/λ) = 1.13 m, and the far field starts at 6.67 m.
+        IRenderedComponent<FarFieldCard> card = Render<FarFieldCard>();
+
+        Assert.Equal("1.13235 m", RowValue(card, "Reactive to 0.62·√(D³/λ)"));
+        Assert.Contains("radiating near field", card.Find("p.formula").TextContent);
+        Assert.Contains("2·D²/λ", card.Find("svg.region-chart").TextContent);
+    }
+
+    [Fact]
+    public async Task TheAntennaFactorCardFindsTheGainOfADipole()
+    {
+        // 8.08 dB/m at 100 MHz and 50 Ω is a half-wave dipole with 2.15 dBi, which is 0 dBd.
+        IRenderedComponent<AntennaFactorCard> card = Render<AntennaFactorCard>();
+        await LoadInputsAsync(card, new ShareValues { ["direction"] = "AntennaFactorToGain", ["antennaFactor"] = "8.08" });
+
+        Assert.Equal("2.15 dBi", RowValue(card, null, "dBi"));
+        Assert.Equal("0.00 dBd", RowValue(card, null, "dBd"));
+    }
+
     private static Task LoadInputsAsync<TCard>(IRenderedComponent<TCard> card, ShareValues values)
         where TCard : Microsoft.AspNetCore.Components.IComponent, IShareableCard
     {

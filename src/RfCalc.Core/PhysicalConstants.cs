@@ -9,7 +9,7 @@ public static class PhysicalConstants
 
     /// <summary>
     /// The wave impedance of free space in Ω. In EMC practice, 120·π ≈ 377 Ω is used.
-    /// The measured value is about 376.73 Ω, the difference is below 0.01 dB.
+    /// The measured value is about 376.73 Ω. The difference is below 0.01 dB.
     /// </summary>
     public const double FreeSpaceImpedance = 120 * Math.PI;
 }

@@ -240,7 +240,7 @@ H = \frac{E}{Z_0}
 
 In dB, H in dBµA/m is E in dBµV/m minus 51.53 dB, because $`20 \lg (120\pi) = 51.53`$. The power $`P`$ is the power at the antenna input, so the cable loss is subtracted from the transmit power first.
 
-Over a conducting ground plane, as on an open area test site, the wave reflected by the ground can add in phase to the direct wave. The calculator then doubles the field (+6 dB) as the worst case. The real gain depends on the heights of both antennas and on the frequency. With the frequency and the optional antenna size $`D`$, the calculator checks the field region, as described in the section on near field and far field.
+Over a conducting ground plane, as on an open area test site, the wave reflected by the ground can add in phase to the direct wave. The calculator then doubles the field (+6 dB), which is the highest possible value. The real gain depends on the heights of both antennas and on the frequency. In the reverse direction, the doubled field gives the lowest power that can reach the target field, so free space is the safer estimate for sizing an amplifier. With the frequency and the optional antenna size $`D`$, the calculator checks the field region, as described in the section on near field and far field.
 
 ### Radiated immunity
 
@@ -291,7 +291,7 @@ The far field starts where the distance is at least one wavelength and beyond th
 d_\mathrm{F} = \frac{2 D^2}{\lambda}
 ```
 
-If $`D`$ is smaller than $`0.71\,\lambda`$, λ decides. Otherwise $`2 D^2/\lambda`$ decides, for example 6.7 m for $`D`$ = 1 m at 1 GHz. Between the reactive near field and the far field, a large antenna has its radiating near field, where its pattern and gain do not apply yet. For a small antenna, the region between $`\lambda / 2\pi`$ and λ is a transition region. There, the far-field formulas give an estimate, which is closer for E than for H. All limits are rules of thumb with soft boundaries.
+If $`D`$ is smaller than $`0.71\,\lambda`$, λ decides. Otherwise $`2 D^2/\lambda`$ decides, for example 6.7 m for $`D`$ = 1 m at 1 GHz. Between the reactive near field and the far field, a large antenna has its radiating near field, where its pattern and gain do not apply yet. For a small antenna, the region between $`\lambda / 2\pi`$ and λ is a transition region. There, the far-field formulas give an estimate. For a short dipole, E is closer than H. For a loop, H is closer than E. All limits are rules of thumb with soft boundaries.
 
 ### Radiated emission
 
@@ -495,8 +495,8 @@ A change of the shared terminal style is published in its own repository and rea
 
 The calculations are textbook formulas for quick estimates. They do not replace calibrated measurements.
 
-- **Free space:** Reflections, for example from the ground or the walls of a chamber, are not taken into account.
-- **Near field:** The warning below λ/2π and λ in the field strength calculator is a rule of thumb for small antennas. For electrically large antennas, the reactive near field reaches about $`0.62\sqrt{D^3/\lambda}`$ and the far field only starts at about $`2D^2/\lambda`$. The field strength calculator does not know the antenna size, but the near and far field calculator shows both.
+- **Free space:** Reflections, for example from the walls of a chamber, are not taken into account. The field strength calculator can add a ground reflection as the case where it doubles the field.
+- **Near field:** The field-region warning in the field strength, path loss and radiated immunity calculators is a rule of thumb. Without the antenna size, it uses λ/2π and λ for a small antenna. With the antenna size $`D`$, the field strength and path loss calculators also use $`0.62\sqrt{D^3/\lambda}`$ and $`2D^2/\lambda`$. The radiated immunity calculator takes the antenna as small. For two antennas of similar size, a stricter far-field criterion may apply.
 - **Cable presets:** The velocity factors are typical values. The exact value is given in the data sheet of the cable and can differ between manufacturers, especially for foam dielectrics.
 - **Antenna factors:** For accredited measurements, the calibrated antenna factor and cable loss tables of the actual equipment are used instead of calculated values.
 - **Free-space impedance:** In line with EMC practice, Z₀ = 120π Ω is used. The difference to the measured value of 376.73 Ω is below 0.01 dB.

@@ -9,12 +9,13 @@ namespace RfCalc.Core.Tests;
 public class FieldOptionTests
 {
     [Fact]
-    public void AGroundPlaneDoublesTheFieldInTheWorstCase()
+    public void AGroundPlaneDoublesTheFieldAtMost()
     {
         TransmitChain freeSpace = TransmitChain.FromTransmitPower(10, 0, 6, 3);
         TransmitChain overGround = TransmitChain.FromTransmitPower(10, 0, 6, 3, isOverGroundPlane: true);
 
         Assert.Equal(2 * freeSpace.ElectricFieldVoltPerMeter, overGround.ElectricFieldVoltPerMeter, 1e-9);
+        Assert.Equal(2 * freeSpace.MagneticFieldAmperePerMeter, overGround.MagneticFieldAmperePerMeter, 1e-12);
         Assert.Equal(4 * freeSpace.PowerDensityWattPerSquareMeter, overGround.PowerDensityWattPerSquareMeter, 1e-9);
         Assert.Equal(freeSpace.EirpWatt, overGround.EirpWatt, 1e-12);
     }

@@ -10,8 +10,9 @@ namespace RfCalc.Core;
 /// calculates the power that the amplifier has to deliver. Both give the same set of values.
 ///
 /// Over a conducting ground plane, as on an open area test site, the wave reflected by the ground
-/// can add in phase to the direct wave. In the worst case, the field doubles (+6 dB), and the
-/// power density quadruples. The real gain depends on the heights and the frequency.
+/// can add in phase to the direct wave. At most, the field doubles (+6 dB), and the power density
+/// quadruples. The real gain depends on the heights and the frequency. For the field, this is the highest
+/// value. For the power that a target field needs, it is the lowest, so free space is the safer estimate there.
 /// </remarks>
 public sealed class TransmitChain
 {
@@ -40,7 +41,7 @@ public sealed class TransmitChain
     public double PowerDensityWattPerSquareMeter { get; private init; }
 
     /// <summary>
-    /// The field over a ground plane in the worst case, relative to free space.
+    /// The highest field over a ground plane, relative to free space.
     /// </summary>
     public const double GroundPlaneFieldFactor = 2;
 

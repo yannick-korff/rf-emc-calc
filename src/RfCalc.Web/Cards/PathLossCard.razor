@@ -76,6 +76,7 @@
     private List<ResultRow> receivedRows = [];
     private string? errorMessage;
     private string? warningMessage;
+    private bool isAntennaSizeInvalid;
 
     protected override void OnInitialized()
     {
@@ -115,7 +116,10 @@
             receivedRows.Add(ResultRow.InDecibel(receivedPowerDbm, "dBm"));
             receivedRows.Add(ResultRow.WithPrefix(LevelConverter.ToWatts(receivedPowerDbm, LevelUnit.DecibelMilliwatt), "W"));
 
-            warningMessage = FieldRegionWarning.For(inputs.DistanceMeter, inputs.FrequencyHz, inputs.AntennaSizeMeter);
+            warningMessage = isAntennaSizeInvalid
+                ? "The antenna size must be a number greater than zero. The far-field check takes small antennas."
+                : null;
+            warningMessage ??= FieldRegionWarning.For(inputs.DistanceMeter, inputs.FrequencyHz, inputs.AntennaSizeMeter);
         }
         catch (ArgumentOutOfRangeException)
         {
@@ -132,6 +136,8 @@
     /// </summary>
     private Inputs? TryReadInputs()
     {
+        isAntennaSizeInvalid = false;
+
         if (!InputReader.TryReadPositive(frequencyText, "frequency", out double frequency, out errorMessage))
         {
             return null;
@@ -151,16 +157,20 @@
             return null;
         }
 
+        // The antenna size is only for the far-field check. An invalid one gives a warning in
+        // the same way as in the field strength calculator, and the path loss is still shown.
         double? antennaSizeMeter = null;
 
         if (!string.IsNullOrWhiteSpace(antennaSizeText))
         {
-            if (!InputReader.TryReadPositive(antennaSizeText, "antenna size", out double size, out errorMessage))
+            if (NumberFormatting.TryParsePositive(antennaSizeText, out double size))
             {
-                return null;
+                antennaSizeMeter = size;
             }
-
-            antennaSizeMeter = size;
+            else
+            {
+                isAntennaSizeInvalid = true;
+            }
         }
 
         return new Inputs(

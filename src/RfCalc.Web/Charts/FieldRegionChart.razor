@@ -136,7 +136,7 @@
                 limits.Add(new Limit(X(WavelengthMeter), "λ"));
             }
 
-            limits.Add(new Limit(X(FarFieldStartMeter), "2D²/λ"));
+            limits.Add(new Limit(X(FarFieldStartMeter), "2·D²/λ"));
         }
         else
         {
@@ -161,8 +161,23 @@
         highestDecade = Math.Ceiling(Math.Log10(largest * 2));
         highestDecade = Math.Max(highestDecade, lowestDecade + 2);
 
-        // More than 12 decades cannot be read, for example a distance of 1 µm. The distance is then cut off.
-        lowestDecade = Math.Max(lowestDecade, highestDecade - 12);
+        // More than 12 decades cannot be read, for example a distance of 1 µm or of 1e12 m. The limits are
+        // what the chart is about, so the side of the distance is cut off, and the distance sits at the edge.
+        const double MaximumDecades = 12;
+
+        if (highestDecade - lowestDecade > MaximumDecades)
+        {
+            bool isDistanceBelow = DistanceMeter is double distance && distance < reactiveLimitMeter;
+
+            if (isDistanceBelow)
+            {
+                lowestDecade = highestDecade - MaximumDecades;
+            }
+            else
+            {
+                highestDecade = lowestDecade + MaximumDecades;
+            }
+        }
     }
 
     // ---------- Helpers ----------

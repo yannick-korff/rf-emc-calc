@@ -2,7 +2,8 @@
 
 <p class="hint">
     Far field in the main beam: E = √(30 · P · G) / d. P is the power at the antenna input, G the gain, not the directivity.
-    An RMS power gives an RMS field. Over a ground plane, the reflected wave can double the field in the worst case.
+    An RMS power gives an RMS field. Over a ground plane, the reflected wave can double the field. For the field, this is
+    the highest value. For the required power, it is the lowest, so free space is the safer estimate for an amplifier.
 </p>
 
 <div class="input-row">
@@ -113,7 +114,7 @@
 
     /// <summary>
     /// Free space, or over a conducting ground plane like on an open area test site, where the
-    /// reflected wave adds in phase in the worst case.
+    /// reflected wave adds in phase at most. This gives the highest field for a power, and the lowest power for a field.
     /// </summary>
     private enum Propagation
     {
@@ -190,6 +191,12 @@
 
             ShowResults(chain);
             CheckFieldRegion(distanceMeter);
+
+            // For the required power, the doubled field is the optimistic case, not the safe one.
+            if (warningMessage is null && direction == Direction.FieldToPower && IsOverGroundPlane)
+            {
+                warningMessage = "Over a ground plane, this is the lowest power that can give the target field. Free space is the safer estimate.";
+            }
         }
         catch (ArgumentOutOfRangeException)
         {
@@ -312,12 +319,17 @@
     {
         if (string.IsNullOrWhiteSpace(frequencyText))
         {
+            if (!string.IsNullOrWhiteSpace(antennaSizeText))
+            {
+                warningMessage = "The antenna size is only used together with a frequency.";
+            }
+
             return;
         }
 
         if (!NumberFormatting.TryParsePositive(frequencyText, out double frequencyMhz))
         {
-            warningMessage = "The frequency must be a number greater than zero. The near-field check is skipped.";
+            warningMessage = "The frequency must be a number greater than zero. The field-region check is skipped.";
             return;
         }
 
@@ -327,7 +339,7 @@
         {
             if (!NumberFormatting.TryParsePositive(antennaSizeText, out double size))
             {
-                warningMessage = "The antenna size must be a number greater than zero. The near-field check is skipped.";
+                warningMessage = "The antenna size must be a number greater than zero. The field-region check is skipped.";
                 return;
             }
 
@@ -335,6 +347,14 @@
         }
 
         double frequencyHz = UnitOption.ToSi(frequencyMhz, "MHz", UnitOption.Frequency);
+
+        // An extreme frequency like 1e303 MHz is infinite in Hz. The results stay, only the check is skipped.
+        if (!double.IsFinite(frequencyHz))
+        {
+            warningMessage = "The frequency is outside the range that can be calculated. The field-region check is skipped.";
+            return;
+        }
+
         warningMessage = FieldRegionWarning.For(distanceMeter, frequencyHz, antennaSizeMeter);
     }
 

@@ -128,7 +128,7 @@
         }
         catch (ArgumentOutOfRangeException)
         {
-            // Happens for extreme values like 1e999, which cannot be calculated.
+            // Happens for extreme values like a frequency of 1e303 MHz, which is infinite in Hz.
             ClearResults();
             errorMessage = "The inputs are outside the range that can be calculated.";
         }
