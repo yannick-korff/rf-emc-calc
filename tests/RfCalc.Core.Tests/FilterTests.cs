@@ -125,11 +125,30 @@ public class FilterTests
     }
 
     [Fact]
-    public void AnEvenChebyshevNeedsADifferentLoad()
+    public void AnEvenChebyshevNeedsTheLoadFromPozarTable8Point4()
     {
+        // Pozar, table 8.4, 0.5 dB ripple, N = 4: g = 1.6703, 1.1926, 2.3661, 0.8419 and g₅ = 1.9841.
+        // Starting with a shunt element, the last one is in series, so g₅ is a conductance: 50 Ω / 1.9841.
         LadderFilterDesign design = LadderFilter.Design(Spec(FilterType.LowPass, 4, FilterResponse.Chebyshev));
+        IReadOnlyList<double> g = LadderFilter.PrototypeValues(FilterResponse.Chebyshev, 4, 0.5);
 
-        Assert.NotEqual(50, design.LoadResistanceOhm, 1e-3);
+        Assert.Equal(50 / 1.9841, design.LoadResistanceOhm, 1e-2);
+        Assert.Equal(1.6703, g[0], 1e-4);
+        Assert.Equal(1.1926, g[1], 1e-4);
+        Assert.Equal(2.3661, g[2], 1e-4);
+        Assert.Equal(0.8419, g[3], 1e-4);
+    }
+
+    [Fact]
+    public void AnEvenChebyshevStartingInSeriesNeedsAHigherLoad()
+    {
+        // Starting with a series element, the last one is a shunt, so g₅ is a resistance: 50 Ω · 1.9841.
+        LadderFilterSpec spec = Spec(FilterType.LowPass, 4, FilterResponse.Chebyshev) with { FirstElement = ElementPosition.Series };
+        LadderFilterDesign design = LadderFilter.Design(spec);
+
+        Assert.Equal(50 * 1.9841, design.LoadResistanceOhm, 1e-2);
+        Assert.Equal(ElementPosition.Series, design.Branches[0].Position);
+        Assert.Equal(BranchKind.Inductor, design.Branches[0].Kind);
     }
 
     // ---------- LC filter: the simulated ladder against the ideal response ----------
@@ -147,7 +166,15 @@ public class FilterTests
     [InlineData(FilterResponse.Chebyshev, FilterType.BandStop, 3)]
     public void TheSimulatedLadderHasTheIdealResponse(FilterResponse response, FilterType type, int order)
     {
-        LadderFilterSpec spec = Spec(type, order, response);
+        // Both ladders, the one starting with a shunt and its dual starting in series, have the same response.
+        foreach (ElementPosition firstElement in new[] { ElementPosition.Shunt, ElementPosition.Series })
+        {
+            AssertIdealResponse(Spec(type, order, response) with { FirstElement = firstElement });
+        }
+    }
+
+    private static void AssertIdealResponse(LadderFilterSpec spec)
+    {
         LadderFilterDesign design = LadderFilter.Design(spec);
 
         foreach (double frequencyHz in new[] { 1e6, 5e6, 8e6, 9e6, 10e6, 11e6, 12e6, 20e6, 100e6 })

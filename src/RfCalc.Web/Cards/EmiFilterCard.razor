@@ -1,15 +1,14 @@
 @implements IShareableCard
 
 <p class="hint">
-    Mains filter with a current-compensated choke, X and Y capacitors. Common-mode noise sees the full choke
-    and both Y capacitors in parallel, differential-mode noise only the leakage inductance and the X capacitor.
-    Above each corner, the attenuation rises with about 40 dB per decade. This is an idealized estimate.
-    Real filters lose attenuation above a few MHz.
-    Datasheets give the leakage inductance either for the whole differential-mode loop or per winding.
-    Per winding counts twice, because the differential-mode current flows through both windings.
+    Idealized estimate for a mains filter with a current-compensated choke, X and Y capacitors.
+    Common-mode noise sees the full choke and both Y capacitors in parallel. Differential-mode noise sees only
+    the leakage inductance and the X capacitor at the mains side. Above each corner, the attenuation rises by 40 dB per decade.
+    This holds when the choke faces the low impedance and the capacitor the high impedance. Near the corner,
+    the filter can amplify instead. Above a few MHz, winding capacitance and ESL reduce the attenuation.
 </p>
 
-<pre class="schematic">@Schematic</pre>
+<pre class="schematic">@(xCapacitors == XCapacitors.BothSides ? BothSidesSchematic : MainsSideSchematic)</pre>
 
 <div class="input-row">
     <label>
@@ -21,14 +20,29 @@
         Leakage (% of L_CM)
         <input inputmode="decimal" @bind="leakagePercentText" @bind:event="oninput" @bind:after="Calculate" />
     </label>
-    <label>
+</div>
+
+<div class="input-row">
+    <label class="wide">
         Leakage given
         <select @bind="leakageBasis" @bind:after="Calculate">
             <option value="@LeakageBasis.WholeLoop">for the whole loop</option>
-            <option value="@LeakageBasis.PerWinding">per winding</option>
+            <option value="@LeakageBasis.PerWinding">for each winding alone</option>
+        </select>
+    </label>
+    <label class="wide">
+        Cx at
+        <select @bind="xCapacitors" @bind:after="Calculate">
+            <option value="@XCapacitors.BothSides">both sides</option>
+            <option value="@XCapacitors.MainsSide">mains side</option>
         </select>
     </label>
 </div>
+
+<p class="hint">
+    A leakage measured on one winding with the other one shorted is already the value of the whole loop.
+    Only a leakage given for each winding alone counts twice, because the differential-mode current flows through both.
+</p>
 
 <div class="input-row">
     <label>
@@ -72,7 +86,8 @@
 
 <p class="hint">
     Leakage current and discharge are limited by safety standards. Take the limits from the product standard of your device.
-    The discharge counts both Cx, because the choke connects them for the direct voltage.
+    The discharge counts all Cx, because the choke connects them for the direct voltage. It starts at the mains peak
+    without a load. With an open neutral, the load pulls N up to L, and both Cy carry the leakage current.
 </p>
 
 <p class="message" role="status">@errorMessage</p>
@@ -91,14 +106,33 @@
 }
 
 @code {
-    private const string Schematic =
+    // The ")" on the N line is a crossing without a connection: the upper Cy goes from L to PE.
+    private const string BothSidesSchematic =
         """
-        L  ──┬──[ L_CM ]──┬────┬── device
-            [Cx]         [Cx] [Cy]
-        N  ──┴──[ L_CM ]──┴────┼── device
-                              [Cy]
-        PE ────────────────────┴──
+        L  ──┬──[ L_CM ]──┬───┬────── device
+            [Cx]         [Cx][Cy]
+        N  ──┴──[ L_CM ]──┴───)──┬─── device
+                              │ [Cy]
+        PE ───────────────────┴──┴───
         """;
+
+    private const string MainsSideSchematic =
+        """
+        L  ──┬──[ L_CM ]──────┬────── device
+            [Cx]             [Cy]
+        N  ──┴──[ L_CM ]──────)──┬─── device
+                              │ [Cy]
+        PE ───────────────────┴──┴───
+        """;
+
+    /// <summary>
+    /// Where the X capacitors sit. Many filters have one on each side of the choke.
+    /// </summary>
+    private enum XCapacitors
+    {
+        BothSides,
+        MainsSide,
+    }
 
     /// <summary>
     /// How the datasheet gives the leakage inductance of the choke.
@@ -117,6 +151,7 @@
     private LeakageBasis leakageBasis = LeakageBasis.WholeLoop;
     private string xCapacitanceText = "470";
     private string xCapacitanceUnit = "nF";
+    private XCapacitors xCapacitors = XCapacitors.BothSides;
     private string yCapacitanceText = "2.2";
     private string yCapacitanceUnit = "nF";
     private string checkFrequencyText = "150";
@@ -195,8 +230,8 @@
             double leakageHenry = leakageBasis == LeakageBasis.PerWinding ? 2 * enteredLeakageHenry : enteredLeakageHenry;
             double commonModeCornerHz = EmiLineFilter.CommonModeCornerHz(chokeHenry, yFarad);
 
-            // Only the Cx on the side of the high impedance forms the low-pass with the leakage inductance.
-            // The Cx on the other side faces a low impedance and adds little to the attenuation.
+            // Only the Cx at the mains side, where the LISN is the high impedance, forms the low-pass with the
+            // leakage inductance. A Cx at the device side faces the low impedance of the bulk capacitor and adds little.
             double differentialModeCornerHz = EmiLineFilter.DifferentialModeCornerHz(leakageHenry, xFarad);
 
             ShowCorners(commonModeCornerHz, differentialModeCornerHz);
@@ -230,11 +265,13 @@
 
     private void ShowSafety(double mainsVoltage, double mainsFrequencyHz, double yFarad, double xFarad, double safeVoltage, double dischargeTimeSecond)
     {
-        // The schematic has a Cx on both sides of the choke. For the direct voltage, they are in parallel.
-        double totalXFarad = 2 * xFarad;
+        // With a Cx on both sides of the choke, they are in parallel for the direct voltage.
+        double totalXFarad = xCapacitors == XCapacitors.BothSides ? 2 * xFarad : xFarad;
         double dischargeResistance = EmiLineFilter.MaximumDischargeResistanceOhm(totalXFarad, mainsVoltage, safeVoltage, dischargeTimeSecond);
+        double leakagePerCapacitor = EmiLineFilter.LeakageCurrentAmpere(mainsVoltage, mainsFrequencyHz, yFarad);
 
-        safetyRows.Add(ResultRow.WithPrefix(EmiLineFilter.LeakageCurrentAmpere(mainsVoltage, mainsFrequencyHz, yFarad), "A", "Leakage per Cy"));
+        safetyRows.Add(ResultRow.WithPrefix(leakagePerCapacitor, "A", "Leakage per Cy"));
+        safetyRows.Add(ResultRow.WithPrefix(2 * leakagePerCapacitor, "A", "Open neutral"));
         safetyRows.Add(ResultRow.WithPrefix(dischargeResistance, "Ω", "Discharge R max"));
         safetyRows.Add(ResultRow.WithPrefix(EmiLineFilter.DischargeResistorPowerWatt(mainsVoltage, dischargeResistance), "W", "Its power"));
     }
@@ -271,6 +308,7 @@
         ["leakageBasis"] = leakageBasis.ToString(),
         ["xCapacitance"] = xCapacitanceText,
         ["xCapacitanceUnit"] = xCapacitanceUnit,
+        ["xAt"] = xCapacitors.ToString(),
         ["yCapacitance"] = yCapacitanceText,
         ["yCapacitanceUnit"] = yCapacitanceUnit,
         ["checkFrequency"] = checkFrequencyText,
@@ -289,6 +327,7 @@
         leakageBasis = values.GetEnum("leakageBasis", leakageBasis);
         xCapacitanceText = values.Get("xCapacitance", xCapacitanceText);
         xCapacitanceUnit = values.GetUnit("xCapacitanceUnit", xCapacitanceUnit, UnitOption.Capacitance);
+        xCapacitors = values.GetEnum("xAt", xCapacitors);
         yCapacitanceText = values.Get("yCapacitance", yCapacitanceText);
         yCapacitanceUnit = values.GetUnit("yCapacitanceUnit", yCapacitanceUnit, UnitOption.Capacitance);
         checkFrequencyText = values.Get("checkFrequency", checkFrequencyText);

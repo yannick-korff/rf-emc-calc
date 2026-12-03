@@ -10,9 +10,46 @@ namespace RfCalc.Core;
 ///
 /// A frequency alone does not fix R and C, because only their product counts. So one of them
 /// is chosen, and the other one follows from the corner.
+///
+/// The source has 0 Ω, or its resistance is part of R. A load R_L at the output is in parallel to
+/// the capacitor of the low-pass or to the resistor of the high-pass. Both then see R ∥ R_L, which
+/// moves the corner up. The low-pass also divides the signal by R_L / (R + R_L) in the passband.
 /// </remarks>
 public static class RcFilter
 {
+    /// <summary>
+    /// The resistance that sets the corner: R alone with an open output, or R ∥ R_L with a load.
+    /// </summary>
+    public static double EffectiveResistanceOhm(double resistanceOhm, double? loadOhm)
+    {
+        Guard.Positive(resistanceOhm);
+
+        if (loadOhm is not double load)
+        {
+            return resistanceOhm;
+        }
+
+        Guard.Positive(load);
+        return resistanceOhm * load / (resistanceOhm + load);
+    }
+
+    /// <summary>
+    /// The loss in the passband that the load causes. Only the low-pass has it, because R and R_L
+    /// form a voltage divider. The high-pass passes the signal through C without loss.
+    /// </summary>
+    public static double PassbandLossDb(FilterType type, double resistanceOhm, double? loadOhm)
+    {
+        Guard.Positive(resistanceOhm);
+
+        if (type != FilterType.LowPass || loadOhm is not double load)
+        {
+            return 0;
+        }
+
+        Guard.Positive(load);
+        return Decibel.FromAmplitudeRatio((resistanceOhm + load) / load);
+    }
+
     public static double CornerFrequencyHz(double resistanceOhm, double capacitanceFarad)
     {
         Guard.Positive(resistanceOhm);

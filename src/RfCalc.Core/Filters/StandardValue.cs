@@ -1,10 +1,13 @@
 namespace RfCalc.Core;
 
 /// <summary>
-/// The E series of standard values for resistors and capacitors: E24 with 5 % and E96 with 1 % tolerance.
+/// The E series of standard values for resistors and capacitors (IEC 60063): E6 with 20 %, E12 with 10 %,
+/// E24 with 5 % and E96 with 1 % tolerance. Most ceramic capacitors come in E6 or E12.
 /// </summary>
 public enum ESeries
 {
+    E6,
+    E12,
     E24,
     E96,
 }
@@ -19,6 +22,10 @@ public enum ESeries
 /// </remarks>
 public static class StandardValue
 {
+    private static readonly double[] E6Values = [10, 15, 22, 33, 47, 68];
+
+    private static readonly double[] E12Values = [10, 12, 15, 18, 22, 27, 33, 39, 47, 56, 68, 82];
+
     private static readonly double[] E24Values =
     [
         10, 11, 12, 13, 15, 16, 18, 20, 22, 24, 27, 30,
@@ -41,7 +48,13 @@ public static class StandardValue
     {
         Guard.Positive(value);
 
-        double[] values = series == ESeries.E24 ? E24Values : E96Values;
+        double[] values = series switch
+        {
+            ESeries.E6 => E6Values,
+            ESeries.E12 => E12Values,
+            ESeries.E24 => E24Values,
+            _ => E96Values,
+        };
 
         // Scale the value into the decade of the table, for example 71.15 Ω to 711.5 for E96 (100 to 1000).
         double tableStart = values[0];

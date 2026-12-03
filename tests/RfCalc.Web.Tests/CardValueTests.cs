@@ -153,6 +153,39 @@ public class CardValueTests : BunitContext
         Assert.Equal("100 nF", RowValue(card, "C"));
     }
 
+    [Fact]
+    public async Task TheEmiFilterDischargesOnlyOneXCapacitorAtTheMainsSide()
+    {
+        // One 470 nF capacitor gives twice the resistance of two.
+        IRenderedComponent<EmiFilterCard> card = Render<EmiFilterCard>();
+        await LoadInputsAsync(card, new ShareValues { ["xAt"] = "MainsSide" });
+
+        Assert.Equal("1.25874 MΩ", RowValue(card, "Discharge R max"));
+        Assert.Equal("317.929 µA", RowValue(card, "Open neutral"));
+    }
+
+    [Fact]
+    public async Task TheRcFilterWithALoadShowsTheShiftedCornerAndTheLoss()
+    {
+        // 1 kΩ and 1 nF with a 10 kΩ load: f_c = 1 / (2π · 909.1 Ω · 1 nF) = 175.07 kHz.
+        IRenderedComponent<RcFilterCard> card = Render<RcFilterCard>();
+        await LoadInputsAsync(card, new ShareValues { ["direction"] = "ComponentsToFrequency", ["load"] = "10" });
+
+        Assert.Equal("175.07 kHz", RowValue(card, "Corner f_c"));
+        Assert.Equal("0.83 dB", RowValue(card, "Passband loss"));
+    }
+
+    [Fact]
+    public async Task TheLcFilterCanStartWithASeriesElement()
+    {
+        IRenderedComponent<LcFilterCard> card = Render<LcFilterCard>();
+        await LoadInputsAsync(card, new ShareValues { ["first"] = "Series", ["response"] = "Chebyshev", ["order"] = "4" });
+
+        // The card joins the words of these labels with non-breaking spaces.
+        Assert.Equal("99.2028 Ω", RowValue(card, "Load R"));
+        Assert.StartsWith("1 series L", card.Find(".result-group td.label").TextContent);
+    }
+
     private static Task LoadInputsAsync<TCard>(IRenderedComponent<TCard> card, ShareValues values)
         where TCard : Microsoft.AspNetCore.Components.IComponent, IShareableCard
     {

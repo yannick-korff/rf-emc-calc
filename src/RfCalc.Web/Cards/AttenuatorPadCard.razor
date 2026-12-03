@@ -155,7 +155,7 @@
         attenuationText = values.Get("attenuation", attenuationText);
         impedanceText = values.Get("impedance", impedanceText);
         topology = values.GetEnum("topology", topology);
-        series = values.GetEnum("series", series);
+        series = values.GetEnum("series", series, [ESeries.E24, ESeries.E96]);
 
         Calculate();
         StateHasChanged();

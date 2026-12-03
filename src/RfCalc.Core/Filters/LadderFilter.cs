@@ -7,7 +7,7 @@ namespace RfCalc.Core;
 /// low-pass prototype values g₁ … gₙ, and calculates their attenuation.
 /// </summary>
 /// <remarks>
-/// The ladder starts with a shunt branch at the source and then alternates between series and shunt.
+/// The ladder starts with a shunt or a series branch at the source and then alternates between series and shunt.
 /// The prototype values g are scaled to the impedance Z₀ and the frequency, as in Pozar,
 /// Microwave Engineering, chapters 8.3 and 8.4. With ω = 2π·f and the fractional bandwidth Δ = B / f₀:
 ///
@@ -74,17 +74,20 @@ public static class LadderFilter
         IReadOnlyList<double> g = PrototypeValues(spec.Response, spec.Order, spec.RippleDb);
         var branches = new List<LadderBranch>();
 
+        bool startsWithShunt = spec.FirstElement == ElementPosition.Shunt;
+
         for (int index = 0; index < spec.Order; index++)
         {
-            // The first branch (g₁) is a shunt branch, then series and shunt alternate.
+            // The first branch (g₁) is at the source, then series and shunt alternate.
             // In the low-pass prototype, a shunt branch is a capacitor and a series branch an inductor.
-            bool isShunt = index % 2 == 0;
+            bool isFirstKind = index % 2 == 0;
+            bool isShunt = isFirstKind == startsWithShunt;
             branches.Add(isShunt ? ShuntBranch(spec, g[index]) : SeriesBranch(spec, g[index]));
         }
 
         // gₙ₊₁ is a resistance if the last branch is a shunt branch, and a conductance if it is a series branch.
         double normalizedLoad = g[spec.Order];
-        bool lastIsShunt = (spec.Order - 1) % 2 == 0;
+        bool lastIsShunt = branches[^1].Position == ElementPosition.Shunt;
         double loadResistance = lastIsShunt ? normalizedLoad * spec.ImpedanceOhm : spec.ImpedanceOhm / normalizedLoad;
 
         return new LadderFilterDesign(branches, spec.ImpedanceOhm, loadResistance);
@@ -284,7 +287,8 @@ public static class LadderFilter
             values.Add(4 * A(k - 1) * A(k) / (B(k - 1) * values[k - 2]));
         }
 
-        // An even order needs a different load, so the passband ripple stays symmetric.
+        // An even order has the full ripple loss at DC, because Tₙ(0) = ±1. At DC, the lossless ladder is a
+        // direct connection, so this loss can only come from a load that differs from the source.
         double load = order % 2 == 1 ? 1 : Math.Pow(1 / Math.Tanh(beta / 4), 2);
         values.Add(load);
 

@@ -5,6 +5,10 @@ namespace RfCalc.Core;
 /// For a band-pass and a band-stop, it is the center frequency, and the bandwidth is the width
 /// of the passband or stopband.
 /// </summary>
+/// <remarks>
+/// The first element at the source is a shunt element by default. A series element first gives the
+/// dual circuit with the same response: a low-pass then has one more inductor instead of one more capacitor.
+/// </remarks>
 public sealed record LadderFilterSpec(
     FilterResponse Response,
     FilterType Type,
@@ -12,7 +16,8 @@ public sealed record LadderFilterSpec(
     double FrequencyHz,
     double BandwidthHz,
     double ImpedanceOhm,
-    double RippleDb);
+    double RippleDb,
+    ElementPosition FirstElement = ElementPosition.Shunt);
 
 /// <summary>
 /// The branches of a ladder filter from the source to the load, and the load resistance it is designed for.

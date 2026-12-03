@@ -1,8 +1,9 @@
 @implements IShareableCard
 
 <p class="hint">
-    RC low-pass or high-pass of the first order: f_c = 1/(2π·R·C), and 20 dB per decade beyond the corner.
-    A frequency alone does not fix R and C, so R is chosen and C follows, with the nearest standard value.
+    First-order RC low-pass or high-pass. f_c = 1/(2π·R·C) is the 3 dB point. Outside the passband,
+    the attenuation rises by 20 dB per decade. Only R·C sets f_c, so you choose R and get C with its nearest
+    standard value. R includes the source resistance. A load R_L is in parallel to the output.
 </p>
 
 <div class="input-row">
@@ -41,11 +42,18 @@
 </div>
 
 <div class="input-row">
+    <label>
+        Load R_L (optional)
+        <input inputmode="decimal" @bind="loadText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <UnitSelect Units="UnitOption.Resistance" @bind-Value="loadUnit" @bind-Value:after="Calculate" />
     @if (direction == Direction.FrequencyToComponents)
     {
         <label>
             Standard values
             <select @bind="series" @bind:after="Calculate">
+                <option value="@ESeries.E6">E6 (20 %)</option>
+                <option value="@ESeries.E12">E12 (10 %)</option>
                 <option value="@ESeries.E24">E24 (5 %)</option>
                 <option value="@ESeries.E96">E96 (1 %)</option>
             </select>
@@ -59,6 +67,9 @@
         </label>
         <UnitSelect Units="UnitOption.Capacitance" @bind-Value="capacitanceUnit" @bind-Value:after="Calculate" />
     }
+</div>
+
+<div class="input-row">
     <label>
         Attenuation at
         <input inputmode="decimal" @bind="checkFrequencyText" @bind:event="oninput" @bind:after="Calculate" />
@@ -111,9 +122,14 @@
     private string cornerUnit = "kHz";
     private string resistanceText = "1";
     private string resistanceUnit = "kΩ";
+
+    // Empty, so the output is open until the user enters a load.
+    private string loadText = "";
+    private string loadUnit = "kΩ";
     private string capacitanceText = "1";
     private string capacitanceUnit = "nF";
-    private ESeries series = ESeries.E24;
+    // Most ceramic capacitors come in E12.
+    private ESeries series = ESeries.E12;
     private string checkFrequencyText = "1.5";
     private string checkFrequencyUnit = "MHz";
 
@@ -152,21 +168,44 @@
             return;
         }
 
+        double? loadOhm = null;
+
+        if (!string.IsNullOrWhiteSpace(loadText))
+        {
+            if (!InputReader.TryReadPositive(loadText, loadUnit, UnitOption.Resistance, "load R_L", out double load, out errorMessage))
+            {
+                return;
+            }
+
+            loadOhm = load;
+        }
+
         try
         {
+            // With a load, R ∥ R_L sets the corner instead of R alone.
+            double effectiveOhm = RcFilter.EffectiveResistanceOhm(resistanceOhm, loadOhm);
+            double passbandLossDb = RcFilter.PassbandLossDb(filterType, resistanceOhm, loadOhm);
+
             double? cornerHz = direction == Direction.FrequencyToComponents
-                ? DesignCapacitor(resistanceOhm)
-                : AnalyzeComponents(resistanceOhm);
+                ? DesignCapacitor(effectiveOhm)
+                : AnalyzeComponents(effectiveOhm);
 
             if (cornerHz is null)
             {
                 return;
             }
 
-            (string value, string unit) = NumberFormatting.FormatWithPrefix(checkFrequencyHz, "Hz");
-            filterRows.Add(ResultRow.InDecibel(RcFilter.AttenuationDb(filterType, checkFrequencyHz, cornerHz.Value), "dB", $"At {value} {unit}"));
+            if (loadOhm is not null)
+            {
+                filterRows.Add(ResultRow.WithPrefix(effectiveOhm, "Ω", "R ∥ R_L"));
+                filterRows.Add(ResultRow.InDecibel(passbandLossDb, "dB", "Passband loss"));
+            }
 
-            PrepareChart(cornerHz.Value, checkFrequencyHz);
+            (string value, string unit) = NumberFormatting.FormatWithPrefix(checkFrequencyHz, "Hz");
+            double attenuationDb = passbandLossDb + RcFilter.AttenuationDb(filterType, checkFrequencyHz, cornerHz.Value);
+            filterRows.Add(ResultRow.InDecibel(attenuationDb, "dB", $"At {value} {unit}"));
+
+            PrepareChart(cornerHz.Value, checkFrequencyHz, passbandLossDb);
         }
         catch (ArgumentOutOfRangeException)
         {
@@ -181,7 +220,7 @@
     /// The chart is drawn with the real corner, so in the design direction it shows the filter
     /// with the standard value that is actually built.
     /// </summary>
-    private void PrepareChart(double cornerHz, double checkFrequencyHz)
+    private void PrepareChart(double cornerHz, double checkFrequencyHz, double passbandLossDb)
     {
         double cornerDecade = Math.Round(Math.Log10(cornerHz));
         lowestDecade = cornerDecade - DecadesAroundCorner;
@@ -189,12 +228,12 @@
         chartCheckFrequencyHz = checkFrequencyHz;
 
         FilterType type = filterType;
-        curves = [new("Attenuation", frequencyHz => RcFilter.AttenuationDb(type, frequencyHz, cornerHz), IsDashed: false)];
+        curves = [new("Attenuation", frequencyHz => passbandLossDb + RcFilter.AttenuationDb(type, frequencyHz, cornerHz), IsDashed: false)];
         cornerMarkers = [new ChartMarker(cornerHz, "f_c")];
     }
 
     /// <summary>
-    /// f_c and R are given. Shows the exact C, the nearest standard value and the corner it really gives.
+    /// f_c and R (or R ∥ R_L) are given. Shows the exact C, the nearest standard value and the corner it really gives.
     /// Returns that real corner, so the attenuation is calculated for the part that is built,
     /// or null if the corner is not valid.
     /// </summary>
@@ -243,6 +282,8 @@
         ["cornerUnit"] = cornerUnit,
         ["resistance"] = resistanceText,
         ["resistanceUnit"] = resistanceUnit,
+        ["load"] = loadText,
+        ["loadUnit"] = loadUnit,
         ["capacitance"] = capacitanceText,
         ["capacitanceUnit"] = capacitanceUnit,
         ["series"] = series.ToString(),
@@ -258,6 +299,8 @@
         cornerUnit = values.GetUnit("cornerUnit", cornerUnit, UnitOption.Frequency);
         resistanceText = values.Get("resistance", resistanceText);
         resistanceUnit = values.GetUnit("resistanceUnit", resistanceUnit, UnitOption.Resistance);
+        loadText = values.Get("load", loadText);
+        loadUnit = values.GetUnit("loadUnit", loadUnit, UnitOption.Resistance);
         capacitanceText = values.Get("capacitance", capacitanceText);
         capacitanceUnit = values.GetUnit("capacitanceUnit", capacitanceUnit, UnitOption.Capacitance);
         series = values.GetEnum("series", series);

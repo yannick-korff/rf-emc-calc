@@ -1,10 +1,10 @@
 @implements IShareableCard
 
 <p class="hint">
-    Butterworth or Chebyshev filter as an LC ladder: the ladder starts with a shunt branch at the source
-    and alternates with series branches. For band-pass and band-stop, each branch holds an L and a C,
-    in series (L+C) or in parallel (L∥C), all tuned to f₀. For Chebyshev, the corner is the end of the
-    ripple band. The chart is calculated from the element values.
+    Butterworth or Chebyshev LC ladder between Z₀ at the source and at the load. The first element sits at the source,
+    then series and shunt alternate. Band filters use L and C in series (L+C) or in parallel (L∥C), all tuned to f₀.
+    The corners are the 3 dB points for Butterworth and the ends of the ripple band for Chebyshev.
+    For band filters, B = f₂ − f₁ and f₀ = √(f₁·f₂). All parts are lossless. The chart is calculated from the element values.
 </p>
 
 <div class="input-row">
@@ -31,6 +31,13 @@
             {
                 <option value="@value">@value</option>
             }
+        </select>
+    </label>
+    <label>
+        First
+        <select @bind="firstElement" @bind:after="Calculate">
+            <option value="@ElementPosition.Shunt">shunt</option>
+            <option value="@ElementPosition.Series">series</option>
         </select>
     </label>
 </div>
@@ -110,6 +117,7 @@
     private FilterType filterType = FilterType.LowPass;
     private FilterResponse response = FilterResponse.Butterworth;
     private int order = 3;
+    private ElementPosition firstElement = ElementPosition.Shunt;
     private string frequencyText = "100";
     private string frequencyUnit = "MHz";
     private string bandwidthText = "20";
@@ -215,7 +223,7 @@
             return null;
         }
 
-        return new LadderFilterSpec(response, filterType, order, frequencyHz, bandwidthHz, impedanceOhm, rippleDb);
+        return new LadderFilterSpec(response, filterType, order, frequencyHz, bandwidthHz, impedanceOhm, rippleDb, firstElement);
     }
 
     // ---------- Showing the results ----------
@@ -352,6 +360,7 @@
         ["type"] = filterType.ToString(),
         ["response"] = response.ToString(),
         ["order"] = order.ToString(),
+        ["first"] = firstElement.ToString(),
         ["frequency"] = frequencyText,
         ["frequencyUnit"] = frequencyUnit,
         ["bandwidth"] = bandwidthText,
@@ -368,6 +377,7 @@
         filterType = values.GetEnum("type", filterType);
         response = values.GetEnum("response", response);
         order = values.GetInt("order", order, 1, LadderFilter.MaximumOrder);
+        firstElement = values.GetEnum("first", firstElement);
         frequencyText = values.Get("frequency", frequencyText);
         frequencyUnit = values.GetUnit("frequencyUnit", frequencyUnit, UnitOption.Frequency);
         bandwidthText = values.Get("bandwidth", bandwidthText);
