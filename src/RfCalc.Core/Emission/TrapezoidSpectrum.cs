@@ -5,9 +5,10 @@ namespace RfCalc.Core;
 /// </summary>
 /// <remarks>
 /// The signal switches between 0 and the amplitude A with the period T. The pulse width τ is
-/// measured between the 50 % points. The rise time and the fall time are both t_r, measured over
+/// measured between the 50 % points. The rise time t_r and the fall time t_f are measured over
 /// the whole edge from 0 to 100 %. Datasheets and oscilloscopes give the rise time from 10 to 90 %
 /// instead, which is 0.8 · t_r for a straight edge. <see cref="WholeEdgeSecondFromRiseTime"/> converts it.
+/// With different edges, the faster one sets f₂, because it has more high-frequency content.
 ///
 /// The amplitudes of the harmonics stay below an envelope with two corner frequencies:
 /// up to f₁ = 1 / (π·τ) the envelope is flat at 2·A·τ / T, between f₁ and f₂ = 1 / (π·t_r)
@@ -23,12 +24,13 @@ namespace RfCalc.Core;
 /// </remarks>
 public sealed class TrapezoidSpectrum
 {
-    private TrapezoidSpectrum(double amplitudeVolt, double frequencyHz, double dutyCycle, double riseTimeSecond)
+    private TrapezoidSpectrum(double amplitudeVolt, double frequencyHz, double dutyCycle, double riseTimeSecond, double fallTimeSecond)
     {
         AmplitudeVolt = amplitudeVolt;
         FrequencyHz = frequencyHz;
         DutyCycle = dutyCycle;
         RiseTimeSecond = riseTimeSecond;
+        FallTimeSecond = fallTimeSecond;
     }
 
     public double AmplitudeVolt { get; }
@@ -43,7 +45,20 @@ public sealed class TrapezoidSpectrum
     /// </summary>
     public double DutyCycle { get; }
 
+    /// <summary>
+    /// The whole rising edge from 0 to 100 %.
+    /// </summary>
     public double RiseTimeSecond { get; }
+
+    /// <summary>
+    /// The whole falling edge from 100 to 0 %.
+    /// </summary>
+    public double FallTimeSecond { get; }
+
+    /// <summary>
+    /// The faster of the two edges, which sets f₂.
+    /// </summary>
+    public double FasterEdgeSecond => Math.Min(RiseTimeSecond, FallTimeSecond);
 
     public double PeriodSecond => 1 / FrequencyHz;
 
@@ -62,9 +77,9 @@ public sealed class TrapezoidSpectrum
     public double FirstCornerFrequencyHz => 1 / (Math.PI * ShorterPartSecond);
 
     /// <summary>
-    /// The corner frequency f₂ = 1 / (π·t_r), where the envelope starts to fall with 40 dB per decade.
+    /// The corner frequency f₂ = 1 / (π·t_r) of the faster edge, where the envelope starts to fall with 40 dB per decade.
     /// </summary>
-    public double SecondCornerFrequencyHz => 1 / (Math.PI * RiseTimeSecond);
+    public double SecondCornerFrequencyHz => 1 / (Math.PI * FasterEdgeSecond);
 
     /// <summary>
     /// The flat part of the envelope below f₁, which is 2·A·τ / T.
@@ -98,8 +113,9 @@ public sealed class TrapezoidSpectrum
     }
 
     /// <summary>
-    /// The rise and the fall must both fit into the pulse and into the pause between two pulses.
-    /// Otherwise, the signal is no trapezoid anymore.
+    /// The longest edge that fits, if both edges are equal. The pulse and the pause are measured at the
+    /// 50 % points, so half of each edge lies inside them. Both edges together must fit into the pulse
+    /// and into the pause: (t_r + t_f) / 2 ≤ min(τ, T − τ). Otherwise, the signal is no trapezoid anymore.
     /// </summary>
     public static double MaximumRiseTimeSecond(double frequencyHz, double dutyCycle)
     {
@@ -112,21 +128,27 @@ public sealed class TrapezoidSpectrum
 
     public static TrapezoidSpectrum Create(double amplitudeVolt, double frequencyHz, double dutyCycle, double riseTimeSecond)
     {
+        return Create(amplitudeVolt, frequencyHz, dutyCycle, riseTimeSecond, riseTimeSecond);
+    }
+
+    public static TrapezoidSpectrum Create(double amplitudeVolt, double frequencyHz, double dutyCycle, double riseTimeSecond, double fallTimeSecond)
+    {
         Guard.Positive(amplitudeVolt);
         Guard.Positive(frequencyHz);
         Guard.Positive(riseTimeSecond);
+        Guard.Positive(fallTimeSecond);
 
         if (!IsValidDutyCycle(dutyCycle))
         {
             throw new ArgumentOutOfRangeException(nameof(dutyCycle), dutyCycle, "The duty cycle must be between 0 and 1.");
         }
 
-        if (riseTimeSecond > MaximumRiseTimeSecond(frequencyHz, dutyCycle))
+        if ((riseTimeSecond + fallTimeSecond) / 2 > MaximumRiseTimeSecond(frequencyHz, dutyCycle))
         {
-            throw new ArgumentOutOfRangeException(nameof(riseTimeSecond), riseTimeSecond, "The rise time must fit into the pulse and into the pause.");
+            throw new ArgumentOutOfRangeException(nameof(riseTimeSecond), riseTimeSecond, "The edges must fit into the pulse and into the pause.");
         }
 
-        return new TrapezoidSpectrum(amplitudeVolt, frequencyHz, dutyCycle, riseTimeSecond);
+        return new TrapezoidSpectrum(amplitudeVolt, frequencyHz, dutyCycle, riseTimeSecond, fallTimeSecond);
     }
 
     /// <summary>
@@ -144,13 +166,18 @@ public sealed class TrapezoidSpectrum
     }
 
     /// <summary>
-    /// The exact amplitude of the n-th harmonic at n·f:
+    /// The exact amplitude of the n-th harmonic at n·f. With equal edges, it is
     /// cₙ = 2·A·τ/T · |sinc(n·π·τ/T)| · |sinc(n·π·t_r/T)|, with sinc(x) = sin(x) / x.
     /// </summary>
     /// <remarks>
     /// The two sinc terms are the reason for the corner frequencies. Each of them falls with 1/x
     /// at high frequencies, which gives the slopes of 20 and 40 dB per decade.
     /// At a duty cycle of 50 %, the first sinc term is zero for all even harmonics.
+    ///
+    /// The general form also holds for different edges. The derivative of the signal is a pulse of A / t_r
+    /// on the rising edge and of −A / t_f on the falling edge, which lie τ apart. Its harmonics give
+    /// cₙ = A / (n·π) · |s_r − s_f · e^(−j·2π·n·τ/T)|, with s_r = sinc(n·π·t_r/T) and s_f = sinc(n·π·t_f/T).
+    /// For equal edges, this is the formula above.
     /// </remarks>
     public double HarmonicAmplitudeVolt(int harmonicNumber)
     {
@@ -159,10 +186,14 @@ public sealed class TrapezoidSpectrum
             throw new ArgumentOutOfRangeException(nameof(harmonicNumber), harmonicNumber, "The first harmonic has the number 1.");
         }
 
-        double pulseTerm = Sinc(harmonicNumber * Math.PI * ShorterPartSecond / PeriodSecond);
         double riseTerm = Sinc(harmonicNumber * Math.PI * RiseTimeSecond / PeriodSecond);
+        double fallTerm = Sinc(harmonicNumber * Math.PI * FallTimeSecond / PeriodSecond);
+        double phase = 2 * Math.PI * harmonicNumber * DutyCycle;
 
-        return LowFrequencyEnvelopeVolt * Math.Abs(pulseTerm) * Math.Abs(riseTerm);
+        // |s_r − s_f·e^(−jφ)|² = s_r² + s_f² − 2·s_r·s_f·cos φ
+        double magnitudeSquared = riseTerm * riseTerm + fallTerm * fallTerm - 2 * riseTerm * fallTerm * Math.Cos(phase);
+
+        return AmplitudeVolt / (harmonicNumber * Math.PI) * Math.Sqrt(Math.Max(0, magnitudeSquared));
     }
 
     /// <summary>

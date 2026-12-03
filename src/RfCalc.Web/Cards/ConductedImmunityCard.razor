@@ -1,9 +1,9 @@
 @implements IShareableCard
 
 <p class="hint">
-    Amplifier power for a conducted immunity test according to IEC 61000-4-6. The test level U₀ is the
-    open-circuit voltage of a 150 Ω source. The amplifier sees it through the attenuator as a 50 Ω source,
-    so it delivers (U₀/2)²/50 times the attenuation. With 80 % AM, the peak is 3.24 times the carrier power.
+    Amplifier power for a conducted immunity test to IEC 61000-4-6 with a CDN. The test level U₀ is the open-circuit voltage
+    of a 150 Ω source. The amplifier and the attenuator form a 50 Ω source with the EMF U₀, and the CDN adds 100 Ω.
+    The amplifier needs the power (U₀/2)²/50 into 50 Ω, times the attenuation. With 80 % AM, the peak is 3.24 times the carrier power.
 </p>
 
 <div class="input-row">
@@ -39,7 +39,7 @@
 </datalist>
 
 <p class="hint">
-    The margin covers the cable loss and the deviation of the real CDN from the ideal 150 Ω.
+    Use the margin for the cable loss and the losses of the real CDN.
     The standard assumes an EUT with 150 Ω. A real EUT has its own common-mode impedance:
     a lower one gets less voltage, but more current.
 </p>
@@ -136,6 +136,7 @@
         calibrationRows.Add(ResultRow.InDecibel(ToDbuV(power.CalibrationVoltageVolt), "dBµV", "At 50 Ω receiver"));
 
         powerRows.Add(ResultRow.WithPrefix(power.CarrierPowerWatt, "W", "Carrier"));
+        powerRows.Add(ResultRow.WithPrefix(power.AveragePowerWatt, "W", "Average"));
         powerRows.Add(ResultRow.WithPrefix(power.PeakEnvelopePowerWatt, "W", "PEP"));
         powerRows.Add(ResultRow.WithPrefix(power.RequiredAmplifierPowerWatt, "W", "Required", isHighlighted: true));
         powerRows.Add(ResultRow.InDecibel(ToDbm(power.RequiredAmplifierPowerWatt), "dBm", "Required", isHighlighted: true));

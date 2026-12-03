@@ -1,8 +1,9 @@
 @implements IShareableCard
 
 <p class="hint">
-    Amplifier power for a radiated immunity test according to IEC 61000-4-3.
-    The test level is the field of the unmodulated carrier. With 80 % AM, the amplifier has to deliver 3.24 times the carrier power at the peak.
+    Amplifier power for a radiated immunity test to IEC 61000-4-3. The test level is the RMS field of the unmodulated carrier.
+    With 80 % AM, the peak envelope power is 1.8² = 3.24 times the carrier power. The formula assumes free space and the far field
+    at the test distance, with G as the gain at the test frequency and d measured to the phase center of the antenna.
 </p>
 
 <div class="input-row">
@@ -42,12 +43,23 @@
     </label>
 </div>
 
+<div class="input-row">
+    <label>
+        Antenna VSWR
+        <input inputmode="decimal" @bind="antennaVswrText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <label>
+        Frequency (MHz, optional)
+        <input inputmode="decimal" @bind="frequencyText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+</div>
+
 <p class="hint">
-    The margin covers what the free-space formula does not know: the field uniformity (0 to +6 dB),
-    the compression of the amplifier and the difference to the calibrated field.
+    Use the margin for what the formula ignores: the field uniformity of 0 to +6 dB, reflections in the chamber
+    and the compression of the amplifier. With the frequency, the card checks the field region at the distance.
 </p>
 
-<p class="message" role="status">@errorMessage</p>
+<p role="status" class="message @(warningMessage is not null ? "warning" : null)">@(errorMessage ?? warningMessage)</p>
 
 @if (errorMessage is null)
 {
@@ -68,12 +80,15 @@
     private string gainUnit = GainUnit.Dbi;
     private string cableLossText = "0";
     private string marginText = "0";
+    private string antennaVswrText = "1";
+    private string frequencyText = "";
 
     // ---------- Results ----------
 
     private List<ResultRow> fieldRows = [];
     private List<ResultRow> powerRows = [];
     private string? errorMessage;
+    private string? warningMessage;
 
     protected override void OnInitialized()
     {
@@ -89,7 +104,9 @@
         double DistanceMeter,
         double GainDbi,
         double CableLossDb,
-        double MarginDb);
+        double MarginDb,
+        double AntennaVswr,
+        double? FrequencyHz);
 
     private void Calculate()
     {
@@ -104,9 +121,14 @@
         {
             var power = RadiatedImmunityPower.ForTestLevel(
                 inputs.TestLevelVoltPerMeter, inputs.ModulationDepth, inputs.CableLossDb,
-                inputs.GainDbi, inputs.DistanceMeter, inputs.MarginDb);
+                inputs.GainDbi, inputs.DistanceMeter, inputs.MarginDb, inputs.AntennaVswr);
 
             ShowResults(inputs.TestLevelVoltPerMeter, power);
+
+            if (inputs.FrequencyHz is double frequencyHz)
+            {
+                warningMessage = FieldRegionWarning.For(inputs.DistanceMeter, frequencyHz, antennaSizeMeter: null);
+            }
         }
         catch (ArgumentOutOfRangeException)
         {
@@ -155,9 +177,27 @@
             return null;
         }
 
+        if (!NumberFormatting.TryParse(antennaVswrText, out double antennaVswr) || !ReflectionCoefficient.IsValidVswr(antennaVswr))
+        {
+            errorMessage = "The antenna VSWR must be at least 1. Use 1 for a matched antenna.";
+            return null;
+        }
+
+        double? frequencyHz = null;
+
+        if (!string.IsNullOrWhiteSpace(frequencyText))
+        {
+            if (!InputReader.TryReadPositive(frequencyText, "frequency", out double frequencyMhz, out errorMessage))
+            {
+                return null;
+            }
+
+            frequencyHz = UnitOption.ToSi(frequencyMhz, "MHz", UnitOption.Frequency);
+        }
+
         double gainDbi = GainUnit.ToDbi(gain, gainUnit);
 
-        return new Inputs(testLevelVoltPerMeter, modulationDepthPercent / 100, distanceMeter, gainDbi, cableLossDb, marginDb);
+        return new Inputs(testLevelVoltPerMeter, modulationDepthPercent / 100, distanceMeter, gainDbi, cableLossDb, marginDb, antennaVswr, frequencyHz);
     }
 
     // ---------- Showing the results ----------
@@ -168,8 +208,14 @@
     private void ShowResults(double testLevelVoltPerMeter, RadiatedImmunityPower power)
     {
         fieldRows.Add(ResultRow.WithPrefix(testLevelVoltPerMeter, "V/m", "Carrier"));
-        fieldRows.Add(ResultRow.WithPrefix(power.PeakFieldVoltPerMeter, "V/m", "Peak"));
-        fieldRows.Add(ResultRow.InDecibel(FieldLevel.ToDecibelMicrovoltPerMeter(power.PeakFieldVoltPerMeter), "dBµV/m", "Peak"));
+        // The field at the envelope peak is an RMS value over one RF period, like the test level.
+        fieldRows.Add(ResultRow.WithPrefix(power.PeakFieldVoltPerMeter, "V/m", "Envelope peak (RMS)"));
+        fieldRows.Add(ResultRow.InDecibel(FieldLevel.ToDecibelMicrovoltPerMeter(power.PeakFieldVoltPerMeter), "dBµV/m", "Envelope peak (RMS)"));
+
+        if (power.AntennaMismatchLossDb > 0)
+        {
+            powerRows.Add(ResultRow.InDecibel(power.AntennaMismatchLossDb, "dB", "Antenna mismatch"));
+        }
 
         powerRows.Add(ResultRow.WithPrefix(power.CarrierPowerWatt, "W", "Carrier"));
         powerRows.Add(ResultRow.WithPrefix(power.AveragePowerWatt, "W", "Average"));
@@ -189,6 +235,7 @@
         fieldRows = [];
         powerRows = [];
         errorMessage = null;
+        warningMessage = null;
     }
 
     // ---------- Sharing ----------
@@ -202,6 +249,8 @@
         ["gainUnit"] = gainUnit,
         ["cableLoss"] = cableLossText,
         ["margin"] = marginText,
+        ["antennaVswr"] = antennaVswrText,
+        ["frequency"] = frequencyText,
     };
 
     public void LoadInputs(ShareValues values)
@@ -213,6 +262,8 @@
         gainUnit = values.GetOneOf("gainUnit", gainUnit, GainUnit.All);
         cableLossText = values.Get("cableLoss", cableLossText);
         marginText = values.Get("margin", marginText);
+        antennaVswrText = values.Get("antennaVswr", antennaVswrText);
+        frequencyText = values.Get("frequency", frequencyText);
 
         Calculate();
         StateHasChanged();

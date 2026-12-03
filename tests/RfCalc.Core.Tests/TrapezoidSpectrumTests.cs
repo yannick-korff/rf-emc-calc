@@ -98,6 +98,75 @@ public class TrapezoidSpectrumTests
         Assert.Equal(pulse.EnvelopeVolt(harmonicNumber * 1e6), inverse.EnvelopeVolt(harmonicNumber * 1e6), 1e-12);
     }
 
+    [Theory]
+    [InlineData(0.5, 2e-9, 6e-9)]
+    [InlineData(0.3, 8e-9, 1e-9)]
+    [InlineData(0.8, 3e-9, 12e-9)]
+    public void NoHarmonicIsAboveTheEnvelopeWithDifferentEdges(double dutyCycle, double riseTimeSecond, double fallTimeSecond)
+    {
+        var spectrum = TrapezoidSpectrum.Create(3.3, 1e6, dutyCycle, riseTimeSecond, fallTimeSecond);
+
+        for (int harmonicNumber = 1; harmonicNumber <= 2000; harmonicNumber++)
+        {
+            double harmonic = spectrum.HarmonicAmplitudeVolt(harmonicNumber);
+            double envelope = spectrum.EnvelopeVolt(harmonicNumber * spectrum.FrequencyHz);
+
+            Assert.True(harmonic <= envelope * (1 + 1e-9), $"Harmonic {harmonicNumber} is above the envelope.");
+        }
+    }
+
+    [Fact]
+    public void TheFasterEdgeSetsTheSecondCorner()
+    {
+        var spectrum = TrapezoidSpectrum.Create(1, 1e6, 0.5, 10e-9, 2e-9);
+
+        Assert.Equal(1 / (Math.PI * 2e-9), spectrum.SecondCornerFrequencyHz, 1e-3);
+    }
+
+    [Fact]
+    public void DifferentEdgesMatchANumericalFourierTransform()
+    {
+        // 1 V, 1 MHz, 30 % duty cycle, 20 ns rise and 80 ns fall, sampled with 100 000 points per period.
+        var spectrum = TrapezoidSpectrum.Create(1, 1e6, 0.3, 20e-9, 80e-9);
+
+        foreach (int harmonicNumber in new[] { 1, 2, 3, 7, 25 })
+        {
+            Assert.Equal(NumericalHarmonic(0.3, 20e-9, 80e-9, harmonicNumber), spectrum.HarmonicAmplitudeVolt(harmonicNumber), 1e-5);
+        }
+    }
+
+    /// <summary>
+    /// The peak amplitude of a harmonic from the samples of one period: 2 · |Σ x(t) · e^(−jωt)| / N.
+    /// The pulse is centered between the 50 % points of its edges.
+    /// </summary>
+    private static double NumericalHarmonic(double dutyCycle, double riseSecond, double fallSecond, int harmonicNumber)
+    {
+        const int SampleCount = 100_000;
+        const double PeriodSecond = 1e-6;
+        double riseStart = 0;
+        double riseEnd = riseSecond;
+        double fallStart = riseSecond / 2 + dutyCycle * PeriodSecond - fallSecond / 2;
+        double fallEnd = fallStart + fallSecond;
+
+        double real = 0;
+        double imaginary = 0;
+
+        for (int index = 0; index < SampleCount; index++)
+        {
+            double time = index * PeriodSecond / SampleCount;
+            double value = time < riseEnd ? (time - riseStart) / riseSecond
+                : time < fallStart ? 1
+                : time < fallEnd ? 1 - (time - fallStart) / fallSecond
+                : 0;
+            double angle = 2 * Math.PI * harmonicNumber * time / PeriodSecond;
+
+            real += value * Math.Cos(angle);
+            imaginary -= value * Math.Sin(angle);
+        }
+
+        return 2 * Math.Sqrt(real * real + imaginary * imaginary) / SampleCount;
+    }
+
     [Fact]
     public void TheEnvelopeOfALongPulseFollowsTheShortPause()
     {

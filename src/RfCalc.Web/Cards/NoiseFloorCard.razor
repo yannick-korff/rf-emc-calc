@@ -1,19 +1,38 @@
 @implements IShareableCard
 
 <p class="hint">
-    Noise floor = −174 dBm/Hz + 10·lg(RBW) + NF. With a preamplifier, the noise figures combine with
-    the Friis formula. Peak and quasi-peak detectors show more than this RMS noise.
+    Noise floor = −174 dBm/Hz + 10·lg(B) + NF, at 290 K and 50 Ω. B is the noise bandwidth. The CISPR bandwidths
+    are 6 dB bandwidths with a noise bandwidth about 25 % smaller, so the real floor is about 1 dB lower.
+    A preamplifier combines with the receiver by the Friis formula, and a loss in front adds to the noise figure.
+    The result is RMS noise. Peak and quasi-peak read higher, the average detector about 1 dB lower.
 </p>
 
 <div class="input-row">
+    <label>
+        CISPR band
+        <select value="@CurrentBand" @onchange="SelectBand">
+            <option value="">other</option>
+            @foreach (CisprBand band in CisprBands)
+            {
+                <option value="@band.Name">@band.Name: @band.Text @band.Unit</option>
+            }
+        </select>
+    </label>
     <label>
         RBW
         <input inputmode="decimal" @bind="bandwidthText" @bind:event="oninput" @bind:after="Calculate" />
     </label>
     <UnitSelect Units="UnitOption.Frequency" @bind-Value="bandwidthUnit" @bind-Value:after="Calculate" />
+</div>
+
+<div class="input-row">
     <label>
         Receiver NF (dB)
         <input inputmode="decimal" @bind="receiverNoiseFigureText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <label>
+        Loss in front (dB)
+        <input inputmode="decimal" @bind="inputLossText" @bind:event="oninput" @bind:after="Calculate" />
     </label>
 </div>
 
@@ -50,11 +69,48 @@
     /// </summary>
     private const double InputImpedanceOhm = 50;
 
+    /// <summary>
+    /// The resolution bandwidths of CISPR 16-1-1 for the frequency bands A to E.
+    /// </summary>
+    private readonly record struct CisprBand(string Name, string Text, string Unit);
+
+    private static readonly CisprBand[] CisprBands =
+    [
+        new("A", "200", "Hz"),
+        new("B", "9", "kHz"),
+        new("C/D", "120", "kHz"),
+        new("E", "1", "MHz"),
+    ];
+
+    /// <summary>
+    /// The band whose bandwidth is entered, or empty for another bandwidth.
+    /// </summary>
+    private string CurrentBand =>
+        CisprBands.FirstOrDefault(band => band.Text == bandwidthText.Trim() && band.Unit == bandwidthUnit).Name ?? "";
+
+    /// <summary>
+    /// Fills in the bandwidth of the chosen band. "other" keeps the entered bandwidth.
+    /// </summary>
+    private void SelectBand(ChangeEventArgs change)
+    {
+        foreach (CisprBand band in CisprBands)
+        {
+            if (band.Name == change.Value as string)
+            {
+                bandwidthText = band.Text;
+                bandwidthUnit = band.Unit;
+                Calculate();
+                return;
+            }
+        }
+    }
+
     // ---------- Inputs ----------
 
     private string bandwidthText = "120";
     private string bandwidthUnit = "kHz";
     private string receiverNoiseFigureText = "10";
+    private string inputLossText = "0";
     private bool hasPreamplifier;
     private string preampGainText = "20";
     private string preampNoiseFigureText = "3";
@@ -84,11 +140,18 @@
         try
         {
             if (!TryReadNoiseFigure(receiverNoiseFigureText, "receiver", out double receiverNoiseFigureDb)
-                || !TryReadSystemNoiseFigure(receiverNoiseFigureDb, out double systemNoiseFigureDb))
+                || !TryReadSystemNoiseFigure(receiverNoiseFigureDb, out double chainNoiseFigureDb))
             {
                 return;
             }
 
+            if (!NumberFormatting.TryParse(inputLossText, out double inputLossDb) || inputLossDb < 0)
+            {
+                errorMessage = "The loss in front must be a number of at least 0 dB. Use 0 without a cable.";
+                return;
+            }
+
+            double systemNoiseFigureDb = ThermalNoise.WithInputLossDb(chainNoiseFigureDb, inputLossDb);
             double bandwidthHz = UnitOption.ToSi(bandwidth, bandwidthUnit, UnitOption.Frequency);
             ShowResults(bandwidthHz, systemNoiseFigureDb);
         }
@@ -156,12 +219,12 @@
         double noiseFloorDbuV = LevelConverter.Convert(
             noiseFloorDbm, LevelUnit.DecibelMilliwatt, LevelUnit.DecibelMicrovolt, InputImpedanceOhm);
 
-        floorRows.Add(ResultRow.InDecibel(noiseFloorDbm, "dBm", isHighlighted: true));
-        floorRows.Add(ResultRow.InDecibel(noiseFloorDbuV, "dBµV", isHighlighted: true));
+        floorRows.Add(ResultRow.InDecibel(noiseFloorDbm, "dBm", "Power", isHighlighted: true));
+        floorRows.Add(ResultRow.InDecibel(noiseFloorDbuV, "dBµV", "At 50 Ω", isHighlighted: true));
 
         detailRows.Add(ResultRow.InDecibel(ThermalNoise.DensityDbmPerHz, "dBm/Hz", "kT at 290 K"));
         detailRows.Add(ResultRow.InDecibel(ThermalNoise.PowerDbm(bandwidthHz), "dBm", "kTB"));
-        detailRows.Add(ResultRow.InDecibel(systemNoiseFigureDb, "dB", hasPreamplifier ? "System NF" : "NF"));
+        detailRows.Add(ResultRow.InDecibel(systemNoiseFigureDb, "dB", "System NF"));
         detailRows.Add(ResultRow.Linear(ThermalNoise.NoiseTemperatureKelvin(systemNoiseFigureDb), "K", "Noise temp."));
     }
 
@@ -172,6 +235,7 @@
         ["bandwidth"] = bandwidthText,
         ["bandwidthUnit"] = bandwidthUnit,
         ["noiseFigure"] = receiverNoiseFigureText,
+        ["inputLoss"] = inputLossText,
         ["preamp"] = ShareValues.FromBool(hasPreamplifier),
         ["preampGain"] = preampGainText,
         ["preampNoiseFigure"] = preampNoiseFigureText,
@@ -182,6 +246,7 @@
         bandwidthText = values.Get("bandwidth", bandwidthText);
         bandwidthUnit = values.GetUnit("bandwidthUnit", bandwidthUnit, UnitOption.Frequency);
         receiverNoiseFigureText = values.Get("noiseFigure", receiverNoiseFigureText);
+        inputLossText = values.Get("inputLoss", inputLossText);
         hasPreamplifier = values.GetBool("preamp", hasPreamplifier);
         preampGainText = values.Get("preampGain", preampGainText);
         preampNoiseFigureText = values.Get("preampNoiseFigure", preampNoiseFigureText);

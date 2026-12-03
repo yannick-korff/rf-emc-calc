@@ -61,6 +61,19 @@ public static class ThermalNoise
     }
 
     /// <summary>
+    /// The noise figure of a chain with a passive loss in front, for example the cable from the antenna.
+    /// At 290 K, a loss L has the noise figure L and the gain 1/L, so the Friis formula gives F = L · F_chain,
+    /// and in dB the loss simply adds to the noise figure.
+    /// </summary>
+    public static double WithInputLossDb(double chainNoiseFigureDb, double inputLossDb)
+    {
+        Guard.NotNegative(chainNoiseFigureDb);
+        Guard.NotNegative(inputLossDb);
+
+        return chainNoiseFigureDb + inputLossDb;
+    }
+
+    /// <summary>
     /// The noise figure of a preamplifier followed by a receiver, with the Friis formula.
     /// </summary>
     public static double CascadeNoiseFigureDb(double preampNoiseFigureDb, double preampGainDb, double receiverNoiseFigureDb)

@@ -1,12 +1,11 @@
 @implements IShareableCard
 
 <p class="hint">
-    Spectrum of a clock or PWM signal. The envelope falls with 20 dB per decade above f₁ = 1/(π·τ)
-    and with 40 dB per decade above f₂ = 1/(π·t_r), so a slower edge reduces the emission at high frequencies.
-    τ is the pulse or the pause, whichever is shorter. Both give the same spectrum.
-    Levels are RMS values, as a spectrum analyzer shows them.
-    The rise time is entered from 10 to 90 %, as datasheets give it. The formulas use the whole edge
-    t_r from 0 to 100 %, which is 1.25 times as long.
+    Spectrum of a periodic trapezoid between 0 and the amplitude A, such as a clock or PWM signal.
+    The envelope is flat up to f₁ = 1/(π·τ), falls by 20 dB per decade up to f₂ = 1/(π·t_r) and by 40 dB per decade above.
+    τ is the pulse or the pause at the 50 % points, whichever is shorter. t_r is the whole edge from 0 to 100 %, and the faster edge decides.
+    For a straight edge, 10–90 % is 0.8 of it. Levels are the RMS values of single harmonics, as an analyzer shows them
+    with a resolution bandwidth below the clock frequency.
 </p>
 
 <div class="input-row">
@@ -27,13 +26,27 @@
         <input inputmode="decimal" @bind="dutyCycleText" @bind:event="oninput" @bind:after="Calculate" />
     </label>
     <label>
-        Rise time (10–90 %)
+        Level at (MHz)
+        <input inputmode="decimal" @bind="checkFrequencyText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+</div>
+
+<div class="input-row">
+    <label>
+        Rise time
         <input inputmode="decimal" @bind="riseTimeText" @bind:event="oninput" @bind:after="Calculate" />
+    </label>
+    <label>
+        Fall time
+        <input inputmode="decimal" placeholder="= rise" @bind="fallTimeText" @bind:event="oninput" @bind:after="Calculate" />
     </label>
     <UnitSelect Units="UnitOption.Time" @bind-Value="riseTimeUnit" @bind-Value:after="Calculate" />
     <label>
-        Level at (MHz)
-        <input inputmode="decimal" @bind="checkFrequencyText" @bind:event="oninput" @bind:after="Calculate" />
+        Measured
+        <select @bind="edgeDefinition" @bind:after="Calculate">
+            <option value="@EdgeDefinition.TenToNinety">10–90 %</option>
+            <option value="@EdgeDefinition.WholeEdge">0–100 %</option>
+        </select>
     </label>
 </div>
 
@@ -50,7 +63,14 @@
 }
 
 @code {
-
+    /// <summary>
+    /// How the edges are measured. Datasheets and oscilloscopes give 10–90 %, the formulas need the whole edge.
+    /// </summary>
+    private enum EdgeDefinition
+    {
+        TenToNinety,
+        WholeEdge,
+    }
 
     // ---------- Inputs ----------
 
@@ -60,6 +80,10 @@
     private string dutyCycleText = "50";
     private string riseTimeText = "1";
     private string riseTimeUnit = "ns";
+
+    // Empty, so the fall time is the same as the rise time until the user enters another one.
+    private string fallTimeText = "";
+    private EdgeDefinition edgeDefinition = EdgeDefinition.TenToNinety;
     private string checkFrequencyText = "100";
 
     // ---------- Results ----------
@@ -80,14 +104,14 @@
     {
         ClearResults();
 
-        if (!TryReadSignal(out double amplitudeVolt, out double frequencyHz, out double dutyCycle, out double riseTimeSecond))
+        if (!TryReadSignal(out double amplitudeVolt, out double frequencyHz, out double dutyCycle, out double riseTimeSecond, out double fallTimeSecond))
         {
             return;
         }
 
         try
         {
-            spectrum = TrapezoidSpectrum.Create(amplitudeVolt, frequencyHz, dutyCycle, riseTimeSecond);
+            spectrum = TrapezoidSpectrum.Create(amplitudeVolt, frequencyHz, dutyCycle, riseTimeSecond, fallTimeSecond);
         }
         catch (ArgumentOutOfRangeException)
         {
@@ -128,11 +152,12 @@
     /// <summary>
     /// Reads the signal. If an input is not valid, an error message is set and false is returned.
     /// </summary>
-    private bool TryReadSignal(out double amplitudeVolt, out double frequencyHz, out double dutyCycle, out double riseTimeSecond)
+    private bool TryReadSignal(out double amplitudeVolt, out double frequencyHz, out double dutyCycle, out double riseTimeSecond, out double fallTimeSecond)
     {
         frequencyHz = 0;
         dutyCycle = 0;
         riseTimeSecond = 0;
+        fallTimeSecond = 0;
 
         if (!NumberFormatting.TryParsePositive(amplitudeText, out amplitudeVolt))
         {
@@ -157,24 +182,45 @@
             return false;
         }
 
+        double fallTime = riseTime;
+
+        if (!string.IsNullOrWhiteSpace(fallTimeText)
+            && !InputReader.TryReadPositive(fallTimeText, "fall time", out fallTime, out errorMessage))
+        {
+            return false;
+        }
+
         frequencyHz = UnitOption.ToSi(frequency, frequencyUnit, UnitOption.Frequency);
         dutyCycle = dutyCyclePercent / 100;
-        // The input is the 10–90 % rise time, the trapezoid needs the whole edge from 0 to 100 %.
-        riseTimeSecond = TrapezoidSpectrum.WholeEdgeSecondFromRiseTime(UnitOption.ToSi(riseTime, riseTimeUnit, UnitOption.Time));
+
+        // The trapezoid needs the whole edge from 0 to 100 %.
+        riseTimeSecond = ToWholeEdgeSecond(riseTime);
+        fallTimeSecond = ToWholeEdgeSecond(fallTime);
 
         // The edges must fit into the pulse and into the pause, otherwise the signal is no trapezoid.
-        double maximumRiseTimeSecond = TrapezoidSpectrum.MaximumRiseTimeSecond(frequencyHz, dutyCycle);
+        double maximumEdgeSecond = TrapezoidSpectrum.MaximumRiseTimeSecond(frequencyHz, dutyCycle);
 
-        if (riseTimeSecond > maximumRiseTimeSecond)
+        if ((riseTimeSecond + fallTimeSecond) / 2 > maximumEdgeSecond)
         {
-            // The limit is shown as a 10–90 % value, like the input.
-            double maximumInputSecond = TrapezoidSpectrum.RiseTimeSecondFromWholeEdge(maximumRiseTimeSecond);
+            // The limit is shown in the same way as the input is measured.
+            double maximumInputSecond = edgeDefinition == EdgeDefinition.TenToNinety
+                ? TrapezoidSpectrum.RiseTimeSecondFromWholeEdge(maximumEdgeSecond)
+                : maximumEdgeSecond;
             (string value, string unit) = NumberFormatting.FormatWithPrefix(maximumInputSecond, "s");
-            errorMessage = $"The rise time is too long for this frequency and duty cycle. It can be at most {value} {unit}.";
+            errorMessage = $"The edges are too long for this frequency and duty cycle. Their mean can be at most {value} {unit}.";
             return false;
         }
 
         return true;
+    }
+
+    private double ToWholeEdgeSecond(double edge)
+    {
+        double edgeSecond = UnitOption.ToSi(edge, riseTimeUnit, UnitOption.Time);
+
+        return edgeDefinition == EdgeDefinition.TenToNinety
+            ? TrapezoidSpectrum.WholeEdgeSecondFromRiseTime(edgeSecond)
+            : edgeSecond;
     }
 
     /// <summary>
@@ -204,6 +250,7 @@
 
         cornerRows.Add(ResultRow.WithPrefix(spectrum.FirstCornerFrequencyHz, "Hz", $"f₁ ({shorterPart})"));
         cornerRows.Add(ResultRow.WithPrefix(spectrum.SecondCornerFrequencyHz, "Hz", "f₂ (edge)"));
+        cornerRows.Add(ResultRow.WithPrefix(spectrum.FasterEdgeSecond, "s", "t_r (0–100 %)"));
         cornerRows.Add(ResultRow.WithPrefix(spectrum.ShorterPartSecond, "s", $"τ ({shorterPart})"));
 
         levelRows.Add(ResultRow.InDecibel(LevelDbuV(spectrum.LowFrequencyEnvelopeVolt), "dBµV", "Below f₁"));
@@ -267,6 +314,8 @@
         ["dutyCycle"] = dutyCycleText,
         ["riseTime"] = riseTimeText,
         ["riseTimeUnit"] = riseTimeUnit,
+        ["fallTime"] = fallTimeText,
+        ["edges"] = edgeDefinition.ToString(),
         ["checkFrequency"] = checkFrequencyText,
     };
 
@@ -278,6 +327,8 @@
         dutyCycleText = values.Get("dutyCycle", dutyCycleText);
         riseTimeText = values.Get("riseTime", riseTimeText);
         riseTimeUnit = values.GetUnit("riseTimeUnit", riseTimeUnit, UnitOption.Time);
+        fallTimeText = values.Get("fallTime", fallTimeText);
+        edgeDefinition = values.GetEnum("edges", edgeDefinition);
         checkFrequencyText = values.Get("checkFrequency", checkFrequencyText);
 
         Calculate();

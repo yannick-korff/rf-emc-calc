@@ -265,6 +265,57 @@ public class CardValueTests : BunitContext
         Assert.Contains("transition", card.Find("svg.region-chart").TextContent);
     }
 
+    [Fact]
+    public async Task TheTrapezoidCardUsesTheFasterOfTwoEdges()
+    {
+        // 1 ns rise and 0.5 ns fall from 10 to 90 %: the faster edge is 0.625 ns from 0 to 100 %.
+        IRenderedComponent<TrapezoidCard> card = Render<TrapezoidCard>();
+        await LoadInputsAsync(card, new ShareValues { ["fallTime"] = "0.5" });
+
+        Assert.Equal("625 ps", RowValue(card, "t_r (0–100 %)"));
+        Assert.Equal("509.296 MHz", RowValue(card, "f₂ (edge)"));
+    }
+
+    [Fact]
+    public async Task TheTrapezoidCardTakesTheWholeEdgeDirectly()
+    {
+        IRenderedComponent<TrapezoidCard> card = Render<TrapezoidCard>();
+        await LoadInputsAsync(card, new ShareValues { ["edges"] = "WholeEdge" });
+
+        Assert.Equal("1 ns", RowValue(card, "t_r (0–100 %)"));
+    }
+
+    [Fact]
+    public async Task TheRadiatedImmunityCardWarnsBelowOneWavelength()
+    {
+        // 80 MHz gives λ = 3.75 m, so 3 m is in the transition region.
+        IRenderedComponent<RadiatedImmunityCard> card = Render<RadiatedImmunityCard>();
+        await LoadInputsAsync(card, new ShareValues { ["frequency"] = "80", ["antennaVswr"] = "2" });
+
+        Assert.Contains("below λ (3.74741 m)", card.Find(".message").TextContent);
+        Assert.Equal("0.51 dB", RowValue(card, "Antenna mismatch"));
+        Assert.Equal("18 V/m", RowValue(card, "Envelope peak (RMS)", "V/m"));
+    }
+
+    [Fact]
+    public async Task TheNoiseFloorCardAddsTheLossInFront()
+    {
+        // 120 kHz and 10 dB give −113.18 dBm. A 3 dB loss in front makes it −110.18 dBm.
+        IRenderedComponent<NoiseFloorCard> card = Render<NoiseFloorCard>();
+        await LoadInputsAsync(card, new ShareValues { ["inputLoss"] = "3" });
+
+        Assert.Equal("-110.18 dBm", RowValue(card, "Power"));
+        Assert.Equal("C/D", card.Find("select").GetAttribute("value"));
+    }
+
+    [Fact]
+    public void TheConductedImmunityCardShowsTheAveragePower()
+    {
+        IRenderedComponent<ConductedImmunityCard> card = Render<ConductedImmunityCard>();
+
+        Assert.Equal("2.62751 W", RowValue(card, "Average"));
+    }
+
     private static Task LoadInputsAsync<TCard>(IRenderedComponent<TCard> card, ShareValues values)
         where TCard : Microsoft.AspNetCore.Components.IComponent, IShareableCard
     {

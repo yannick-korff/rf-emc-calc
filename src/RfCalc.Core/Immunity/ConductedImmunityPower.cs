@@ -7,9 +7,10 @@ namespace RfCalc.Core;
 /// <remarks>
 /// The test level U₀ is the open-circuit voltage at the EUT port of the CDN. The generator side
 /// has a common-mode impedance of 150 Ω: the 50 Ω of the amplifier with its attenuator, and
-/// 100 Ω inside the CDN. The attenuator output therefore acts as a 50 Ω source with the EMF U₀.
-/// Into a matched 50 Ω load, it would deliver (U₀ / 2)² / 50, and the amplifier has to deliver
-/// that times the attenuation.
+/// 100 Ω inside the CDN. The CDN adds the 100 Ω in series, so the attenuator output is a 50 Ω source
+/// with the EMF U₀. Its available power, into a matched 50 Ω load, is (U₀ / 2)² / 50, and the amplifier
+/// has to deliver that times the attenuation. This is the power to rate the amplifier for. The CDN with
+/// the EUT is not a matched load, so less power actually flows into it.
 ///
 /// Into the 150 Ω of the EUT, the voltage is U₀ / 2. During the calibration, a 150 Ω to 50 Ω
 /// adapter is used, so the measuring receiver sees U₀ / 6.
@@ -43,11 +44,16 @@ public sealed class ConductedImmunityPower
     public double CalibrationVoltageVolt { get; private init; }
 
     /// <summary>
-    /// The power of the unmodulated carrier at the amplifier output, into a matched 50 Ω load.
+    /// The available power of the unmodulated carrier at the amplifier output, into a matched 50 Ω load.
     /// </summary>
     public double CarrierPowerWatt { get; private init; }
 
     public double PeakEnvelopePowerWatt { get; private init; }
+
+    /// <summary>
+    /// The power averaged over the modulation, which heats the attenuator.
+    /// </summary>
+    public double AveragePowerWatt { get; private init; }
 
     /// <summary>
     /// The peak envelope power plus the margin. The amplifier should be rated for at least this power.
@@ -75,6 +81,7 @@ public sealed class ConductedImmunityPower
             CalibrationVoltageVolt = testLevelVolt / 6,
             CarrierPowerWatt = carrierPower,
             PeakEnvelopePowerWatt = peakEnvelopePower,
+            AveragePowerWatt = carrierPower * AmplitudeModulation.AveragePowerFactor(modulationDepth),
             RequiredAmplifierPowerWatt = peakEnvelopePower * Decibel.ToPowerRatio(marginDb),
         };
     }
