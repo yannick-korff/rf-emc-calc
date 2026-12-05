@@ -4,10 +4,28 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>RF EMC Calc</title>
+    <title>RF EMC Calc – RF and EMC calculators in the browser</title>
     <meta name="description" content="RF and EMC calculator that runs entirely in the browser: levels in dBµV, dBm and dBµA, wavelength, field strength, immunity test power, antenna factor, VSWR, path loss and the spectrum of clock signals." />
+    <!-- For the preview of a link in chats and mails. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="RF EMC Calc – RF and EMC calculators in the browser" />
+    <meta property="og:description" content="RF and EMC calculator that runs entirely in the browser: levels in dBµV, dBm and dBµA, wavelength, field strength, immunity test power, antenna factor, VSWR, path loss and the spectrum of clock signals." />
+    <meta property="og:url" content="https://yannick-korff.github.io/rf-emc-calc/" />
+    <!-- The image needs the full address, because a messenger reads it without the base path of the page. -->
+    <meta property="og:image" content="https://yannick-korff.github.io/rf-emc-calc/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="RF EMC Calc" />
+    <!-- Without it, X and Discord show only a small thumbnail. -->
+    <meta name="twitter:card" content="summary_large_image" />
     <base href="/" />
+    <!-- The PNG is for browsers without SVG icons. It comes first, so the others take the SVG. -->
+    <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png" />
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <!-- Colors the address bar on phones like the page background of terminal.css. -->
+    <meta name="theme-color" content="#0d0f0e" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f4f4f2" media="(prefers-color-scheme: light)" />
     <link rel="preload" id="webassembly" />
     <link rel="stylesheet" href="https://yannick-korff.github.io/terminal-style/v1/terminal.css" />
     <link rel="stylesheet" href="css/app.css" />
