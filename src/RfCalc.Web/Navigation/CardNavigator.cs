@@ -36,6 +36,14 @@ public sealed class CardNavigator(IJSRuntime js, NavigationManager navigation)
     public CardEntry? SelectedCard { get; private set; }
 
     /// <summary>
+    /// The title in the browser tab. With a selected card, the card comes first,
+    /// so a tab still shows which calculator is open when it gets narrow.
+    /// </summary>
+    public string PageTitle => SelectedCard is null
+        ? "RF EMC Calc – RF and EMC calculators in the browser"
+        : $"{SelectedCard.Title} – RF EMC Calc";
+
+    /// <summary>
     /// Pinned cards first, then all others, both in the order of the catalog. This is the order of the page.
     /// </summary>
     public IEnumerable<CardEntry> OrderedEntries =>

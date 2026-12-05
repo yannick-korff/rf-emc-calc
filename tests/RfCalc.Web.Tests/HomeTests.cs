@@ -40,6 +40,20 @@ public class HomeTests : BunitContext
         Assert.Single(page.FindAll(".card-slot.selected"));
     }
 
+    [Fact]
+    public void TheTabTitleNamesTheSelectedCard()
+    {
+        IRenderedComponent<Home> page = Render<Home>();
+        CardNavigator navigator = Services.GetRequiredService<CardNavigator>();
+
+        Assert.Equal("RF EMC Calc – RF and EMC calculators in the browser", navigator.PageTitle);
+
+        page.Find("#coax").Click();
+
+        string coaxTitle = CardCatalog.All.Single(entry => entry.Id == "coax").Title;
+        Assert.Equal($"{coaxTitle} – RF EMC Calc", navigator.PageTitle);
+    }
+
     [Theory]
     [InlineData("Copy link to")]
     [InlineData("Share")]
