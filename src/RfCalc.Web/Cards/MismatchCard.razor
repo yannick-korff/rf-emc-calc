@@ -182,8 +182,8 @@
 
         (double lowDb, double highDb) = ReflectionCoefficient.MismatchUncertaintyDb(reflection, ReflectionCoefficient.FromVswr(secondVswr));
 
-        uncertaintyRows.Add(ResultRow.InDecibel(highDb, "dB", "Highest", isHighlighted: true));
-        uncertaintyRows.Add(ResultRow.InDecibel(lowDb, "dB", "Lowest", isHighlighted: true));
+        uncertaintyRows.Add(ResultRow.InDecibel(highDb, "dB", "Highest", mark: RowMark.Result));
+        uncertaintyRows.Add(ResultRow.InDecibel(lowDb, "dB", "Lowest", mark: RowMark.Result));
     }
 
     /// <summary>
@@ -258,14 +258,16 @@
     }
 
     /// <summary>
-    /// The row that matches the input is highlighted. For a load impedance, no row is
-    /// highlighted, because all of them are calculated.
+    /// The row that matches the input is marked as the input. For a load impedance, no row is
+    /// marked, because all of them are calculated.
     /// </summary>
+    private RowMark InputMark(InputKind kind) => kind == inputKind ? RowMark.Input : RowMark.None;
+
     private void ShowResults(ReflectionCoefficient reflection)
     {
-        mismatchRows.Add(ResultRow.Linear(reflection.Vswr, ": 1", "VSWR", inputKind == InputKind.Vswr));
-        mismatchRows.Add(ResultRow.InDecibel(reflection.ReturnLossDb, "dB", "Return loss", inputKind == InputKind.ReturnLoss));
-        mismatchRows.Add(ResultRow.Linear(reflection.Magnitude, "", "|Γ|", inputKind == InputKind.ReflectionCoefficient));
+        mismatchRows.Add(ResultRow.Linear(reflection.Vswr, ": 1", "VSWR", InputMark(InputKind.Vswr)));
+        mismatchRows.Add(ResultRow.InDecibel(reflection.ReturnLossDb, "dB", "Return loss", InputMark(InputKind.ReturnLoss)));
+        mismatchRows.Add(ResultRow.Linear(reflection.Magnitude, "", "|Γ|", InputMark(InputKind.ReflectionCoefficient)));
 
         double reflectedPercent = reflection.ReflectedPowerFraction * 100;
         powerRows.Add(ResultRow.Linear(reflectedPercent, "%", "Reflected"));

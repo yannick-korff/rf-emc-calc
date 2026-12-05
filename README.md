@@ -398,7 +398,7 @@ Between two different impedances $`Z_1`$ and $`Z_2`$, the resistors follow from 
 \pi:\; R_s = \frac{N - 1}{2} \sqrt{\frac{Z_1 Z_2}{N}}, \quad \frac{1}{R_{p1}} = \frac{N + 1}{Z_1 (N - 1)} - \frac{1}{R_s}
 ```
 
-$`R_{s2}`$ and $`R_{p2}`$ follow in the same way with $`Z_2`$. Such a pad needs more than the minimum loss $`20 \lg(\sqrt{r} + \sqrt{r - 1})`$ with $`r = Z_\mathrm{high} / Z_\mathrm{low}`$, for example 5.72 dB from 75 Ω to 50 Ω. With an input power, the calculator shows the power in each resistor. In a 10 dB π pad between equal impedances, the shunt resistor at the input takes about half of it. Below about 6 dB, the resistor in the middle takes the most. The calculator highlights the one with the highest power.
+$`R_{s2}`$ and $`R_{p2}`$ follow in the same way with $`Z_2`$. Such a pad needs more than the minimum loss $`20 \lg(\sqrt{r} + \sqrt{r - 1})`$ with $`r = Z_\mathrm{high} / Z_\mathrm{low}`$, for example 5.72 dB from 75 Ω to 50 Ω. With an input power, the calculator shows the power in each resistor. In a 10 dB π pad between equal impedances, the shunt resistor at the input takes about half of it. Below about 6 dB, the resistor in the middle takes the most. The calculator marks the one with the highest power.
 
 ### Trapezoid spectrum
 
@@ -425,6 +425,14 @@ c_n = \frac{A}{n\pi} \left| s_r - s_f\, e^{-j 2\pi n \tau / T} \right|
 For equal edges, this is the formula above. The faster edge sets $`f_2`$ of the envelope.
 
 The amplitudes $`c_n`$ are peak values, while the calculator shows RMS values as a spectrum analyzer does, which are lower by 3.01 dB. This needs a resolution bandwidth below the clock frequency. With a wider one, several harmonics fall into the filter, and the analyzer shows more.
+
+## Conventions
+
+EE Calc follows the same rules, so both tools look and work alike.
+
+- **Marked results:** A green, bold row with a "›" in front is the answer of the card, for example the needed amplifier power. A converter like the level converter has no single answer, so nothing is green there. The row that repeats the entered value is muted and tagged "input".
+- **Labels:** An input shows its name and, if the hint or a formula of the card uses it, its symbol, for example "Inductance L". A fixed unit follows in brackets, for example "Cable loss (dB)". If a select box next to the field sets the unit, the label has none. "optional" goes last into the brackets. An index is lowered, as in f<sub>c</sub>. In the code, it is written with "_", as in "Corner f_c", and `SubscriptText` lowers it in labels and result tables. A hint is HTML and uses `<sub>` directly. Error messages are plain text, so they name the quantity in words.
+- **Shared links:** The inputs use whole words in camelCase, for example `loadResistance`, and the unit of a field adds `Unit`, as in `frequencyUnit`. A select box stores the name of its option, for example `BandPass`. Symbols like `f` or `l` are not used, because they are ambiguous.
 
 ## Project structure
 
@@ -481,7 +489,7 @@ dotnet test RfCalc.slnx
 
 The tests check the formulas against textbook values, for example 0 dBm at 50 Ω = 106.99 dBµV or VSWR 2 = 9.54 dB return loss.
 
-A second test project renders every calculator card with bUnit. It checks that the heading matches the title in the catalog, that changed inputs come back from a shared link, and that hostile values in a link, like `1e308` or `abc`, break no card. A new card is tested this way without writing a new test.
+A second test project renders every calculator card with bUnit. It checks that changed inputs come back from a shared link and that hostile values in a link, like `1e308` or `abc`, break no card. A new card is tested this way without writing a new test. A test of the page checks that every card has the title from the catalog as its heading.
 
 ## Deployment
 

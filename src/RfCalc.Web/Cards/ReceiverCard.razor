@@ -184,7 +184,7 @@
         double electricField = FieldLevel.FromDecibelMicrovoltPerMeter(fieldDbuVpm);
         double magneticField = FarField.MagneticFieldStrengthAmperePerMeter(electricField);
 
-        electricFieldRows.Add(ResultRow.InDecibel(fieldDbuVpm, "dBµV/m", isHighlighted: true));
+        electricFieldRows.Add(ResultRow.InDecibel(fieldDbuVpm, "dBµV/m", mark: RowMark.Result));
         electricFieldRows.Add(ResultRow.WithPrefix(electricField, "V/m"));
 
         magneticFieldRows.Add(ResultRow.InDecibel(FieldLevel.ToDecibelMicroamperePerMeter(magneticField), "dBµA/m"));

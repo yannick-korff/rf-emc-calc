@@ -198,7 +198,7 @@
         double inputImpedance = AttenuatorPad.InputImpedanceOhm(standard, outputImpedanceOhm);
         double returnLoss = ReflectionCoefficient.FromLoadImpedance(inputImpedance, 0, inputImpedanceOhm).ReturnLossDb;
 
-        standardRows.Add(ResultRow.InDecibel(AttenuatorPad.TransducerLossDb(standard, inputImpedanceOhm, outputImpedanceOhm), "dB", "Attenuation", isHighlighted: true));
+        standardRows.Add(ResultRow.InDecibel(AttenuatorPad.TransducerLossDb(standard, inputImpedanceOhm, outputImpedanceOhm), "dB", "Attenuation", mark: RowMark.Result));
         standardRows.Add(ResultRow.WithPrefix(inputImpedance, "Ω", "Input Z"));
         standardRows.Add(ResultRow.InDecibel(returnLoss, "dB", "Return loss"));
 
@@ -210,7 +210,7 @@
     }
 
     /// <summary>
-    /// The resistors must be rated for these powers. The one that takes the most is highlighted:
+    /// The resistors must be rated for these powers. The one that takes the most is marked as the result:
     /// usually the one at the input, but below about 6 dB the one in the middle.
     /// </summary>
     private void AddPowerRows(PadResistors exact, double inputPowerWatt, double outputImpedanceOhm)
@@ -219,9 +219,9 @@
         (double input, double middle, double output, double load) = AttenuatorPad.PowerWatt(exact, inputPowerWatt, outputImpedanceOhm);
         double highest = Math.Max(input, Math.Max(middle, output));
 
-        powerRows.Add(ResultRow.WithPrefix(input, "W", isPi ? "Rp1" : "Rs1", isHighlighted: input == highest));
-        powerRows.Add(ResultRow.WithPrefix(middle, "W", isPi ? "Rs" : "Rp", isHighlighted: middle == highest));
-        powerRows.Add(ResultRow.WithPrefix(output, "W", isPi ? "Rp2" : "Rs2", isHighlighted: output == highest));
+        powerRows.Add(ResultRow.WithPrefix(input, "W", isPi ? "Rp1" : "Rs1", mark: input == highest ? RowMark.Result : RowMark.None));
+        powerRows.Add(ResultRow.WithPrefix(middle, "W", isPi ? "Rs" : "Rp", mark: middle == highest ? RowMark.Result : RowMark.None));
+        powerRows.Add(ResultRow.WithPrefix(output, "W", isPi ? "Rp2" : "Rs2", mark: output == highest ? RowMark.Result : RowMark.None));
         powerRows.Add(ResultRow.WithPrefix(load, "W", "To the load"));
     }
 

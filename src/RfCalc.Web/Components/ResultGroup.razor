@@ -5,10 +5,10 @@
     <table>
         @foreach (ResultRow row in Rows)
         {
-            <tr class="@(row.IsHighlighted ? "highlighted" : null)">
+            <tr class="@RowClass(row)">
                 @if (HasLabels)
                 {
-                    <td class="label">@row.Label</td>
+                    <td class="label"><SubscriptText Text="@(row.Label ?? "")" /></td>
                 }
                 @* A button, so the value can also be copied with the keyboard (Tab, then Enter or Space). *@
                 <td class="value @(row == copiedRow ? "copied" : null)">
@@ -41,6 +41,16 @@
     private ResultRow? copiedRow;
 
     private bool HasLabels => Rows.Any(row => row.Label is not null);
+
+    /// <summary>
+    /// The class of a marked row. app.css draws the marks, so they are not copied with the value.
+    /// </summary>
+    private static string? RowClass(ResultRow row) => row.Mark switch
+    {
+        RowMark.Result => "marked-result",
+        RowMark.Input => "marked-input",
+        _ => null,
+    };
 
     private async Task CopyToClipboard(ResultRow row)
     {

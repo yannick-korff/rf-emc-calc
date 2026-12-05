@@ -274,7 +274,7 @@
             }
 
             (string value, string unit) = NumberFormatting.FormatWithPrefix(frequencyHz, "Hz");
-            levelRows.Add(ResultRow.InDecibel(LevelDbuV(envelopeVolt), "dBµV", $"Envelope at {value} {unit}", isHighlighted: true));
+            levelRows.Add(ResultRow.InDecibel(LevelDbuV(envelopeVolt), "dBµV", $"Envelope at {value} {unit}", mark: RowMark.Result));
             AddNearestHarmonic(spectrum, frequencyHz);
         }
     }

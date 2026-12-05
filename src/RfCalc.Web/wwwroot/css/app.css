@@ -482,19 +482,31 @@ td.label {
     color: var(--muted);
 }
 
-/* The row that matches the input, or the value that is searched for, is marked with a "*". */
-tr.highlighted td {
+/*
+    The marked rows (see RowMark). The answer of a card is green and bold, and the "›" in front
+    marks it without color. A repeated input is muted and tagged "input", so it does not compete with it.
+*/
+tr.marked-result td {
     background: var(--highlight);
 }
 
-tr.highlighted td.value {
+tr.marked-result td.value {
     color: var(--accent);
     font-weight: 700;
 }
 
-tr.highlighted td.unit::after {
-    content: " *";
-    color: var(--accent);
+tr.marked-result td.value::before {
+    content: "› ";
+}
+
+tr.marked-input td.value,
+tr.marked-input td.unit {
+    color: var(--muted);
+}
+
+tr.marked-input td.unit::after {
+    content: " input";
+    font-size: 0.85em;
 }
 
 /* ---------- Charts (spectrum, impedance, Smith chart, AM waveform, field regions) ---------- */
@@ -574,6 +586,10 @@ tr.highlighted td.unit::after {
 .chart .marker-label {
     fill: var(--muted);
     font: 10px var(--mono);
+}
+
+.chart .marker-label .subscript {
+    font-size: 8px;
 }
 
 /* A vertical dashed line at a special frequency, like f₁, f₂ or f₀. */

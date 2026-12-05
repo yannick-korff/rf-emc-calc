@@ -1,7 +1,7 @@
 @implements IShareableCard
 
 <p class="hint">
-    Z₀ = (60 Ω / √εr) · ln(D/d), with the inner conductor diameter d and the inner diameter D of the outer conductor.
+    Z₀ = (60 Ω / √ε<sub>r</sub>) · ln(D/d), with the inner conductor diameter d and the inner diameter D of the outer conductor.
     Above the TE₁₁ cutoff, which is shown as an estimate, the line can carry more than the TEM mode. Real cables deviate a little,
     for example because of stranded conductors and foam dielectrics.
 </p>
@@ -15,7 +15,7 @@
         </select>
     </label>
     <label>
-        Dielectric εr
+        <SubscriptText Text="Dielectric ε_r" />
         <input inputmode="decimal" list="dielectric-presets" @bind="permittivityText" @bind:event="oninput" @bind:after="Calculate" />
     </label>
 </div>
@@ -29,14 +29,14 @@
 
 <div class="input-row">
     <label>
-        Inner d (mm)
+        Inner diameter d (mm)
         <input inputmode="decimal" @bind="innerDiameterText" @bind:event="oninput" @bind:after="Calculate" />
     </label>
 
     @if (direction == Direction.GeometryToImpedance)
     {
         <label>
-            Outer D (mm)
+            Outer diameter D (mm)
             <input inputmode="decimal" @bind="outerDiameterText" @bind:event="oninput" @bind:after="Calculate" />
         </label>
     }
@@ -134,7 +134,7 @@
 
         double impedanceOhm = CoaxialLine.CharacteristicImpedanceOhm(innerDiameter, outerDiameter, permittivity);
 
-        lineRows.Add(ResultRow.WithPrefix(impedanceOhm, "Ω", "Z₀", isHighlighted: true));
+        lineRows.Add(ResultRow.WithPrefix(impedanceOhm, "Ω", "Z₀", mark: RowMark.Result));
         lineRows.Add(ResultRow.Linear(outerDiameter / innerDiameter, "", "D/d"));
         ShowCutoff(innerDiameter, outerDiameter, permittivity);
         ShowPerMeter(impedanceOhm, permittivity);
@@ -156,7 +156,7 @@
             return;
         }
 
-        lineRows.Add(ResultRow.Linear(innerDiameter * ratio, "mm", "Outer D", isHighlighted: true));
+        lineRows.Add(ResultRow.Linear(innerDiameter * ratio, "mm", "Outer D", mark: RowMark.Result));
         lineRows.Add(ResultRow.Linear(ratio, "", "D/d"));
         ShowCutoff(innerDiameter, innerDiameter * ratio, permittivity);
         ShowPerMeter(impedanceOhm, permittivity);

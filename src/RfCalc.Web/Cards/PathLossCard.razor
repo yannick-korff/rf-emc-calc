@@ -110,7 +110,7 @@
             double receivedPowerDbm = PathLoss.ReceivedPowerDbm(
                 inputs.TransmitPowerDbm, inputs.TransmitGainDbi, inputs.ReceiveGainDbi, pathLossDb) - inputs.OtherLossDb;
 
-            lossRows.Add(ResultRow.InDecibel(pathLossDb, "dB", "FSPL", isHighlighted: true));
+            lossRows.Add(ResultRow.InDecibel(pathLossDb, "dB", "FSPL", mark: RowMark.Result));
             lossRows.Add(ResultRow.WithPrefix(Wavelength.InFreeSpaceMeter(inputs.FrequencyHz), "m", "λ"));
 
             receivedRows.Add(ResultRow.InDecibel(receivedPowerDbm, "dBm"));

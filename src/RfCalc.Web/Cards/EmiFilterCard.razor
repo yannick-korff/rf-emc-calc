@@ -12,12 +12,12 @@
 
 <div class="input-row">
     <label>
-        Choke L_CM
+        <SubscriptText Text="Choke L_CM" />
         <input inputmode="decimal" @bind="chokeText" @bind:event="oninput" @bind:after="Calculate" />
     </label>
     <UnitSelect Units="UnitOption.Inductance" @bind-Value="chokeUnit" @bind-Value:after="Calculate" />
     <label>
-        Leakage (% of L_CM)
+        <SubscriptText Text="Leakage (% of L_CM)" />
         <input inputmode="decimal" @bind="leakagePercentText" @bind:event="oninput" @bind:after="Calculate" />
     </label>
 </div>
@@ -204,7 +204,7 @@
 
         if (!NumberFormatting.TryParse(leakagePercentText, out double leakagePercent) || leakagePercent <= 0 || leakagePercent > 100)
         {
-            errorMessage = "The leakage must be between 0 and 100 % of L_CM, typically 0.5 to 2 %.";
+            errorMessage = "The leakage must be between 0 and 100 % of the choke inductance, typically 0.5 to 2 %.";
             return;
         }
 
@@ -259,8 +259,8 @@
         (string value, string unit) = NumberFormatting.FormatWithPrefix(checkFrequencyHz, "Hz");
         attenuationTitle = $"At {value} {unit} (≈)";
 
-        attenuationRows.Add(ResultRow.InDecibel(EmiLineFilter.ApproximateAttenuationDb(commonModeCornerHz, checkFrequencyHz), "dB", "Common mode", isHighlighted: true));
-        attenuationRows.Add(ResultRow.InDecibel(EmiLineFilter.ApproximateAttenuationDb(differentialModeCornerHz, checkFrequencyHz), "dB", "Diff. mode", isHighlighted: true));
+        attenuationRows.Add(ResultRow.InDecibel(EmiLineFilter.ApproximateAttenuationDb(commonModeCornerHz, checkFrequencyHz), "dB", "Common mode", mark: RowMark.Result));
+        attenuationRows.Add(ResultRow.InDecibel(EmiLineFilter.ApproximateAttenuationDb(differentialModeCornerHz, checkFrequencyHz), "dB", "Diff. mode", mark: RowMark.Result));
     }
 
     private void ShowSafety(double mainsVoltage, double mainsFrequencyHz, double yFarad, double xFarad, double safeVoltage, double dischargeTimeSecond)

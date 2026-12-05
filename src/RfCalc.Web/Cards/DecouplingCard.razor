@@ -225,7 +225,7 @@
         for (int index = 0; index < antiResonances.Count; index++)
         {
             DecouplingNetwork.Peak peak = antiResonances[index];
-            antiResonanceRows.Add(ResultRow.WithPrefix(peak.FrequencyHz, "Hz", $"AR {index + 1}", isHighlighted: true));
+            antiResonanceRows.Add(ResultRow.WithPrefix(peak.FrequencyHz, "Hz", $"AR {index + 1}", mark: RowMark.Result));
             antiResonanceRows.Add(ResultRow.WithPrefix(peak.ImpedanceOhm, "Ω", "|Z| there"));
         }
 

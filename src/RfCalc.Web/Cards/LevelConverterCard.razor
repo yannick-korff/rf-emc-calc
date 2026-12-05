@@ -158,7 +158,7 @@
     private bool IsCarrierEntered => !isAmplitudeModulated || inputBasis == InputBasis.Carrier;
 
     /// <summary>
-    /// The quantity of the entered unit, to highlight the matching average or PEP row.
+    /// The quantity of the entered unit, to mark the matching average or PEP row as the input.
     /// </summary>
     private Quantity EnteredQuantity => LevelUnit.FromSymbol(valueUnit).Quantity;
 
@@ -224,8 +224,8 @@
             bool isInputUnit = unit == inputUnit && IsCarrierEntered;
 
             ResultRow row = unit.Scale == Scale.Logarithmic
-                ? ResultRow.InDecibel(convertedValue, unit.Symbol, isHighlighted: isInputUnit)
-                : ResultRow.Linear(convertedValue, unit.Symbol, isHighlighted: isInputUnit);
+                ? ResultRow.InDecibel(convertedValue, unit.Symbol, mark: isInputUnit ? RowMark.Input : RowMark.None)
+                : ResultRow.Linear(convertedValue, unit.Symbol, mark: isInputUnit ? RowMark.Input : RowMark.None);
 
             rowsByQuantity[unit.Quantity].Add(row);
         }
@@ -242,12 +242,14 @@
         peakRows.Add(ResultRow.WithPrefix(carrier.PeakVoltageVolt, "V", "Peak"));
         peakRows.Add(ResultRow.WithPrefix(2 * carrier.PeakVoltageVolt, "V", "Peak-peak"));
         peakRows.Add(ResultRow.WithPrefix(carrier.PeakCurrentAmpere, "A", "Peak"));
-        // A PEP entered as a power is shown again here, so the row is highlighted.
+        // A PEP entered as a power is shown again here, so the row is marked as the input.
         bool isPepEntered = isAmplitudeModulated && inputBasis == InputBasis.PeakEnvelope && EnteredQuantity == Quantity.Power;
 
-        peakRows.Add(ResultRow.WithPrefix(carrier.PeakEnvelopePowerWatt, "W", "PEP", isPepEntered));
-        peakRows.Add(ResultRow.InDecibel(peakEnvelopeDbm, "dBm", "PEP", isPepEntered));
+        peakRows.Add(ResultRow.WithPrefix(carrier.PeakEnvelopePowerWatt, "W", "PEP", InputMark(isPepEntered)));
+        peakRows.Add(ResultRow.InDecibel(peakEnvelopeDbm, "dBm", "PEP", InputMark(isPepEntered)));
     }
+
+    private static RowMark InputMark(bool isEntered) => isEntered ? RowMark.Input : RowMark.None;
 
     private void ShowAverageValues(ModulatedCarrier carrier)
     {
@@ -256,10 +258,10 @@
         // An entered average is shown again here, in the row of its quantity.
         bool isAverageEntered = inputBasis == InputBasis.Average;
 
-        averageRows.Add(ResultRow.WithPrefix(carrier.RmsVoltageVolt, "V", "RMS", isAverageEntered && EnteredQuantity == Quantity.Voltage));
-        averageRows.Add(ResultRow.WithPrefix(carrier.RmsCurrentAmpere, "A", "RMS", isAverageEntered && EnteredQuantity == Quantity.Current));
-        averageRows.Add(ResultRow.WithPrefix(carrier.AveragePowerWatt, "W", "Average", isAverageEntered && EnteredQuantity == Quantity.Power));
-        averageRows.Add(ResultRow.InDecibel(averageDbm, "dBm", "Average", isAverageEntered && EnteredQuantity == Quantity.Power));
+        averageRows.Add(ResultRow.WithPrefix(carrier.RmsVoltageVolt, "V", "RMS", InputMark(isAverageEntered && EnteredQuantity == Quantity.Voltage)));
+        averageRows.Add(ResultRow.WithPrefix(carrier.RmsCurrentAmpere, "A", "RMS", InputMark(isAverageEntered && EnteredQuantity == Quantity.Current)));
+        averageRows.Add(ResultRow.WithPrefix(carrier.AveragePowerWatt, "W", "Average", InputMark(isAverageEntered && EnteredQuantity == Quantity.Power)));
+        averageRows.Add(ResultRow.InDecibel(averageDbm, "dBm", "Average", InputMark(isAverageEntered && EnteredQuantity == Quantity.Power)));
     }
 
     private void ClearResults()
@@ -281,7 +283,7 @@
         ["value"] = valueText,
         ["unit"] = valueUnit,
         ["impedance"] = impedanceText,
-        ["am"] = ShareValues.FromBool(isAmplitudeModulated),
+        ["amplitudeModulation"] = ShareValues.FromBool(isAmplitudeModulated),
         ["modulationDepth"] = modulationDepthText,
         ["valueIs"] = inputBasis.ToString(),
     };
@@ -291,7 +293,7 @@
         valueText = values.Get("value", valueText);
         valueUnit = values.GetLevelUnit("unit", valueUnit, LevelUnit.All);
         impedanceText = values.Get("impedance", impedanceText);
-        isAmplitudeModulated = values.GetBool("am", isAmplitudeModulated);
+        isAmplitudeModulated = values.GetBool("amplitudeModulation", isAmplitudeModulated);
         modulationDepthText = values.Get("modulationDepth", modulationDepthText);
         inputBasis = values.GetEnum("valueIs", inputBasis);
 

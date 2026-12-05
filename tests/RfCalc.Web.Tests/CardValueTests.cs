@@ -69,7 +69,7 @@ public class CardValueTests : BunitContext
     {
         // 0 dBm PEP with 80 % AM: the carrier is 1.8² = 3.24 times lower, so −5.11 dBm.
         IRenderedComponent<LevelConverterCard> card = Render<LevelConverterCard>();
-        await LoadInputsAsync(card, new ShareValues { ["am"] = "1", ["modulationDepth"] = "80", ["valueIs"] = "PeakEnvelope" });
+        await LoadInputsAsync(card, new ShareValues { ["amplitudeModulation"] = "1", ["modulationDepth"] = "80", ["valueIs"] = "PeakEnvelope" });
 
         Assert.Equal("-5.11 dBm", RowValue(card, null, "dBm"));
         Assert.Equal("84.89 dBpW", RowValue(card, null, "dBpW"));
@@ -122,7 +122,7 @@ public class CardValueTests : BunitContext
         await LoadInputsAsync(card, new ShareValues { ["measured"] = "TwentyToEighty" });
 
         Assert.Equal("1.58496 ns", RowValue(card, "Rise time 10–90 %"));
-        Assert.Equal("220.636 MHz", RowValue(card, "Bandwidth 0.35/t_r"));
+        Assert.Equal("220.636 MHz", RowValue(card, "Bandwidth 0.35/tr"));
     }
 
     [Fact]
@@ -171,7 +171,7 @@ public class CardValueTests : BunitContext
         IRenderedComponent<RcFilterCard> card = Render<RcFilterCard>();
         await LoadInputsAsync(card, new ShareValues { ["direction"] = "ComponentsToFrequency", ["load"] = "10" });
 
-        Assert.Equal("175.07 kHz", RowValue(card, "Corner f_c"));
+        Assert.Equal("175.07 kHz", RowValue(card, "Corner fc"));
         Assert.Equal("0.83 dB", RowValue(card, "Passband loss"));
     }
 
@@ -321,14 +321,15 @@ public class CardValueTests : BunitContext
     {
         // 0 dBm average power with 80 % AM: the carrier is 1.32 times lower, so −1.21 dBm and 105.78 dBµV.
         IRenderedComponent<LevelConverterCard> card = Render<LevelConverterCard>();
-        await LoadInputsAsync(card, new ShareValues { ["am"] = "1", ["modulationDepth"] = "80", ["valueIs"] = "Average" });
+        await LoadInputsAsync(card, new ShareValues { ["amplitudeModulation"] = "1", ["modulationDepth"] = "80", ["valueIs"] = "Average" });
 
         Assert.Equal("-1.21 dBm", RowValue(card, null, "dBm"));
         Assert.Equal("105.78 dBµV", RowValue(card, null, "dBµV"));
 
         var averageRow = card.FindAll(".result-group tr").First(row => row.QuerySelector(".label")?.TextContent == "Average"
             && row.QuerySelector(".unit")!.TextContent.Trim() == "dBm");
-        Assert.Contains("highlighted", averageRow.ClassName);
+        // The entered average is shown again, so it is marked as the input and not as a result.
+        Assert.Contains("marked-input", averageRow.ClassName);
     }
 
     [Fact]
@@ -465,15 +466,15 @@ public class CardValueTests : BunitContext
     }
 
     [Fact]
-    public async Task ThePadCardHighlightsTheResistorWithTheMostPower()
+    public async Task ThePadCardMarksTheResistorWithTheMostPower()
     {
         IRenderedComponent<AttenuatorPadCard> card = Render<AttenuatorPadCard>();
         await LoadInputsAsync(card, new ShareValues { ["attenuation"] = "1", ["inputPower"] = "1" });
 
         var powerGroup = card.FindAll(".result-group").Single(group => group.QuerySelector("h3")!.TextContent.StartsWith("Power"));
-        var highlighted = powerGroup.QuerySelectorAll("tr.highlighted").Select(row => row.QuerySelector(".label")!.TextContent).ToList();
+        var marked = powerGroup.QuerySelectorAll("tr.marked-result").Select(row => row.QuerySelector(".label")!.TextContent).ToList();
 
-        Assert.Equal(["Rs"], highlighted);
+        Assert.Equal(["Rs"], marked);
     }
 
     [Fact]
@@ -667,6 +668,7 @@ public class CardValueTests : BunitContext
 
     /// <summary>
     /// The value and the unit of the result row with the label, for example "629.37 kΩ".
+    /// A label with an index like "Corner f_c" is shown with a subscript, so its text here is "Corner fc".
     /// </summary>
     private static string RowValue<TCard>(IRenderedComponent<TCard> card, string label)
         where TCard : Microsoft.AspNetCore.Components.IComponent

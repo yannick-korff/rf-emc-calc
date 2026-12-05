@@ -45,12 +45,12 @@
 @* At most three fields per row, so the rows stay tidy in a narrow card. *@
 <div class="input-row">
     <label>
-        @(IsBandFilter ? "Center f₀" : "Corner f_c")
+        <SubscriptText Text="@(IsBandFilter ? "Center f₀" : "Corner f_c")" />
         <input inputmode="decimal" @bind="frequencyText" @bind:event="oninput" @bind:after="Calculate" />
     </label>
     <UnitSelect Units="UnitOption.Frequency" @bind-Value="frequencyUnit" @bind-Value:after="Calculate" />
     <label>
-        Z₀ (Ω)
+        Impedance Z₀ (Ω)
         <input inputmode="decimal" list="impedance-presets" @bind="impedanceText" @bind:event="oninput" @bind:after="Calculate" />
     </label>
 </div>
@@ -254,17 +254,17 @@
             }
         }
 
-        // For an even Chebyshev, the load differs from Z₀, so it is highlighted.
+        // For an even Chebyshev, the load differs from Z₀. It is part of the design, so it is marked as a result.
         bool hasDifferentLoad = Math.Abs(filterDesign.LoadResistanceOhm - filterDesign.SourceResistanceOhm) > 1e-9 * filterDesign.SourceResistanceOhm;
-        AddRow(filterDesign.LoadResistanceOhm, "Ω", "Load R", hasDifferentLoad);
+        AddRow(filterDesign.LoadResistanceOhm, "Ω", "Load R", hasDifferentLoad ? RowMark.Result : RowMark.None);
     }
 
     /// <summary>
     /// Non-breaking spaces keep the short label on one line in the narrow label column.
     /// </summary>
-    private void AddRow(double value, string unit, string label, bool isHighlighted = false)
+    private void AddRow(double value, string unit, string label, RowMark mark = RowMark.None)
     {
-        elementRows.Add(ResultRow.WithPrefix(value, unit, label.Replace(' ', ' '), isHighlighted));
+        elementRows.Add(ResultRow.WithPrefix(value, unit, label.Replace(' ', ' '), mark));
     }
 
     /// <summary>
@@ -320,7 +320,7 @@
             attenuationWithThisOrder = double.PositiveInfinity;
         }
 
-        orderRows.Add(ResultRow.Linear(requiredOrder.Value, "", "Needed", isHighlighted: true));
+        orderRows.Add(ResultRow.Linear(requiredOrder.Value, "", "Needed", mark: RowMark.Result));
         orderRows.Add(ResultRow.InDecibel(attenuationWithThisOrder, "dB", $"Order {spec.Order}"));
     }
 

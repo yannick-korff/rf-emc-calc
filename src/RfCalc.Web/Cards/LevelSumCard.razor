@@ -105,7 +105,7 @@
         double inPhaseDb = LevelSum.InPhaseDb(firstDb, secondDb);
         double largerDb = Math.Max(firstDb, secondDb);
 
-        resultRows.Add(ResultRow.InDecibel(uncorrelatedDb, "dB", "Uncorrelated", isHighlighted: true));
+        resultRows.Add(ResultRow.InDecibel(uncorrelatedDb, "dB", "Uncorrelated", mark: RowMark.Result));
         resultRows.Add(ResultRow.InDecibel(uncorrelatedDb - largerDb, "dB", "Above the larger level"));
         resultRows.Add(ResultRow.InDecibel(inPhaseDb, "dB", "Coherent, in phase"));
         resultRows.Add(ResultRow.InDecibel(LevelSum.AntiphaseDb(firstDb, secondDb), "dB", "Coherent, antiphase"));
@@ -124,7 +124,7 @@
 
         double signalDb = LevelSum.SubtractUncorrelatedDb(readingDb, noiseDb);
 
-        resultRows.Add(ResultRow.InDecibel(signalDb, "dB", "Signal alone", isHighlighted: true));
+        resultRows.Add(ResultRow.InDecibel(signalDb, "dB", "Signal alone", mark: RowMark.Result));
         resultRows.Add(ResultRow.InDecibel(readingDb - signalDb, "dB", "Correction"));
         resultRows.Add(ResultRow.InDecibel(readingDb - noiseDb, "dB", "Distance to noise"));
     }

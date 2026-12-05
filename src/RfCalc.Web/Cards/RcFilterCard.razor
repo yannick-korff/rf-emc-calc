@@ -1,10 +1,10 @@
 @implements IShareableCard
 
 <p class="hint">
-    First-order RC low-pass or high-pass. f_c = 1/(2π·R·C) is the 3 dB point. Outside the passband,
-    the attenuation rises by 20 dB per decade. Only R·C sets f_c, so you choose R and get C with its nearest
+    First-order RC low-pass or high-pass. f<sub>c</sub> = 1/(2π·R·C) is the 3 dB point. Outside the passband,
+    the attenuation rises by 20 dB per decade. Only R·C sets f<sub>c</sub>, so you choose R and get C with its nearest
     standard value. For the low-pass, R includes the source resistance. The high-pass assumes a source with 0 Ω.
-    With a load R_L at the output, R ∥ R_L replaces R in f_c, and the low-pass loses 20·lg((R + R_L)/R_L) in the passband.
+    With a load R<sub>L</sub> at the output, R ∥ R<sub>L</sub> replaces R in f<sub>c</sub>, and the low-pass loses 20·lg((R + R<sub>L</sub>)/R<sub>L</sub>) in the passband.
 </p>
 
 <div class="input-row">
@@ -18,8 +18,8 @@
     <label>
         Direction
         <select @bind="direction" @bind:after="Calculate">
-            <option value="@Direction.FrequencyToComponents">f_c → C</option>
-            <option value="@Direction.ComponentsToFrequency">R, C → f_c</option>
+            <option value="@Direction.FrequencyToComponents">Corner frequency → C</option>
+            <option value="@Direction.ComponentsToFrequency">R, C → corner frequency</option>
         </select>
     </label>
 </div>
@@ -30,13 +30,13 @@
     @if (direction == Direction.FrequencyToComponents)
     {
         <label>
-            Corner f_c
+            <SubscriptText Text="Corner f_c" />
             <input inputmode="decimal" @bind="cornerText" @bind:event="oninput" @bind:after="Calculate" />
         </label>
         <UnitSelect Units="UnitOption.Frequency" @bind-Value="cornerUnit" @bind-Value:after="Calculate" />
     }
     <label>
-        R
+        Resistance R
         <input inputmode="decimal" @bind="resistanceText" @bind:event="oninput" @bind:after="Calculate" />
     </label>
     <UnitSelect Units="UnitOption.Resistance" @bind-Value="resistanceUnit" @bind-Value:after="Calculate" />
@@ -44,7 +44,7 @@
 
 <div class="input-row">
     <label>
-        Load R_L (optional)
+        <SubscriptText Text="Load R_L (optional)" />
         <input inputmode="decimal" @bind="loadText" @bind:event="oninput" @bind:after="Calculate" />
     </label>
     <UnitSelect Units="UnitOption.Resistance" @bind-Value="loadUnit" @bind-Value:after="Calculate" />
@@ -63,7 +63,7 @@
     else
     {
         <label>
-            C
+            Capacitance C
             <input inputmode="decimal" @bind="capacitanceText" @bind:event="oninput" @bind:after="Calculate" />
         </label>
         <UnitSelect Units="UnitOption.Capacitance" @bind-Value="capacitanceUnit" @bind-Value:after="Calculate" />
@@ -170,7 +170,7 @@
 
         if (!string.IsNullOrWhiteSpace(loadText))
         {
-            if (!InputReader.TryReadPositive(loadText, loadUnit, UnitOption.Resistance, "load R_L", out double load, out errorMessage))
+            if (!InputReader.TryReadPositive(loadText, loadUnit, UnitOption.Resistance, "load resistance", out double load, out errorMessage))
             {
                 return;
             }
@@ -246,7 +246,7 @@
         double realCornerHz = RcFilter.CornerFrequencyHz(resistanceOhm, standardFarad);
 
         filterRows.Add(ResultRow.WithPrefix(exactFarad, "F", "C exact"));
-        filterRows.Add(ResultRow.WithPrefix(standardFarad, "F", $"C {series}", isHighlighted: true));
+        filterRows.Add(ResultRow.WithPrefix(standardFarad, "F", $"C {series}", mark: RowMark.Result));
         filterRows.Add(ResultRow.WithPrefix(realCornerHz, "Hz", $"f_c with {series}"));
 
         return realCornerHz;
@@ -263,7 +263,7 @@
         }
 
         double cornerHz = RcFilter.CornerFrequencyHz(resistanceOhm, capacitanceFarad);
-        filterRows.Add(ResultRow.WithPrefix(cornerHz, "Hz", "Corner f_c", isHighlighted: true));
+        filterRows.Add(ResultRow.WithPrefix(cornerHz, "Hz", "Corner f_c", mark: RowMark.Result));
 
         return cornerHz;
     }

@@ -9,12 +9,12 @@ namespace RfCalc.Web.Components;
 /// </remarks>
 public sealed class ResultRow
 {
-    private ResultRow(string value, string unit, string? label, bool isHighlighted)
+    private ResultRow(string value, string unit, string? label, RowMark mark)
     {
         Value = value;
         Unit = unit;
         Label = label;
-        IsHighlighted = isHighlighted;
+        Mark = mark;
     }
 
     public string Value { get; }
@@ -27,32 +27,52 @@ public sealed class ResultRow
     public string? Label { get; }
 
     /// <summary>
-    /// Marks the row that matches the input or the value that is searched for.
+    /// Whether the row is the answer of the card or repeats the entered value. Most rows are neither.
     /// </summary>
-    public bool IsHighlighted { get; }
+    public RowMark Mark { get; }
 
     /// <summary>
     /// A linear value in a fixed unit, for example 223.607 mV.
     /// </summary>
-    public static ResultRow Linear(double value, string unit, string? label = null, bool isHighlighted = false)
+    public static ResultRow Linear(double value, string unit, string? label = null, RowMark mark = RowMark.None)
     {
-        return new ResultRow(NumberFormatting.Format(value, Scale.Linear), unit, label, isHighlighted);
+        return new ResultRow(NumberFormatting.Format(value, Scale.Linear), unit, label, mark);
     }
 
     /// <summary>
     /// A linear value with a metric prefix that fits its size, for example 0.1249 m as 124.9 mm.
     /// </summary>
-    public static ResultRow WithPrefix(double value, string baseUnit, string? label = null, bool isHighlighted = false)
+    public static ResultRow WithPrefix(double value, string baseUnit, string? label = null, RowMark mark = RowMark.None)
     {
         (string formattedValue, string unit) = NumberFormatting.FormatWithPrefix(value, baseUnit);
-        return new ResultRow(formattedValue, unit, label, isHighlighted);
+        return new ResultRow(formattedValue, unit, label, mark);
     }
 
     /// <summary>
     /// A logarithmic value with two decimal places, for example 106.99 dBµV.
     /// </summary>
-    public static ResultRow InDecibel(double value, string unit, string? label = null, bool isHighlighted = false)
+    public static ResultRow InDecibel(double value, string unit, string? label = null, RowMark mark = RowMark.None)
     {
-        return new ResultRow(NumberFormatting.Format(value, Scale.Logarithmic), unit, label, isHighlighted);
+        return new ResultRow(NumberFormatting.Format(value, Scale.Logarithmic), unit, label, mark);
     }
+}
+
+/// <summary>
+/// The meaning of a marked result row. It is the same in all tools (see "Conventions" in the README).
+/// </summary>
+public enum RowMark
+{
+    None,
+
+    /// <summary>
+    /// The answer to the question of the card, for example the needed amplifier power.
+    /// It is green and bold, and a "›" in front marks it without color.
+    /// </summary>
+    Result,
+
+    /// <summary>
+    /// The entered value, shown again among the converted values. It is muted and tagged "input",
+    /// because the user knows it already. It is not green, so it does not compete with a result.
+    /// </summary>
+    Input,
 }

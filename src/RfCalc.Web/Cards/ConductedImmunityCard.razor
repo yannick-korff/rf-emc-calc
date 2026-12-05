@@ -127,7 +127,7 @@
     }
 
     /// <summary>
-    /// The power the amplifier should be rated for is highlighted, because it is what the user is looking for.
+    /// The power the amplifier should be rated for is marked as the result, because it is what the user is looking for.
     /// </summary>
     private void ShowResults(double testLevelVolt, ConductedImmunityPower power)
     {
@@ -138,8 +138,8 @@
         powerRows.Add(ResultRow.WithPrefix(power.CarrierPowerWatt, "W", "Carrier"));
         powerRows.Add(ResultRow.WithPrefix(power.AveragePowerWatt, "W", "Average"));
         powerRows.Add(ResultRow.WithPrefix(power.PeakEnvelopePowerWatt, "W", "PEP"));
-        powerRows.Add(ResultRow.WithPrefix(power.RequiredAmplifierPowerWatt, "W", "Required", isHighlighted: true));
-        powerRows.Add(ResultRow.InDecibel(ToDbm(power.RequiredAmplifierPowerWatt), "dBm", "Required", isHighlighted: true));
+        powerRows.Add(ResultRow.WithPrefix(power.RequiredAmplifierPowerWatt, "W", "Required", mark: RowMark.Result));
+        powerRows.Add(ResultRow.InDecibel(ToDbm(power.RequiredAmplifierPowerWatt), "dBm", "Required", mark: RowMark.Result));
     }
 
     /// <summary>

@@ -173,7 +173,7 @@
     // ---------- Showing the results ----------
 
     /// <summary>
-    /// The value that the user is looking for is highlighted.
+    /// The value that the user is looking for is marked as the result.
     /// </summary>
     private void ShowResults(double antennaFactorDb, double gainDbi, double frequencyHz)
     {
@@ -181,10 +181,10 @@
         bool isGainSearched = direction == Direction.AntennaFactorToGain;
 
         // The antenna factor is a ratio of field strength to voltage, so it is an amplitude ratio.
-        antennaFactorRows.Add(ResultRow.InDecibel(antennaFactorDb, "dB/m", isHighlighted: isAntennaFactorSearched));
+        antennaFactorRows.Add(ResultRow.InDecibel(antennaFactorDb, "dB/m", mark: isAntennaFactorSearched ? RowMark.Result : RowMark.None));
         antennaFactorRows.Add(ResultRow.Linear(Decibel.ToAmplitudeRatio(antennaFactorDb), "1/m"));
 
-        gainRows.Add(ResultRow.InDecibel(gainDbi, GainUnit.Dbi, isHighlighted: isGainSearched));
+        gainRows.Add(ResultRow.InDecibel(gainDbi, GainUnit.Dbi, mark: isGainSearched ? RowMark.Result : RowMark.None));
         gainRows.Add(ResultRow.InDecibel(AntennaGain.DbiToDbd(gainDbi), GainUnit.Dbd));
         gainRows.Add(ResultRow.Linear(Decibel.ToPowerRatio(gainDbi), "linear"));
 

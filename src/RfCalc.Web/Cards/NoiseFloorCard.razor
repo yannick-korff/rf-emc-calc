@@ -236,8 +236,8 @@
         double noiseFloorDbuV = LevelConverter.Convert(
             noiseFloorDbm, LevelUnit.DecibelMilliwatt, LevelUnit.DecibelMicrovolt, InputImpedanceOhm);
 
-        floorRows.Add(ResultRow.InDecibel(noiseFloorDbm, "dBm", "Power", isHighlighted: true));
-        floorRows.Add(ResultRow.InDecibel(noiseFloorDbuV, "dBµV", "At 50 Ω", isHighlighted: true));
+        floorRows.Add(ResultRow.InDecibel(noiseFloorDbm, "dBm", "Power", mark: RowMark.Result));
+        floorRows.Add(ResultRow.InDecibel(noiseFloorDbuV, "dBµV", "At 50 Ω", mark: RowMark.Result));
 
         detailRows.Add(ResultRow.InDecibel(ThermalNoise.DensityDbmPerHz, "dBm/Hz", "kT at 290 K"));
         detailRows.Add(ResultRow.InDecibel(ThermalNoise.PowerDbm(bandwidthHz), "dBm", "kTB"));

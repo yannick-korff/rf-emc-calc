@@ -286,14 +286,15 @@
 
     /// <summary>
     /// Both directions give the same set of values, so the results are shown the same way.
-    /// The value that the user is looking for is highlighted.
+    /// The value that the user is looking for is marked as the result.
     /// </summary>
     private void ShowResults(TransmitChain chain)
     {
         bool isFieldSearched = direction == Direction.PowerToField;
         bool isPowerSearched = direction == Direction.FieldToPower;
+        RowMark powerMark = isPowerSearched ? RowMark.Result : RowMark.None;
 
-        electricFieldRows.Add(ResultRow.WithPrefix(chain.ElectricFieldVoltPerMeter, "V/m", isHighlighted: isFieldSearched));
+        electricFieldRows.Add(ResultRow.WithPrefix(chain.ElectricFieldVoltPerMeter, "V/m", mark: isFieldSearched ? RowMark.Result : RowMark.None));
         electricFieldRows.Add(ResultRow.InDecibel(FieldLevel.ToDecibelMicrovoltPerMeter(chain.ElectricFieldVoltPerMeter), "dBµV/m"));
 
         magneticFieldRows.Add(ResultRow.WithPrefix(chain.MagneticFieldAmperePerMeter, "A/m"));
@@ -303,8 +304,8 @@
         powerDensityRows.Add(ResultRow.WithPrefix(chain.PowerDensityWattPerSquareMeter, "W/m²"));
         powerDensityRows.Add(ResultRow.Linear(chain.PowerDensityWattPerSquareMeter / 10, "mW/cm²"));
 
-        powerRows.Add(ResultRow.WithPrefix(chain.TransmitPowerWatt, "W", "Transmit", isPowerSearched));
-        powerRows.Add(ResultRow.InDecibel(ToDbm(chain.TransmitPowerWatt), "dBm", "Transmit", isPowerSearched));
+        powerRows.Add(ResultRow.WithPrefix(chain.TransmitPowerWatt, "W", "Transmit", powerMark));
+        powerRows.Add(ResultRow.InDecibel(ToDbm(chain.TransmitPowerWatt), "dBm", "Transmit", powerMark));
         powerRows.Add(ResultRow.WithPrefix(chain.AntennaInputPowerWatt, "W", "Antenna input"));
         powerRows.Add(ResultRow.WithPrefix(chain.EirpWatt, "W", "EIRP"));
         powerRows.Add(ResultRow.InDecibel(ToDbm(chain.EirpWatt), "dBm", "EIRP"));

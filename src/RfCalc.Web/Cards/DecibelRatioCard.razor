@@ -127,7 +127,7 @@
     }
 
     /// <summary>
-    /// The row that matches the input is highlighted.
+    /// The row that matches the input is marked as the input.
     /// </summary>
     private void ShowResults(double decibel)
     {
@@ -141,13 +141,15 @@
             return;
         }
 
-        ratioRows.Add(ResultRow.InDecibel(decibel, "dB", isHighlighted: inputKind == InputKind.Decibel));
-        ratioRows.Add(ResultRow.Linear(powerRatio, "×", "Power", inputKind == InputKind.PowerRatio));
-        ratioRows.Add(ResultRow.Linear(amplitudeRatio, "×", "Voltage, current", inputKind == InputKind.AmplitudeRatio));
+        ratioRows.Add(ResultRow.InDecibel(decibel, "dB", mark: InputMark(InputKind.Decibel)));
+        ratioRows.Add(ResultRow.Linear(powerRatio, "×", "Power", InputMark(InputKind.PowerRatio)));
+        ratioRows.Add(ResultRow.Linear(amplitudeRatio, "×", "Voltage, current", InputMark(InputKind.AmplitudeRatio)));
 
         percentRows.Add(ResultRow.Linear(powerRatio * 100, "%", "Power"));
         percentRows.Add(ResultRow.Linear(amplitudeRatio * 100, "%", "Voltage, current"));
     }
+
+    private RowMark InputMark(InputKind kind) => kind == inputKind ? RowMark.Input : RowMark.None;
 
     private void ClearResults()
     {

@@ -103,7 +103,7 @@
             limitRows.Add(ResultRow.WithPrefix(reactiveLimit, "m", $"Reactive to {reactiveLabel}"));
             limitRows.Add(ResultRow.WithPrefix(wavelengthMeter, "m", "λ"));
             limitRows.Add(ResultRow.WithPrefix(fraunhoferDistance, "m", "2·D²/λ"));
-            limitRows.Add(ResultRow.WithPrefix(farFieldStart, "m", "Far field from", isHighlighted: true));
+            limitRows.Add(ResultRow.WithPrefix(farFieldStart, "m", "Far field from", mark: RowMark.Result));
 
             chartWavelengthMeter = wavelengthMeter;
             chartReactiveLimitMeter = reactiveLimit;

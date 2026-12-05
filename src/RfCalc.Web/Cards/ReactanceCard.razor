@@ -1,7 +1,7 @@
 @implements IShareableCard
 
 <p class="hint">
-    X_L = 2π·f·L and X_C = 1/(2π·f·C). With the ESL of a capacitor as L, the capacitor acts as an inductor above f₀,
+    X<sub>L</sub> = 2π·f·L and X<sub>C</sub> = 1/(2π·f·C). With the ESL of a capacitor as L, the capacitor acts as an inductor above f₀,
     and its impedance rises with the frequency. In the series circuit, L = 0 leaves an ideal capacitor and C = 0 is an open circuit.
     Fields can be left empty. For several capacitors with ESR, use the decoupling calculator.
 </p>
@@ -189,11 +189,11 @@
 
         if (isCapacitanceSearched)
         {
-            resonanceRows.Add(ResultRow.WithPrefix(capacitanceFarad, "F", "C", isHighlighted: true));
+            resonanceRows.Add(ResultRow.WithPrefix(capacitanceFarad, "F", "C", mark: RowMark.Result));
         }
         else
         {
-            resonanceRows.Add(ResultRow.WithPrefix(inductanceHenry, "H", "L", isHighlighted: true));
+            resonanceRows.Add(ResultRow.WithPrefix(inductanceHenry, "H", "L", mark: RowMark.Result));
         }
 
         resonanceRows.Add(ResultRow.WithPrefix(Reactance.OfInductorOhm(resonanceHz, inductanceHenry), "Ω", "X_L = X_C at f₀"));
@@ -262,7 +262,7 @@
             bool isCapacitive = Reactance.OfCapacitorOhm(frequency, capacitanceFarad.Value) > Reactance.OfInductorOhm(frequency, inductanceHenry.Value);
             string behavior = seriesReactance == 0 ? "" : isCapacitive ? " (capacitive)" : " (inductive)";
 
-            reactanceRows.Add(ResultRow.WithPrefix(seriesReactance, "Ω", $"L + C in series{behavior}", isHighlighted: true));
+            reactanceRows.Add(ResultRow.WithPrefix(seriesReactance, "Ω", $"L + C in series{behavior}", mark: RowMark.Result));
         }
     }
 
@@ -274,7 +274,7 @@
 
             // With L = 0 or C = 0, there is no resonance at any finite frequency.
             string label = double.IsPositiveInfinity(resonanceHz) ? "f₀ (none)" : "f₀";
-            resonanceRows.Add(ResultRow.WithPrefix(resonanceHz, "Hz", label, isHighlighted: true));
+            resonanceRows.Add(ResultRow.WithPrefix(resonanceHz, "Hz", label, mark: RowMark.Result));
         }
     }
 

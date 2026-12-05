@@ -41,7 +41,27 @@
     @foreach (MarkerLabel label in MarkerLabels())
     {
         <g>
-            <text class="marker-label" x="@Px(label.X)" y="@(Top - 4)" text-anchor="middle">@label.Text</text>
+            @* An index like the c in f_c is lowered by 3 px and raised again for the text after it (see Subscript). *@
+            <text class="marker-label" x="@Px(label.X)" y="@(Top - 4)" text-anchor="middle">
+                @{ bool isLowered = false; }
+                @foreach ((string text, bool isSubscript) in Subscript.Split(label.Text))
+                {
+                    if (isSubscript)
+                    {
+                        <tspan class="subscript" dy="3">@text</tspan>
+                        isLowered = true;
+                    }
+                    else if (isLowered)
+                    {
+                        <tspan dy="-3">@text</tspan>
+                        isLowered = false;
+                    }
+                    else
+                    {
+                        @text
+                    }
+                }
+            </text>
         </g>
     }
 </svg>

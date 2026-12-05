@@ -1,7 +1,7 @@
 @implements IShareableCard
 
 <p class="hint">
-    BW = 0.35 / t_r links the 3 dB bandwidth to the 10–90 % rise time for one pole.
+    BW = 0.35 / t<sub>r</sub> links the 3 dB bandwidth to the 10–90 % rise time for one pole.
     Scopes up to about 1 GHz come close to it. Faster scopes with a flat response use 0.45.
     So a 200 MHz scope shows no edge faster than about 1.75 ns.
 </p>
@@ -131,16 +131,16 @@
     }
 
     /// <summary>
-    /// Both directions show the same rows. The value that the user is looking for is highlighted.
+    /// Both directions show the same rows. The value that the user is looking for is marked as the result.
     /// </summary>
     private void ShowResults(double tenToNinetySecond)
     {
         bool isBandwidthSearched = direction == Direction.RiseTimeToBandwidth;
         string product = NumberFormatting.FormatInput(Math.Round(RiseTime.BandwidthRiseTimeProduct(response), 2));
 
-        resultRows.Add(ResultRow.WithPrefix(tenToNinetySecond, "s", "Rise time 10–90 %", !isBandwidthSearched));
+        resultRows.Add(ResultRow.WithPrefix(tenToNinetySecond, "s", "Rise time 10–90 %", isBandwidthSearched ? RowMark.None : RowMark.Result));
         resultRows.Add(ResultRow.WithPrefix(RiseTime.TwentyToEightySecond(tenToNinetySecond), "s", "Rise time 20–80 %"));
-        resultRows.Add(ResultRow.WithPrefix(RiseTime.BandwidthHzFromRiseTime(tenToNinetySecond, response), "Hz", $"Bandwidth {product}/t_r", isBandwidthSearched));
+        resultRows.Add(ResultRow.WithPrefix(RiseTime.BandwidthHzFromRiseTime(tenToNinetySecond, response), "Hz", $"Bandwidth {product}/t_r", isBandwidthSearched ? RowMark.Result : RowMark.None));
         resultRows.Add(ResultRow.WithPrefix(RiseTime.KneeFrequencyHz(tenToNinetySecond), "Hz", "Knee 0.5/t_r"));
     }
 
