@@ -413,14 +413,14 @@ RF EMC Calc follows the [shared conventions](https://github.com/yannick-korff/ca
 
 ## Project structure
 
-The formulas are separated from the user interface and placed in a class library without any dependencies. This serves testability, maintainability and reusability, because the formulas can be tested without a browser and used in other projects later.
+The formulas are separated from the user interface and placed in a class library that only depends on the formula helpers of calc-kit. This serves testability, maintainability and reusability, because the formulas can be tested without a browser and used in other projects later.
 
 ```
 src/
-  RfCalc.Core/            formulas only, no dependencies
-    Levels/               dB, level units and conversions, level sums, noise, modulation
-    Lines/                wavelength, cables, reactance, rise time, decoupling capacitors
-    Filters/              LC ladder filter, RC filter, EMI line filter, standard values
+  RfCalc.Core/            formulas only, with the helpers of CalcKit.Core
+    Levels/               level units and conversions, level sums, noise, modulation
+    Lines/                wavelength, cables, rise time, decoupling capacitors
+    Filters/              LC ladder filter, RC filter, EMI line filter
     Matching/             reflection, L matching network, attenuator pads
     Fields/               far field, field regions, path loss, antenna factor and gain
     Emission/             emission measurement, trapezoid spectrum
@@ -453,15 +453,15 @@ On a wide screen, `js/masonry.js` of calc-kit places every card into the column 
 
 ## Development
 
-The .NET 10 SDK is needed, in the version from `global.json` or a newer patch of it. The build on GitHub uses the same version. The app is started locally with:
-
-The shared base is a git submodule, so the repository is cloned with it:
+The .NET 10 SDK is needed, in the version from `global.json` or a newer patch of it. The build on GitHub uses the same version. The shared base is a git submodule, so the repository is cloned with it:
 
 ```bash
 git clone --recurse-submodules https://github.com/yannick-korff/rf-emc-calc
 ```
 
 In a clone without it, `git submodule update --init` fetches it. To build against another copy of calc-kit, for example a working copy with changes that are not committed yet, the environment variable `CalcKitRoot` names its folder, with a slash at the end.
+
+The app is started locally with:
 
 ```bash
 dotnet run --project src/RfCalc.Web
