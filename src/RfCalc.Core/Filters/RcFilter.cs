@@ -16,25 +16,10 @@ namespace RfCalc.Core;
 /// would be 1 / (2π·(R + R_s)·C), and the passband would lose 20·lg((R + R_s) / R). A load R_L at the output is in parallel to
 /// the capacitor of the low-pass or to the resistor of the high-pass. Both then see R ∥ R_L, which
 /// moves the corner up. The low-pass also divides the signal by R_L / (R + R_L) in the passband.
+/// The corner, R ∥ R_L and C for a corner come from FirstOrderCorner in calc-kit.
 /// </remarks>
 public static class RcFilter
 {
-    /// <summary>
-    /// The resistance that sets the corner: R alone with an open output, or R ∥ R_L with a load.
-    /// </summary>
-    public static double EffectiveResistanceOhm(double resistanceOhm, double? loadOhm)
-    {
-        Guard.Positive(resistanceOhm);
-
-        if (loadOhm is not double load)
-        {
-            return resistanceOhm;
-        }
-
-        Guard.Positive(load);
-        return resistanceOhm * load / (resistanceOhm + load);
-    }
-
     /// <summary>
     /// The loss in the passband that the load causes. Only the low-pass has it, because R and R_L
     /// form a voltage divider. The high-pass passes the signal through C without loss.
@@ -50,25 +35,6 @@ public static class RcFilter
 
         Guard.Positive(load);
         return Decibel.FromAmplitudeRatio((resistanceOhm + load) / load);
-    }
-
-    public static double CornerFrequencyHz(double resistanceOhm, double capacitanceFarad)
-    {
-        Guard.Positive(resistanceOhm);
-        Guard.Positive(capacitanceFarad);
-
-        return 1 / (2 * Math.PI * resistanceOhm * capacitanceFarad);
-    }
-
-    /// <summary>
-    /// The capacitor that gives the corner with the chosen resistor: C = 1 / (2π·f_c·R).
-    /// </summary>
-    public static double CapacitanceFaradForCorner(double cornerFrequencyHz, double resistanceOhm)
-    {
-        Guard.Positive(cornerFrequencyHz);
-        Guard.Positive(resistanceOhm);
-
-        return 1 / (2 * Math.PI * cornerFrequencyHz * resistanceOhm);
     }
 
     /// <summary>

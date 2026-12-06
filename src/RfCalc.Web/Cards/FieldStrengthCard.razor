@@ -1,4 +1,4 @@
-@implements IShareableCard
+@inherits CalculatorCard
 
 <p class="hint">
     Far field in the main beam: E = √(30 · P · G) / d. P is the power at the antenna input, G the gain, not the directivity.
@@ -7,103 +7,64 @@
 </p>
 
 <div class="input-row">
-    <label>
-        Direction
-        <select @bind="direction" @bind:after="Calculate">
-            <option value="@Direction.PowerToField">Transmit power → field strength</option>
-            <option value="@Direction.FieldToPower">Field strength → required power</option>
-        </select>
-    </label>
+    <ChoiceField Label="Direction" @bind-Value="direction" Changed="Calculate">
+        <option value="@Direction.PowerToField">Transmit power → field strength</option>
+        <option value="@Direction.FieldToPower">Field strength → required power</option>
+    </ChoiceField>
 </div>
 
 <div class="input-row">
     @if (direction == Direction.PowerToField)
     {
-        <label>
-            Transmit power
-            <input inputmode="decimal" @bind="powerText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            Unit
-            <select @bind="powerUnit" @bind:after="Calculate">
-                @foreach (LevelUnit unit in PowerUnits)
-                {
-                    <option value="@unit.Symbol">@unit.Symbol</option>
-                }
-            </select>
-        </label>
+        <NumberField Label="Transmit power" @bind-Text="powerText" Changed="Calculate" />
+        <ChoiceField Label="Unit" @bind-Value="powerUnit" Changed="Calculate">
+            @foreach (LevelUnit unit in PowerUnits)
+            {
+                <option value="@unit.Symbol">@unit.Symbol</option>
+            }
+        </ChoiceField>
     }
     else
     {
-        <label>
-            Target field strength
-            <input inputmode="decimal" @bind="fieldText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            Unit
-            <select @bind="fieldUnit" @bind:after="Calculate">
-                <option value="@VoltPerMeter">@VoltPerMeter</option>
-                <option value="@DecibelMicrovoltPerMeter">@DecibelMicrovoltPerMeter</option>
-            </select>
-        </label>
+        <NumberField Label="Target field strength" @bind-Text="fieldText" Changed="Calculate" />
+        <ChoiceField Label="Unit" @bind-Value="fieldUnit" Changed="Calculate">
+            <option value="@VoltPerMeter">@VoltPerMeter</option>
+            <option value="@DecibelMicrovoltPerMeter">@DecibelMicrovoltPerMeter</option>
+        </ChoiceField>
     }
-    <label>
-        Cable loss (dB)
-        <input inputmode="decimal" @bind="cableLossText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
+    <NumberField Label="Cable loss (dB)" @bind-Text="cableLossText" Changed="Calculate" />
 </div>
 
 <div class="input-row">
-    <label>
-        Antenna gain
-        <input inputmode="decimal" @bind="gainText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <label>
-        Unit
-        <select @bind="gainUnit" @bind:after="Calculate">
-            <option value="@GainUnit.Dbi">@GainUnit.Dbi</option>
-            <option value="@GainUnit.Dbd">@GainUnit.Dbd</option>
-        </select>
-    </label>
-    <label>
-        Distance (m)
-        <input inputmode="decimal" @bind="distanceText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
+    <NumberField Label="Antenna gain" @bind-Text="gainText" Changed="Calculate" />
+    <ChoiceField Label="Unit" @bind-Value="gainUnit" Changed="Calculate">
+        <option value="@GainUnit.Dbi">@GainUnit.Dbi</option>
+        <option value="@GainUnit.Dbd">@GainUnit.Dbd</option>
+    </ChoiceField>
+    <NumberField Label="Distance (m)" @bind-Text="distanceText" Changed="Calculate" />
 </div>
 
 <div class="input-row">
-    <label class="wide">
-        Propagation
-        <select @bind="propagation" @bind:after="Calculate">
-            <option value="@Propagation.FreeSpace">Free space</option>
-            <option value="@Propagation.GroundPlane">Over a ground plane (+6 dB)</option>
-        </select>
-    </label>
+    <ChoiceField Label="Propagation" @bind-Value="propagation" LabelClass="wide" Changed="Calculate">
+        <option value="@Propagation.FreeSpace">Free space</option>
+        <option value="@Propagation.GroundPlane">Over a ground plane (+6 dB)</option>
+    </ChoiceField>
 </div>
 
 <div class="input-row">
-    <label>
-        Frequency (MHz, optional)
-        <input inputmode="decimal" @bind="frequencyText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <label>
-        Antenna size D (m, optional)
-        <input inputmode="decimal" @bind="antennaSizeText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
+    <NumberField Label="Frequency (MHz, optional)" @bind-Text="frequencyText" Changed="Calculate" />
+    <NumberField Label="Antenna size D (m, optional)" @bind-Text="antennaSizeText" Changed="Calculate" />
 </div>
 <p class="hint">With the frequency, the card checks the field region. D is the largest dimension of the antenna.</p>
 
-<p role="status" class="message @(warningMessage is not null ? "warning" : null)">@(errorMessage ?? warningMessage)</p>
-
-@if (errorMessage is null)
-{
+<CardResults Of="this">
     <div class="result-groups">
         <ResultGroup Title="Electric field" Rows="electricFieldRows" />
         <ResultGroup Title="Magnetic field" Rows="magneticFieldRows" />
         <ResultGroup Title="Power density" Rows="powerDensityRows" />
         <ResultGroup Title="Power" Rows="powerRows" />
     </div>
-}
+</CardResults>
 
 @code {
     private enum Direction
@@ -149,61 +110,43 @@
     private List<ResultRow> magneticFieldRows = [];
     private List<ResultRow> powerDensityRows = [];
     private List<ResultRow> powerRows = [];
-    private string? errorMessage;
-    private string? warningMessage;
 
-    protected override void OnInitialized()
+    protected override void Compute()
     {
-        Calculate();
-    }
-
-    private void Calculate()
-    {
-        ClearResults();
-
         if (!TryReadAntennaInputs(out double cableLossDb, out double gainDbi, out double distanceMeter))
         {
             return;
         }
 
-        try
+        TransmitChain chain;
+
+        if (direction == Direction.PowerToField)
         {
-            TransmitChain chain;
-
-            if (direction == Direction.PowerToField)
+            if (!TryReadTransmitPower(out double transmitPowerWatt))
             {
-                if (!TryReadTransmitPower(out double transmitPowerWatt))
-                {
-                    return;
-                }
-
-                chain = TransmitChain.FromTransmitPower(transmitPowerWatt, cableLossDb, gainDbi, distanceMeter, IsOverGroundPlane);
-            }
-            else
-            {
-                if (!TryReadTargetField(out double targetFieldVoltPerMeter))
-                {
-                    return;
-                }
-
-                chain = TransmitChain.ForTargetField(targetFieldVoltPerMeter, cableLossDb, gainDbi, distanceMeter, IsOverGroundPlane);
+                return;
             }
 
-            ShowResults(chain);
-            CheckFieldRegion(distanceMeter);
-
-            // The note is added to a field-region warning, so neither of them is hidden.
-            if (direction == Direction.FieldToPower && IsOverGroundPlane)
-            {
-                const string GroundPlaneNote = "Over a ground plane, this is the lowest power that can give the target field. Free space is the safer estimate.";
-                warningMessage = warningMessage is null ? GroundPlaneNote : $"{warningMessage} {GroundPlaneNote}";
-            }
+            chain = TransmitChain.FromTransmitPower(transmitPowerWatt, cableLossDb, gainDbi, distanceMeter, IsOverGroundPlane);
         }
-        catch (ArgumentOutOfRangeException)
+        else
         {
-            // Happens for extreme inputs like a cable loss of 1000 dB, where the power drops to zero.
-            ClearResults();
-            errorMessage = "The inputs are outside the range that can be calculated.";
+            if (!TryReadTargetField(out double targetFieldVoltPerMeter))
+            {
+                return;
+            }
+
+            chain = TransmitChain.ForTargetField(targetFieldVoltPerMeter, cableLossDb, gainDbi, distanceMeter, IsOverGroundPlane);
+        }
+
+        FillResults(chain);
+        CheckFieldRegion(distanceMeter);
+
+        // The note is added to a field-region warning, so neither of them is hidden.
+        if (direction == Direction.FieldToPower && IsOverGroundPlane)
+        {
+            const string GroundPlaneNote = "Over a ground plane, this is the lowest power that can give the target field. Free space is the safer estimate.";
+            warningMessage = warningMessage is null ? GroundPlaneNote : $"{warningMessage} {GroundPlaneNote}";
         }
     }
 
@@ -288,7 +231,7 @@
     /// Both directions give the same set of values, so the results are shown the same way.
     /// The value that the user is looking for is marked as the result.
     /// </summary>
-    private void ShowResults(TransmitChain chain)
+    private void FillResults(TransmitChain chain)
     {
         bool isFieldSearched = direction == Direction.PowerToField;
         bool isPowerSearched = direction == Direction.FieldToPower;
@@ -347,7 +290,7 @@
             antennaSizeMeter = size;
         }
 
-        double frequencyHz = UnitOption.ToSi(frequencyMhz, "MHz", UnitOption.Frequency);
+        double frequencyHz = UnitOption.ToSi(frequencyMhz, "MHz", RfUnits.Frequency);
 
         // An extreme frequency like 1e303 MHz is infinite in Hz. The results stay, only the check is skipped.
         if (!double.IsFinite(frequencyHz))
@@ -364,19 +307,17 @@
         return LevelConverter.FromWatts(watts, LevelUnit.DecibelMilliwatt);
     }
 
-    private void ClearResults()
+    protected override void ClearResults()
     {
         electricFieldRows = [];
         magneticFieldRows = [];
         powerDensityRows = [];
         powerRows = [];
-        errorMessage = null;
-        warningMessage = null;
     }
 
     // ---------- Sharing ----------
 
-    public ShareValues SaveInputs() => new()
+    public override ShareValues SaveInputs() => new()
     {
         ["direction"] = direction.ToString(),
         ["power"] = powerText,
@@ -392,7 +333,7 @@
         ["propagation"] = propagation.ToString(),
     };
 
-    public void LoadInputs(ShareValues values)
+    protected override void Load(ShareValues values)
     {
         direction = values.GetEnum("direction", direction);
         powerText = values.Get("power", powerText);
@@ -406,8 +347,5 @@
         frequencyText = values.Get("frequency", frequencyText);
         antennaSizeText = values.Get("antennaSize", antennaSizeText);
         propagation = values.GetEnum("propagation", propagation);
-
-        Calculate();
-        StateHasChanged();
     }
 }

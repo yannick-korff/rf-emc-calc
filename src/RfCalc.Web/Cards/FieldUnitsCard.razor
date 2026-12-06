@@ -1,4 +1,4 @@
-@implements IShareableCard
+@inherits CalculatorCard
 
 <p class="hint">
     Converts field strength units in the far field of free space, where E = 377 Ω · H and S = E² / 377 Ω.
@@ -6,38 +6,29 @@
 </p>
 
 <div class="input-row">
-    <label>
-        Value
-        <input inputmode="decimal" @bind="valueText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
+    <NumberField Label="Value" @bind-Text="valueText" Changed="Calculate" />
 
-    <label>
-        Unit
-        <select @bind="valueUnit" @bind:after="Calculate">
-            @foreach (FieldQuantity quantity in Enum.GetValues<FieldQuantity>())
-            {
-                <optgroup label="@Title(quantity)">
-                    @foreach (FieldUnit unit in FieldUnit.All.Where(unit => unit.Quantity == quantity))
-                    {
-                        <option value="@unit.Symbol">@unit.Symbol</option>
-                    }
-                </optgroup>
-            }
-        </select>
-    </label>
+    <ChoiceField Label="Unit" @bind-Value="valueUnit" Changed="Calculate">
+        @foreach (FieldQuantity quantity in Enum.GetValues<FieldQuantity>())
+        {
+            <optgroup label="@Title(quantity)">
+                @foreach (FieldUnit unit in FieldUnit.All.Where(unit => unit.Quantity == quantity))
+                {
+                    <option value="@unit.Symbol">@unit.Symbol</option>
+                }
+            </optgroup>
+        }
+    </ChoiceField>
 </div>
 
-<p class="message" role="status">@errorMessage</p>
-
-@if (errorMessage is null)
-{
+<CardResults Of="this">
     <div class="result-groups">
         @foreach (FieldQuantity quantity in Enum.GetValues<FieldQuantity>())
         {
             <ResultGroup Title="@Title(quantity)" Rows="rowsByQuantity[quantity]" />
         }
     </div>
-}
+</CardResults>
 
 @code {
     // ---------- Inputs ----------
@@ -49,12 +40,6 @@
     // ---------- Results ----------
 
     private readonly Dictionary<FieldQuantity, List<ResultRow>> rowsByQuantity = [];
-    private string? errorMessage;
-
-    protected override void OnInitialized()
-    {
-        Calculate();
-    }
 
     private static string Title(FieldQuantity quantity) => quantity switch
     {
@@ -63,10 +48,8 @@
         _ => "Power density",
     };
 
-    private void Calculate()
+    protected override void Compute()
     {
-        ClearResults();
-
         FieldUnit inputUnit = FieldUnit.FromSymbol(valueUnit);
 
         if (!NumberFormatting.TryParse(valueText, out double value))
@@ -105,30 +88,25 @@
         }
     }
 
-    private void ClearResults()
+    protected override void ClearResults()
     {
         foreach (FieldQuantity quantity in Enum.GetValues<FieldQuantity>())
         {
             rowsByQuantity[quantity] = [];
         }
-
-        errorMessage = null;
     }
 
     // ---------- Sharing ----------
 
-    public ShareValues SaveInputs() => new()
+    public override ShareValues SaveInputs() => new()
     {
         ["value"] = valueText,
         ["unit"] = valueUnit,
     };
 
-    public void LoadInputs(ShareValues values)
+    protected override void Load(ShareValues values)
     {
         valueText = values.Get("value", valueText);
         valueUnit = values.GetOneOf("unit", valueUnit, FieldUnit.All.Select(unit => unit.Symbol));
-
-        Calculate();
-        StateHasChanged();
     }
 }

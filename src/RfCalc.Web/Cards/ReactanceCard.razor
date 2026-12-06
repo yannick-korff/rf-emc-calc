@@ -1,4 +1,4 @@
-@implements IShareableCard
+@inherits CalculatorCard
 
 <p class="hint">
     X<sub>L</sub> = 2π·f·L and X<sub>C</sub> = 1/(2π·f·C). With the ESL of a capacitor as L, the capacitor acts as an inductor above f₀,
@@ -7,47 +7,29 @@
 </p>
 
 <div class="input-row">
-    <label>
-        Direction
-        <select @bind="direction" @bind:after="Calculate">
-            <option value="@Direction.Reactance">L, C → X, f₀</option>
-            <option value="@Direction.CapacitanceForResonance">f₀, L → C</option>
-            <option value="@Direction.InductanceForResonance">f₀, C → L</option>
-        </select>
-    </label>
+    <ChoiceField Label="Direction" @bind-Value="direction" Changed="Calculate">
+        <option value="@Direction.Reactance">L, C → X, f₀</option>
+        <option value="@Direction.CapacitanceForResonance">f₀, L → C</option>
+        <option value="@Direction.InductanceForResonance">f₀, C → L</option>
+    </ChoiceField>
 </div>
 
 <div class="input-row">
-    <label>
-        @(direction == Direction.Reactance ? "Frequency" : "Resonance f₀")
-        <input inputmode="decimal" @bind="frequencyText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <UnitSelect Units="UnitOption.Frequency" @bind-Value="frequencyUnit" @bind-Value:after="Calculate" />
+    <NumberField Label="@(direction == Direction.Reactance ? "Frequency" : "Resonance f₀")" @bind-Text="frequencyText" Units="RfUnits.Frequency" @bind-Unit="frequencyUnit" Changed="Calculate" />
 </div>
 
 <div class="input-row">
     @if (direction != Direction.InductanceForResonance)
     {
-        <label>
-            Inductance L
-            <input inputmode="decimal" @bind="inductanceText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <UnitSelect Units="UnitOption.Inductance" @bind-Value="inductanceUnit" @bind-Value:after="Calculate" />
+        <NumberField Label="Inductance L" @bind-Text="inductanceText" Units="RfUnits.Inductance" @bind-Unit="inductanceUnit" Changed="Calculate" />
     }
     @if (direction != Direction.CapacitanceForResonance)
     {
-        <label>
-            Capacitance C
-            <input inputmode="decimal" @bind="capacitanceText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <UnitSelect Units="UnitOption.Capacitance" @bind-Value="capacitanceUnit" @bind-Value:after="Calculate" />
+        <NumberField Label="Capacitance C" @bind-Text="capacitanceText" Units="RfUnits.Capacitance" @bind-Unit="capacitanceUnit" Changed="Calculate" />
     }
 </div>
 
-<p class="message" role="status">@errorMessage</p>
-
-@if (errorMessage is null)
-{
+<CardResults Of="this">
     <div class="result-groups">
         @if (reactanceRows.Count > 0)
         {
@@ -61,7 +43,7 @@
     </div>
 
     <ImpedanceChart InductanceHenry="chartInductanceHenry" CapacitanceFarad="chartCapacitanceFarad" FrequencyHz="chartFrequencyHz" />
-}
+</CardResults>
 
 @code {
     /// <summary>
@@ -88,25 +70,17 @@
 
     private List<ResultRow> reactanceRows = [];
     private List<ResultRow> resonanceRows = [];
-    private string? errorMessage;
 
     // The last valid inputs in SI units, for the chart. Null means the field is empty.
     private double? chartFrequencyHz;
     private double? chartInductanceHenry;
     private double? chartCapacitanceFarad;
 
-    protected override void OnInitialized()
-    {
-        Calculate();
-    }
-
     /// <summary>
     /// All three inputs are optional. Everything that can be calculated from the filled fields is shown.
     /// </summary>
-    private void Calculate()
+    protected override void Compute()
     {
-        ClearResults();
-
         if (direction != Direction.Reactance)
         {
             CalculateForResonance();
@@ -115,25 +89,15 @@
 
         // L = 0 and C = 0 are useful limits: an ideal capacitor without ESL and an open circuit.
         // A frequency of 0 is not, so it must be greater than zero.
-        if (!TryReadOptional(frequencyText, frequencyUnit, UnitOption.Frequency, "frequency", allowsZero: false, out double? frequencyHz)
-            || !TryReadOptional(inductanceText, inductanceUnit, UnitOption.Inductance, "inductance", allowsZero: true, out double? inductanceHenry)
-            || !TryReadOptional(capacitanceText, capacitanceUnit, UnitOption.Capacitance, "capacitance", allowsZero: true, out double? capacitanceFarad))
+        if (!TryReadOptional(frequencyText, frequencyUnit, RfUnits.Frequency, "frequency", allowsZero: false, out double? frequencyHz)
+            || !TryReadOptional(inductanceText, inductanceUnit, RfUnits.Inductance, "inductance", allowsZero: true, out double? inductanceHenry)
+            || !TryReadOptional(capacitanceText, capacitanceUnit, RfUnits.Capacitance, "capacitance", allowsZero: true, out double? capacitanceFarad))
         {
             return;
         }
 
-        try
-        {
-            ShowReactances(frequencyHz, inductanceHenry, capacitanceFarad);
-            ShowResonance(inductanceHenry, capacitanceFarad);
-        }
-        catch (ArgumentOutOfRangeException)
-        {
-            // Happens for extreme inputs like 1e300 GHz, which become infinity in Hz.
-            ClearResults();
-            errorMessage = "The inputs are outside the range that can be calculated.";
-            return;
-        }
+        ShowReactances(frequencyHz, inductanceHenry, capacitanceFarad);
+        ShowResonance(inductanceHenry, capacitanceFarad);
 
         if (reactanceRows.Count == 0 && resonanceRows.Count == 0)
         {
@@ -153,7 +117,7 @@
     {
         bool isCapacitanceSearched = direction == Direction.CapacitanceForResonance;
 
-        if (!InputReader.TryReadPositive(frequencyText, frequencyUnit, UnitOption.Frequency, "resonance frequency", out double resonanceHz, out errorMessage))
+        if (!InputReader.TryReadPositive(frequencyText, frequencyUnit, RfUnits.Frequency, "resonance frequency", out double resonanceHz, out errorMessage))
         {
             return;
         }
@@ -163,7 +127,7 @@
 
         if (isCapacitanceSearched)
         {
-            if (!InputReader.TryReadPositive(inductanceText, inductanceUnit, UnitOption.Inductance, "inductance", out inductanceHenry, out errorMessage))
+            if (!InputReader.TryReadPositive(inductanceText, inductanceUnit, RfUnits.Inductance, "inductance", out inductanceHenry, out errorMessage))
             {
                 return;
             }
@@ -172,7 +136,7 @@
         }
         else
         {
-            if (!InputReader.TryReadPositive(capacitanceText, capacitanceUnit, UnitOption.Capacitance, "capacitance", out capacitanceFarad, out errorMessage))
+            if (!InputReader.TryReadPositive(capacitanceText, capacitanceUnit, RfUnits.Capacitance, "capacitance", out capacitanceFarad, out errorMessage))
             {
                 return;
             }
@@ -251,7 +215,8 @@
         if (capacitanceFarad.HasValue)
         {
             double capacitiveReactance = Reactance.OfCapacitorOhm(frequency, capacitanceFarad.Value);
-            reactanceRows.Add(ResultRow.WithPrefix(capacitiveReactance, "Ω", "X_C"));
+            // With C = 0, X_C is infinite: the capacitor is an open circuit.
+            reactanceRows.Add(ResultRow.WithPrefix(capacitiveReactance, "Ω", "X_C", mayBeInfinite: true));
         }
 
         if (inductanceHenry.HasValue && capacitanceFarad.HasValue)
@@ -262,7 +227,7 @@
             bool isCapacitive = Reactance.OfCapacitorOhm(frequency, capacitanceFarad.Value) > Reactance.OfInductorOhm(frequency, inductanceHenry.Value);
             string behavior = seriesReactance == 0 ? "" : isCapacitive ? " (capacitive)" : " (inductive)";
 
-            reactanceRows.Add(ResultRow.WithPrefix(seriesReactance, "Ω", $"L + C in series{behavior}", mark: RowMark.Result));
+            reactanceRows.Add(ResultRow.WithPrefix(seriesReactance, "Ω", $"L + C in series{behavior}", mark: RowMark.Result, mayBeInfinite: true));
         }
     }
 
@@ -274,15 +239,14 @@
 
             // With L = 0 or C = 0, there is no resonance at any finite frequency.
             string label = double.IsPositiveInfinity(resonanceHz) ? "f₀ (none)" : "f₀";
-            resonanceRows.Add(ResultRow.WithPrefix(resonanceHz, "Hz", label, mark: RowMark.Result));
+            resonanceRows.Add(ResultRow.WithPrefix(resonanceHz, "Hz", label, mark: RowMark.Result, mayBeInfinite: true));
         }
     }
 
-    private void ClearResults()
+    protected override void ClearResults()
     {
         reactanceRows = [];
         resonanceRows = [];
-        errorMessage = null;
         chartFrequencyHz = null;
         chartInductanceHenry = null;
         chartCapacitanceFarad = null;
@@ -290,7 +254,7 @@
 
     // ---------- Sharing ----------
 
-    public ShareValues SaveInputs() => new()
+    public override ShareValues SaveInputs() => new()
     {
         ["direction"] = direction.ToString(),
         ["frequency"] = frequencyText,
@@ -301,17 +265,14 @@
         ["capacitanceUnit"] = capacitanceUnit,
     };
 
-    public void LoadInputs(ShareValues values)
+    protected override void Load(ShareValues values)
     {
         direction = values.GetEnum("direction", direction);
         frequencyText = values.Get("frequency", frequencyText);
-        frequencyUnit = values.GetUnit("frequencyUnit", frequencyUnit, UnitOption.Frequency);
+        frequencyUnit = values.GetUnit("frequencyUnit", frequencyUnit, RfUnits.Frequency);
         inductanceText = values.Get("inductance", inductanceText);
-        inductanceUnit = values.GetUnit("inductanceUnit", inductanceUnit, UnitOption.Inductance);
+        inductanceUnit = values.GetUnit("inductanceUnit", inductanceUnit, RfUnits.Inductance);
         capacitanceText = values.Get("capacitance", capacitanceText);
-        capacitanceUnit = values.GetUnit("capacitanceUnit", capacitanceUnit, UnitOption.Capacitance);
-
-        Calculate();
-        StateHasChanged();
+        capacitanceUnit = values.GetUnit("capacitanceUnit", capacitanceUnit, RfUnits.Capacitance);
     }
 }

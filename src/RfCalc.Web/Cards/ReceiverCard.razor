@@ -1,4 +1,4 @@
-@implements IShareableCard
+@inherits CalculatorCard
 
 <p class="hint">
     Field strength at the antenna: E = reading + AF + cable loss + attenuator − preamplifier gain, all in dB at the measured frequency.
@@ -6,51 +6,27 @@
 </p>
 
 <div class="input-row">
-    <label>
-        Reading
-        <input inputmode="decimal" @bind="readingText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <label>
-        Unit
-        <select @bind="readingUnit" @bind:after="Calculate">
-            @foreach (LevelUnit unit in ReadingUnits)
-            {
-                <option value="@unit.Symbol">@unit.Symbol</option>
-            }
-        </select>
-    </label>
-    <label>
-        Impedance (Ω)
-        <input inputmode="decimal" list="impedance-presets" @bind="impedanceText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
+    <NumberField Label="Reading" @bind-Text="readingText" Changed="Calculate" />
+    <ChoiceField Label="Unit" @bind-Value="readingUnit" Changed="Calculate">
+        @foreach (LevelUnit unit in ReadingUnits)
+        {
+            <option value="@unit.Symbol">@unit.Symbol</option>
+        }
+    </ChoiceField>
+    <NumberField Label="Impedance (Ω)" @bind-Text="impedanceText" List="impedance-presets" Changed="Calculate" />
 </div>
 
 <div class="input-row">
-    <label>
-        Antenna factor (dB/m)
-        <input inputmode="decimal" @bind="antennaFactorText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <label>
-        Cable loss (dB)
-        <input inputmode="decimal" @bind="cableLossText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
+    <NumberField Label="Antenna factor (dB/m)" @bind-Text="antennaFactorText" Changed="Calculate" />
+    <NumberField Label="Cable loss (dB)" @bind-Text="cableLossText" Changed="Calculate" />
 </div>
 
 <div class="input-row">
-    <label>
-        Attenuator (dB)
-        <input inputmode="decimal" @bind="attenuatorText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <label>
-        Preamplifier gain (dB)
-        <input inputmode="decimal" @bind="preampGainText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
+    <NumberField Label="Attenuator (dB)" @bind-Text="attenuatorText" Changed="Calculate" />
+    <NumberField Label="Preamplifier gain (dB)" @bind-Text="preampGainText" Changed="Calculate" />
 </div>
 
-<p class="message" role="status">@errorMessage</p>
-
-@if (errorMessage is null)
-{
+<CardResults Of="this">
     <div class="result-groups">
         <ResultGroup Title="Electric field" Rows="electricFieldRows" />
         <ResultGroup Title="Magnetic field (far field)" Rows="magneticFieldRows" />
@@ -59,7 +35,7 @@
     <p class="formula">@formula</p>
 
     <LevelWaterfallChart Steps="budgetSteps" />
-}
+</CardResults>
 
 @code {
     /// <summary>
@@ -88,54 +64,37 @@
     /// The same sum as the formula line, as bars for the waterfall chart.
     /// </summary>
     private List<LevelWaterfallChart.Step> budgetSteps = [];
-    private string? errorMessage;
 
-    protected override void OnInitialized()
+    protected override void Compute()
     {
-        Calculate();
-    }
-
-    private void Calculate()
-    {
-        ClearResults();
-
-        try
+        if (!TryReadReading(out double readingDbuV)
+            || !TryReadDecibel(antennaFactorText, "antenna factor", out double antennaFactorDb)
+            || !TryReadDecibel(cableLossText, "cable loss", out double cableLossDb)
+            || !TryReadDecibel(attenuatorText, "attenuator", out double attenuatorDb)
+            || !TryReadDecibel(preampGainText, "preamplifier gain", out double preampGainDb))
         {
-            if (!TryReadReading(out double readingDbuV)
-                || !TryReadDecibel(antennaFactorText, "antenna factor", out double antennaFactorDb)
-                || !TryReadDecibel(cableLossText, "cable loss", out double cableLossDb)
-                || !TryReadDecibel(attenuatorText, "attenuator", out double attenuatorDb)
-                || !TryReadDecibel(preampGainText, "preamplifier gain", out double preampGainDb))
-            {
-                return;
-            }
-
-            double fieldDbuVpm = EmissionMeasurement.FieldStrengthDbuVpm(
-                readingDbuV, antennaFactorDb, cableLossDb, attenuatorDb, preampGainDb);
-
-            ShowResults(fieldDbuVpm);
-
-            // Shows the full sum, so the result can be checked by hand.
-            formula = $"{Db(readingDbuV)} dBµV + {Db(antennaFactorDb)} dB/m + {Db(cableLossDb)} dB + {Db(attenuatorDb)} dB "
-                    + $"− {Db(preampGainDb)} dB = {Db(fieldDbuVpm)} dBµV/m";
-
-            // Losses raise the field strength, because they lowered the reading. The preamplifier lowers it.
-            budgetSteps =
-            [
-                new("Reading", readingDbuV, IsTotal: true),
-                new("AF", antennaFactorDb, IsTotal: false),
-                new("Cable", cableLossDb, IsTotal: false),
-                new("Atten.", attenuatorDb, IsTotal: false),
-                new("Preamp", -preampGainDb, IsTotal: false),
-                new("Field", fieldDbuVpm, IsTotal: true),
-            ];
+            return;
         }
-        catch (ArgumentOutOfRangeException)
-        {
-            // Happens for extreme values like 1e999, where a value or the linear field strength overflows.
-            ClearResults();
-            errorMessage = "The inputs are outside the range that can be calculated.";
-        }
+
+        double fieldDbuVpm = EmissionMeasurement.FieldStrengthDbuVpm(
+            readingDbuV, antennaFactorDb, cableLossDb, attenuatorDb, preampGainDb);
+
+        FillResults(fieldDbuVpm);
+
+        // Shows the full sum, so the result can be checked by hand.
+        formula = $"{Db(readingDbuV)} dBµV + {Db(antennaFactorDb)} dB/m + {Db(cableLossDb)} dB + {Db(attenuatorDb)} dB "
+                + $"− {Db(preampGainDb)} dB = {Db(fieldDbuVpm)} dBµV/m";
+
+        // Losses raise the field strength, because they lowered the reading. The preamplifier lowers it.
+        budgetSteps =
+        [
+            new("Reading", readingDbuV, IsTotal: true),
+            new("AF", antennaFactorDb, IsTotal: false),
+            new("Cable", cableLossDb, IsTotal: false),
+            new("Atten.", attenuatorDb, IsTotal: false),
+            new("Preamp", -preampGainDb, IsTotal: false),
+            new("Field", fieldDbuVpm, IsTotal: true),
+        ];
     }
 
     // ---------- Reading the inputs ----------
@@ -179,7 +138,7 @@
 
     // ---------- Showing the results ----------
 
-    private void ShowResults(double fieldDbuVpm)
+    private void FillResults(double fieldDbuVpm)
     {
         double electricField = FieldLevel.FromDecibelMicrovoltPerMeter(fieldDbuVpm);
         double magneticField = FarField.MagneticFieldStrengthAmperePerMeter(electricField);
@@ -196,18 +155,17 @@
         return NumberFormatting.Format(value, Scale.Logarithmic);
     }
 
-    private void ClearResults()
+    protected override void ClearResults()
     {
         electricFieldRows = [];
         magneticFieldRows = [];
         formula = "";
         budgetSteps = [];
-        errorMessage = null;
     }
 
     // ---------- Sharing ----------
 
-    public ShareValues SaveInputs() => new()
+    public override ShareValues SaveInputs() => new()
     {
         ["reading"] = readingText,
         ["readingUnit"] = readingUnit,
@@ -218,7 +176,7 @@
         ["preampGain"] = preampGainText,
     };
 
-    public void LoadInputs(ShareValues values)
+    protected override void Load(ShareValues values)
     {
         readingText = values.Get("reading", readingText);
         readingUnit = values.GetLevelUnit("readingUnit", readingUnit, ReadingUnits);
@@ -227,8 +185,5 @@
         cableLossText = values.Get("cableLoss", cableLossText);
         attenuatorText = values.Get("attenuator", attenuatorText);
         preampGainText = values.Get("preampGain", preampGainText);
-
-        Calculate();
-        StateHasChanged();
     }
 }

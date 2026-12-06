@@ -112,15 +112,6 @@ public class LineOptionTests
     }
 
     [Fact]
-    public void TheReverseResonanceGivesThePartBack()
-    {
-        double resonanceHz = Reactance.ResonanceFrequencyHz(1e-9, 100e-9);
-
-        Assert.Equal(100e-9, Reactance.CapacitanceForResonanceFarad(resonanceHz, 1e-9), 1e-18);
-        Assert.Equal(1e-9, Reactance.InductanceForResonanceHenry(resonanceHz, 100e-9), 1e-20);
-    }
-
-    [Fact]
     public void ThePtfePresetMatchesPtfeWithPermittivity2Point1()
     {
         Assert.Equal(VelocityFactor.FromRelativePermittivity(2.1), CablePreset.Ptfe.VelocityFactor, 0.001);

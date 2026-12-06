@@ -1,6 +1,6 @@
 using System.Globalization;
 using Bunit;
-using Microsoft.Extensions.DependencyInjection;
+using CalcKit.Testing;
 using RfCalc.Web.Cards;
 
 namespace RfCalc.Web.Tests;
@@ -9,15 +9,8 @@ namespace RfCalc.Web.Tests;
 /// Checks the values that the cards show, from the input to the result row.
 /// The Core tests check the formulas, these tests check that the cards use them in the right way.
 /// </summary>
-public class CardValueTests : BunitContext
+public class CardValueTests : CardTestContext<TestedCalculator>
 {
-    public CardValueTests()
-    {
-        // The cards only call the clipboard, which needs no answer in a test.
-        JSInterop.Mode = JSRuntimeMode.Loose;
-        Services.AddSingleton<CardNavigator>();
-    }
-
     [Fact]
     public void TheEmiFilterDischargesBothXCapacitors()
     {
@@ -71,7 +64,7 @@ public class CardValueTests : BunitContext
         IRenderedComponent<LevelConverterCard> card = Render<LevelConverterCard>();
         await LoadInputsAsync(card, new ShareValues { ["amplitudeModulation"] = "1", ["modulationDepth"] = "80", ["valueIs"] = "PeakEnvelope" });
 
-        Assert.Equal("-5.11 dBm", RowValue(card, null, "dBm"));
+        Assert.Equal("−5.11 dBm", RowValue(card, null, "dBm"));
         Assert.Equal("84.89 dBpW", RowValue(card, null, "dBpW"));
         Assert.Equal("0.00 dBm", RowValue(card, "PEP", "dBm"));
     }
@@ -102,7 +95,8 @@ public class CardValueTests : BunitContext
         await LoadInputsAsync(card, new ShareValues { ["value"] = "4000" });
 
         Assert.Contains("outside the range", card.Find(".message").TextContent);
-        Assert.Empty(card.FindAll(".result-group"));
+        // CalculatorCard keeps the results of the last valid input, greyed out.
+        Assert.NotEmpty(card.FindAll(".results.stale .result-group"));
     }
 
     [Fact]
@@ -193,7 +187,7 @@ public class CardValueTests : BunitContext
         await LoadInputsAsync(card, new ShareValues { ["secondPort"] = "1.5" });
 
         Assert.Equal("0.60 dB", RowValue(card, "Highest"));
-        Assert.Equal("-0.56 dB", RowValue(card, "Lowest"));
+        Assert.Equal("−0.56 dB", RowValue(card, "Lowest"));
     }
 
     [Fact]
@@ -252,7 +246,7 @@ public class CardValueTests : BunitContext
         IRenderedComponent<PathLossCard> card = Render<PathLossCard>();
         await LoadInputsAsync(card, new ShareValues { ["otherLoss"] = "3" });
 
-        Assert.Equal("-44.99 dBm", RowValue(card, null, "dBm"));
+        Assert.Equal("−44.99 dBm", RowValue(card, null, "dBm"));
     }
 
     [Fact]
@@ -304,7 +298,7 @@ public class CardValueTests : BunitContext
         IRenderedComponent<NoiseFloorCard> card = Render<NoiseFloorCard>();
         await LoadInputsAsync(card, new ShareValues { ["inputLoss"] = "3" });
 
-        Assert.Equal("-110.18 dBm", RowValue(card, "Power"));
+        Assert.Equal("−110.18 dBm", RowValue(card, "Power"));
         Assert.Equal("C/D", card.Find("select").GetAttribute("value"));
     }
 
@@ -323,7 +317,7 @@ public class CardValueTests : BunitContext
         IRenderedComponent<LevelConverterCard> card = Render<LevelConverterCard>();
         await LoadInputsAsync(card, new ShareValues { ["amplitudeModulation"] = "1", ["modulationDepth"] = "80", ["valueIs"] = "Average" });
 
-        Assert.Equal("-1.21 dBm", RowValue(card, null, "dBm"));
+        Assert.Equal("−1.21 dBm", RowValue(card, null, "dBm"));
         Assert.Equal("105.78 dBµV", RowValue(card, null, "dBµV"));
 
         var averageRow = card.FindAll(".result-group tr").First(row => row.QuerySelector(".label")?.TextContent == "Average"
@@ -658,41 +652,5 @@ public class CardValueTests : BunitContext
 
         int gridLines = card.FindAll("svg line.grid").Count;
         Assert.InRange(gridLines, 5, 14);
-    }
-
-    private static Task LoadInputsAsync<TCard>(IRenderedComponent<TCard> card, ShareValues values)
-        where TCard : Microsoft.AspNetCore.Components.IComponent, IShareableCard
-    {
-        return card.InvokeAsync(() => card.Instance.LoadInputs(values));
-    }
-
-    /// <summary>
-    /// The value and the unit of the result row with the label, for example "629.37 kΩ".
-    /// A label with an index like "Corner f_c" is shown with a subscript, so its text here is "Corner fc".
-    /// </summary>
-    private static string RowValue<TCard>(IRenderedComponent<TCard> card, string label)
-        where TCard : Microsoft.AspNetCore.Components.IComponent
-    {
-        var row = card.FindAll(".result-group tr").Single(row => row.QuerySelector(".label")?.TextContent == label);
-        return ValueAndUnit(row);
-    }
-
-    /// <summary>
-    /// The first result row with the label and the unit. Rows without a label are found with null.
-    /// </summary>
-    private static string RowValue<TCard>(IRenderedComponent<TCard> card, string? label, string unit)
-        where TCard : Microsoft.AspNetCore.Components.IComponent
-    {
-        var row = card.FindAll(".result-group tr").First(row =>
-            row.QuerySelector(".label")?.TextContent == label && row.QuerySelector(".unit")!.TextContent.Trim() == unit);
-        return ValueAndUnit(row);
-    }
-
-    private static string ValueAndUnit(AngleSharp.Dom.IElement row)
-    {
-        string value = row.QuerySelector(".value")!.TextContent.Trim();
-        string unit = row.QuerySelector(".unit")!.TextContent.Trim();
-
-        return $"{value} {unit}";
     }
 }

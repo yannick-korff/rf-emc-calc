@@ -1,4 +1,4 @@
-@implements IShareableCard
+@inherits CalculatorCard
 
 <p class="hint">
     Levels in dB cannot be added directly. Uncorrelated signals like noise add their powers:
@@ -8,34 +8,22 @@
 </p>
 
 <div class="input-row">
-    <label>
-        Operation
-        <select @bind="operation" @bind:after="Calculate">
-            <option value="@Operation.Add">Add two levels</option>
-            <option value="@Operation.SubtractNoise">Take noise out of a reading</option>
-        </select>
-    </label>
+    <ChoiceField Label="Operation" @bind-Value="operation" Changed="Calculate">
+        <option value="@Operation.Add">Add two levels</option>
+        <option value="@Operation.SubtractNoise">Take noise out of a reading</option>
+    </ChoiceField>
 </div>
 
 <div class="input-row">
-    <label>
-        @(operation == Operation.Add ? "Level A (dB)" : "Reading (dB)")
-        <input inputmode="decimal" @bind="firstText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <label>
-        @(operation == Operation.Add ? "Level B (dB)" : "Noise floor (dB)")
-        <input inputmode="decimal" @bind="secondText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
+    <NumberField Label="@(operation == Operation.Add ? "Level A (dB)" : "Reading (dB)")" @bind-Text="firstText" Changed="Calculate" />
+    <NumberField Label="@(operation == Operation.Add ? "Level B (dB)" : "Noise floor (dB)")" @bind-Text="secondText" Changed="Calculate" />
 </div>
 
-<p class="message" role="status">@errorMessage</p>
-
-@if (errorMessage is null)
-{
+<CardResults Of="this">
     <div class="result-groups">
         <ResultGroup Title="Result" Rows="resultRows" />
     </div>
-}
+</CardResults>
 
 @code {
     private enum Operation
@@ -56,18 +44,14 @@
     // ---------- Results ----------
 
     private List<ResultRow> resultRows = [];
-    private string? errorMessage;
 
-    protected override void OnInitialized()
-    {
-        Calculate();
-    }
-
-    private void Calculate()
+    protected override void ClearResults()
     {
         resultRows = [];
-        errorMessage = null;
+    }
 
+    protected override void Compute()
+    {
         if (!NumberFormatting.TryParse(firstText, out double firstDb)
             || !NumberFormatting.TryParse(secondText, out double secondDb))
         {
@@ -75,23 +59,13 @@
             return;
         }
 
-        try
+        if (operation == Operation.Add)
         {
-            if (operation == Operation.Add)
-            {
-                ShowSum(firstDb, secondDb);
-            }
-            else
-            {
-                ShowSignalWithoutNoise(firstDb, secondDb);
-            }
+            ShowSum(firstDb, secondDb);
         }
-        catch (ArgumentOutOfRangeException)
+        else
         {
-            // Happens for extreme inputs, for example a reading only 1e-17 dB above the noise,
-            // where the difference of the powers rounds to zero.
-            resultRows = [];
-            errorMessage = "The inputs are outside the range that can be calculated.";
+            ShowSignalWithoutNoise(firstDb, secondDb);
         }
     }
 
@@ -131,20 +105,17 @@
 
     // ---------- Sharing ----------
 
-    public ShareValues SaveInputs() => new()
+    public override ShareValues SaveInputs() => new()
     {
         ["operation"] = operation.ToString(),
         ["first"] = firstText,
         ["second"] = secondText,
     };
 
-    public void LoadInputs(ShareValues values)
+    protected override void Load(ShareValues values)
     {
         operation = values.GetEnum("operation", operation);
         firstText = values.Get("first", firstText);
         secondText = values.Get("second", secondText);
-
-        Calculate();
-        StateHasChanged();
     }
 }

@@ -1,4 +1,4 @@
-@implements IShareableCard
+@inherits CalculatorCard
 
 <p class="hint">
     Spectrum of a periodic trapezoid between 0 and the amplitude A, such as a clock or PWM signal.
@@ -9,57 +9,36 @@
 </p>
 
 <div class="input-row">
-    <label>
-        Amplitude (V)
-        <input inputmode="decimal" @bind="amplitudeText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <label>
-        Frequency
-        <input inputmode="decimal" @bind="frequencyText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <UnitSelect Units="UnitOption.Frequency" @bind-Value="frequencyUnit" @bind-Value:after="Calculate" />
+    <NumberField Label="Amplitude (V)" @bind-Text="amplitudeText" Changed="Calculate" />
+    <NumberField Label="Frequency" @bind-Text="frequencyText" Units="RfUnits.Frequency" @bind-Unit="frequencyUnit" Changed="Calculate" />
 </div>
 
 <div class="input-row">
-    <label>
-        Duty cycle (%)
-        <input inputmode="decimal" @bind="dutyCycleText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <label>
-        Level at (MHz)
-        <input inputmode="decimal" @bind="checkFrequencyText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
+    <NumberField Label="Duty cycle (%)" @bind-Text="dutyCycleText" Changed="Calculate" />
+    <NumberField Label="Level at (MHz)" @bind-Text="checkFrequencyText" Changed="Calculate" />
 </div>
 
 <div class="input-row">
-    <label>
-        Rise time
-        <input inputmode="decimal" @bind="riseTimeText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <label>
-        Fall time
-        <input inputmode="decimal" placeholder="= rise" @bind="fallTimeText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <UnitSelect Units="UnitOption.Time" @bind-Value="riseTimeUnit" @bind-Value:after="Calculate" />
-    <label>
-        Measured
-        <select @bind="edgeDefinition" @bind:after="Calculate">
-            <option value="@EdgeDefinition.TenToNinety">10–90 %</option>
-            <option value="@EdgeDefinition.WholeEdge">0–100 %</option>
-        </select>
-    </label>
+    <NumberField Label="Rise time" @bind-Text="riseTimeText" Changed="Calculate" />
+    <NumberField Label="Fall time" @bind-Text="fallTimeText" Placeholder="= rise" Units="RfUnits.Time" @bind-Unit="riseTimeUnit" Changed="Calculate" />
+    <ChoiceField Label="Measured" @bind-Value="edgeDefinition" Changed="Calculate">
+        <option value="@EdgeDefinition.TenToNinety">10–90 %</option>
+        <option value="@EdgeDefinition.WholeEdge">0–100 %</option>
+    </ChoiceField>
 </div>
 
-<p role="status" class="message @(warningMessage is not null ? "warning" : null)">@(errorMessage ?? warningMessage)</p>
+<CardMessage Error="@errorMessage" Warning="@warningMessage" />
 
-@if (errorMessage is null && spectrum is not null)
+@if (ShowResults && spectrum is not null)
 {
-    <div class="result-groups">
-        <ResultGroup Title="Corner frequencies" Rows="cornerRows" />
-        <ResultGroup Title="Level (RMS)" Rows="levelRows" />
-    </div>
+    <div class="@ResultsClass">
+        <div class="result-groups">
+            <ResultGroup Title="Corner frequencies" Rows="cornerRows" />
+            <ResultGroup Title="Level (RMS)" Rows="levelRows" />
+        </div>
 
-    <SpectrumChart Spectrum="spectrum" MarkerFrequencyHz="checkFrequencyHz" />
+        <TrapezoidSpectrumChart Spectrum="spectrum" MarkerFrequencyHz="checkFrequencyHz" />
+    </div>
 }
 
 @code {
@@ -92,59 +71,27 @@
     private double? checkFrequencyHz;
     private List<ResultRow> cornerRows = [];
     private List<ResultRow> levelRows = [];
-    private string? errorMessage;
-    private string? warningMessage;
 
-    protected override void OnInitialized()
+    protected override void Compute()
     {
-        Calculate();
-    }
-
-    private void Calculate()
-    {
-        ClearResults();
-
         if (!TryReadSignal(out double amplitudeVolt, out double frequencyHz, out double dutyCycle, out double riseTimeSecond, out double fallTimeSecond))
         {
             return;
         }
 
-        try
-        {
-            spectrum = TrapezoidSpectrum.Create(amplitudeVolt, frequencyHz, dutyCycle, riseTimeSecond, fallTimeSecond);
-        }
-        catch (ArgumentOutOfRangeException)
-        {
-            // Happens for extreme inputs like 1e308 MHz, which become infinity in Hz.
-            ShowRangeError();
-            return;
-        }
+        // Extreme inputs like 1e308 MHz become infinity in Hz, and an amplitude like 1e308 V gives an infinite
+        // level in dBµV. The formulas then throw, and CalculatorCard shows the range message.
+        spectrum = TrapezoidSpectrum.Create(amplitudeVolt, frequencyHz, dutyCycle, riseTimeSecond, fallTimeSecond);
 
         // A rise time like 1e-320 s gives an infinite corner frequency. The chart reaches up to 10 · f₂,
         // so it could not be drawn.
-        if (!double.IsFinite(10 * spectrum.SecondCornerFrequencyHz))
+        if (!CheckFinite(10 * spectrum.SecondCornerFrequencyHz))
         {
-            ShowRangeError();
             return;
         }
 
         checkFrequencyHz = TryReadCheckFrequency();
-
-        try
-        {
-            ShowResults(spectrum);
-        }
-        catch (ArgumentOutOfRangeException)
-        {
-            // Happens for an amplitude like 1e308 V, where the level in dBµV becomes infinite.
-            ShowRangeError();
-        }
-    }
-
-    private void ShowRangeError()
-    {
-        ClearResults();
-        errorMessage = "The inputs are outside the range that can be calculated.";
+        FillResults(spectrum);
     }
 
     // ---------- Reading the inputs ----------
@@ -163,7 +110,7 @@
         }
 
         // The unit is applied while reading, so a value like 1e308 MHz gives the range message.
-        if (!InputReader.TryReadPositive(frequencyText, frequencyUnit, UnitOption.Frequency, "frequency", out frequencyHz, out errorMessage))
+        if (!InputReader.TryReadPositive(frequencyText, frequencyUnit, RfUnits.Frequency, "frequency", out frequencyHz, out errorMessage))
         {
             return false;
         }
@@ -212,7 +159,7 @@
 
     private double ToWholeEdgeSecond(double edge)
     {
-        double edgeSecond = UnitOption.ToSi(edge, riseTimeUnit, UnitOption.Time);
+        double edgeSecond = UnitOption.ToSi(edge, riseTimeUnit, RfUnits.Time);
 
         return edgeDefinition == EdgeDefinition.TenToNinety
             ? TrapezoidSpectrum.WholeEdgeSecondFromRiseTime(edgeSecond)
@@ -235,7 +182,7 @@
             return null;
         }
 
-        double frequencyHz = UnitOption.ToSi(frequencyMhz, "MHz", UnitOption.Frequency);
+        double frequencyHz = UnitOption.ToSi(frequencyMhz, "MHz", RfUnits.Frequency);
 
         if (!double.IsFinite(frequencyHz))
         {
@@ -248,7 +195,7 @@
 
     // ---------- Showing the results ----------
 
-    private void ShowResults(TrapezoidSpectrum spectrum)
+    private void FillResults(TrapezoidSpectrum spectrum)
     {
         string shorterPart = spectrum.IsPauseShorter ? "pause" : "pulse";
 
@@ -310,19 +257,17 @@
         return TrapezoidSpectrum.ToAnalyzerLevelDbuV(peakVolt);
     }
 
-    private void ClearResults()
+    protected override void ClearResults()
     {
         spectrum = null;
         checkFrequencyHz = null;
         cornerRows = [];
         levelRows = [];
-        errorMessage = null;
-        warningMessage = null;
     }
 
     // ---------- Sharing ----------
 
-    public ShareValues SaveInputs() => new()
+    public override ShareValues SaveInputs() => new()
     {
         ["amplitude"] = amplitudeText,
         ["frequency"] = frequencyText,
@@ -335,19 +280,16 @@
         ["checkFrequency"] = checkFrequencyText,
     };
 
-    public void LoadInputs(ShareValues values)
+    protected override void Load(ShareValues values)
     {
         amplitudeText = values.Get("amplitude", amplitudeText);
         frequencyText = values.Get("frequency", frequencyText);
-        frequencyUnit = values.GetUnit("frequencyUnit", frequencyUnit, UnitOption.Frequency);
+        frequencyUnit = values.GetUnit("frequencyUnit", frequencyUnit, RfUnits.Frequency);
         dutyCycleText = values.Get("dutyCycle", dutyCycleText);
         riseTimeText = values.Get("riseTime", riseTimeText);
-        riseTimeUnit = values.GetUnit("riseTimeUnit", riseTimeUnit, UnitOption.Time);
+        riseTimeUnit = values.GetUnit("riseTimeUnit", riseTimeUnit, RfUnits.Time);
         fallTimeText = values.Get("fallTime", fallTimeText);
         edgeDefinition = values.GetEnum("edges", edgeDefinition);
         checkFrequencyText = values.Get("checkFrequency", checkFrequencyText);
-
-        Calculate();
-        StateHasChanged();
     }
 }

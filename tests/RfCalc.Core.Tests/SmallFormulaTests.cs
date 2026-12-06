@@ -3,57 +3,11 @@ using RfCalc.Core;
 namespace RfCalc.Core.Tests;
 
 /// <summary>
-/// Tests for the small one-formula calculators: reactance, rise time, path loss,
+/// Tests for the small one-formula calculators: rise time, path loss,
 /// propagation delay and far-field distance.
 /// </summary>
 public class SmallFormulaTests
 {
-    // ---------- Reactance and resonance ----------
-
-    [Fact]
-    public void OneNanohenryHasAbout0Point63OhmAt100Megahertz()
-    {
-        Assert.Equal(0.62832, Reactance.OfInductorOhm(100e6, 1e-9), 1e-5);
-    }
-
-    [Fact]
-    public void HundredNanofaradHasAbout16MilliohmAt100Megahertz()
-    {
-        Assert.Equal(0.0159155, Reactance.OfCapacitorOhm(100e6, 100e-9), 1e-7);
-    }
-
-    [Fact]
-    public void HundredNanofaradWithOneNanohenryResonatesAtAbout15Point9Megahertz()
-    {
-        double resonanceHz = Reactance.ResonanceFrequencyHz(1e-9, 100e-9);
-
-        Assert.Equal(15.9155e6, resonanceHz, 1e2);
-        Assert.Equal(0, Reactance.OfSeriesCircuitOhm(resonanceHz, 1e-9, 100e-9), 1e-12);
-    }
-
-    [Fact]
-    public void AnIdealCapacitorWithoutEslHasNoResonance()
-    {
-        Assert.Equal(0, Reactance.OfInductorOhm(100e6, 0), 1e-12);
-        Assert.Equal(Reactance.OfCapacitorOhm(100e6, 100e-9), Reactance.OfSeriesCircuitOhm(100e6, 0, 100e-9), 1e-12);
-        Assert.True(double.IsPositiveInfinity(Reactance.ResonanceFrequencyHz(0, 100e-9)));
-    }
-
-    [Fact]
-    public void ZeroCapacitanceIsAnOpenCircuit()
-    {
-        Assert.True(double.IsPositiveInfinity(Reactance.OfCapacitorOhm(100e6, 0)));
-        Assert.True(double.IsPositiveInfinity(Reactance.OfSeriesCircuitOhm(100e6, 1e-9, 0)));
-        Assert.True(double.IsPositiveInfinity(Reactance.ResonanceFrequencyHz(1e-9, 0)));
-    }
-
-    [Fact]
-    public void NegativeValuesAreRejected()
-    {
-        Assert.Throws<ArgumentOutOfRangeException>(() => Reactance.OfCapacitorOhm(100e6, -1e-9));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Reactance.OfInductorOhm(100e6, -1e-9));
-    }
-
     // ---------- Rise time and bandwidth ----------
 
     [Fact]

@@ -1,4 +1,4 @@
-@implements IShareableCard
+@inherits CalculatorCard
 
 <p class="hint">
     Each capacitor is C, ESL and ESR in series, so above its self-resonance it acts as an inductor.
@@ -12,19 +12,9 @@
 {
     CapacitorInput row = rows[index];
     <div class="input-row">
-        <label>
-            C@(index + 1)
-            <input inputmode="decimal" @bind="row.CapacitanceText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <UnitSelect Units="UnitOption.Capacitance" @bind-Value="row.CapacitanceUnit" @bind-Value:after="Calculate" />
-        <label class="narrow">
-            ESL (nH)
-            <input inputmode="decimal" @bind="row.EslText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label class="narrow">
-            ESR (mΩ)
-            <input inputmode="decimal" @bind="row.EsrText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
+        <NumberField Label="@($"C{index + 1}")" @bind-Text="row.CapacitanceText" Units="RfUnits.Capacitance" @bind-Unit="row.CapacitanceUnit" Changed="Calculate" />
+        <NumberField Label="ESL (nH)" @bind-Text="row.EslText" LabelClass="narrow" Changed="Calculate" />
+        <NumberField Label="ESR (mΩ)" @bind-Text="row.EsrText" LabelClass="narrow" Changed="Calculate" />
         <label class="narrow" title="Number of equal capacitors in parallel">
             Count
             <input inputmode="numeric" @bind="row.CountText" @bind:event="oninput" @bind:after="Calculate" />
@@ -33,16 +23,10 @@
 }
 
 <div class="input-row">
-    <label>
-        Target |Z| (mΩ, optional)
-        <input inputmode="decimal" @bind="targetText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
+    <NumberField Label="Target |Z| (mΩ, optional)" @bind-Text="targetText" Changed="Calculate" />
 </div>
 
-<p class="message" role="status">@errorMessage</p>
-
-@if (errorMessage is null)
-{
+<CardResults Of="this">
     <div class="result-groups">
         <ResultGroup Title="Self-resonances" Rows="resonanceRows" />
 
@@ -64,7 +48,7 @@
 
     <DecouplingChart Capacitors="capacitors" LowestDecade="lowestDecade" HighestDecade="highestDecade"
                      AntiResonances="antiResonances" TargetOhm="targetOhm" />
-}
+</CardResults>
 
 @code {
     /// <summary>
@@ -105,40 +89,24 @@
     private double? targetOhm;
     private double lowestDecade;
     private double highestDecade;
-    private string? errorMessage;
 
-    protected override void OnInitialized()
-    {
-        Calculate();
-    }
-
-    private void Calculate()
+    protected override void ClearResults()
     {
         capacitors = [];
         resonanceRows = [];
         antiResonanceRows = [];
         targetRows = [];
         targetOhm = null;
-        errorMessage = null;
+    }
 
-        try
+    protected override void Compute()
+    {
+        if (!TryReadCapacitors() || !TryReadTarget())
         {
-            if (!TryReadCapacitors() || !TryReadTarget())
-            {
-                return;
-            }
+            return;
+        }
 
-            ShowResults();
-        }
-        catch (ArgumentOutOfRangeException)
-        {
-            // Happens for extreme inputs like 1e-300 pF with 1e-300 nH, where the self-resonance becomes infinite.
-            capacitors = [];
-            resonanceRows = [];
-            antiResonanceRows = [];
-            targetRows = [];
-            errorMessage = "The inputs are outside the range that can be calculated.";
-        }
+        FillResults();
     }
 
     // The number of the row of each capacitor, for the labels of the self-resonances.
@@ -172,7 +140,7 @@
                 return false;
             }
 
-            double capacitanceFarad = UnitOption.ToSi(capacitance, row.CapacitanceUnit, UnitOption.Capacitance);
+            double capacitanceFarad = UnitOption.ToSi(capacitance, row.CapacitanceUnit, RfUnits.Capacitance);
             var single = new DecouplingCapacitor(capacitanceFarad, eslNanohenry / NanohenryPerHenry, esrMilliohm / MilliohmPerOhm);
 
             capacitors.Add(single.InParallel(count));
@@ -209,11 +177,22 @@
     /// The chart and the search for anti-resonances cover two decades below the lowest
     /// and one decade above the highest self-resonance.
     /// </summary>
-    private void ShowResults()
+    private void FillResults()
     {
         List<double> selfResonances = capacitors.Select(capacitor => capacitor.SelfResonanceHz).ToList();
         lowestDecade = Math.Floor(Math.Log10(selfResonances.Min())) - 2;
         highestDecade = Math.Ceiling(Math.Log10(selfResonances.Max())) + 1;
+
+        // |Z| is largest at the edges of the chart. With an extreme ESL like 1e308 nH it overflows there,
+        // and the chart could not be drawn.
+        double lowestHz = Math.Pow(10, lowestDecade);
+        double highestHz = Math.Pow(10, highestDecade);
+        double[] edgeImpedances = [.. capacitors.SelectMany(capacitor => new[] { capacitor.Impedance(lowestHz).Magnitude, capacitor.Impedance(highestHz).Magnitude })];
+
+        if (!CheckFinite([lowestHz, highestHz, .. edgeImpedances]))
+        {
+            return;
+        }
 
         antiResonances = DecouplingNetwork.AntiResonances(capacitors, Math.Pow(10, lowestDecade), Math.Pow(10, highestDecade));
 
@@ -252,7 +231,7 @@
     /// <summary>
     /// The inputs of each capacitor get the number of its row, for example c1, c1Unit, esl1 and esr1.
     /// </summary>
-    public ShareValues SaveInputs()
+    public override ShareValues SaveInputs()
     {
         ShareValues values = new();
 
@@ -272,7 +251,7 @@
         return values;
     }
 
-    public void LoadInputs(ShareValues values)
+    protected override void Load(ShareValues values)
     {
         for (int index = 0; index < rows.Length; index++)
         {
@@ -280,15 +259,12 @@
             int number = index + 1;
 
             row.CapacitanceText = values.Get($"c{number}", row.CapacitanceText);
-            row.CapacitanceUnit = values.GetUnit($"c{number}Unit", row.CapacitanceUnit, UnitOption.Capacitance);
+            row.CapacitanceUnit = values.GetUnit($"c{number}Unit", row.CapacitanceUnit, RfUnits.Capacitance);
             row.EslText = values.Get($"esl{number}", row.EslText);
             row.EsrText = values.Get($"esr{number}", row.EsrText);
             row.CountText = values.Get($"count{number}", row.CountText);
         }
 
         targetText = values.Get("target", targetText);
-
-        Calculate();
-        StateHasChanged();
     }
 }

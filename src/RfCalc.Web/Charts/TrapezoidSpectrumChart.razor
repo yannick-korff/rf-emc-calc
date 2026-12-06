@@ -59,7 +59,7 @@
     protected override void OnParametersSet()
     {
         scale = ChooseScale();
-        levelGridLines = scale.DecibelGridLines(LevelGridStepDb);
+        levelGridLines = scale.LinearGridLines(LevelGridStepDb);
         DrawHarmonics();
         DrawEnvelope();
         DrawDot();

@@ -1,4 +1,4 @@
-@implements IShareableCard
+@inherits CalculatorCard
 
 <p class="hint">
     Amplifier power for a radiated immunity test to IEC 61000-4-3. The test level is the RMS field of the unmodulated carrier.
@@ -8,51 +8,24 @@
 </p>
 
 <div class="input-row">
-    <label>
-        Test level (V/m)
-        <input inputmode="decimal" @bind="testLevelText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <label>
-        AM depth (%)
-        <input inputmode="decimal" @bind="modulationDepthText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <label>
-        Distance (m)
-        <input inputmode="decimal" @bind="distanceText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
+    <NumberField Label="Test level (V/m)" @bind-Text="testLevelText" Changed="Calculate" />
+    <NumberField Label="AM depth (%)" @bind-Text="modulationDepthText" Changed="Calculate" />
+    <NumberField Label="Distance (m)" @bind-Text="distanceText" Changed="Calculate" />
 </div>
 
 <div class="input-row">
-    <label>
-        Antenna gain
-        <input inputmode="decimal" @bind="gainText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <label>
-        Unit
-        <select @bind="gainUnit" @bind:after="Calculate">
-            <option value="@GainUnit.Dbi">@GainUnit.Dbi</option>
-            <option value="@GainUnit.Dbd">@GainUnit.Dbd</option>
-        </select>
-    </label>
-    <label>
-        Cable loss (dB)
-        <input inputmode="decimal" @bind="cableLossText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <label>
-        Margin (dB)
-        <input inputmode="decimal" @bind="marginText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
+    <NumberField Label="Antenna gain" @bind-Text="gainText" Changed="Calculate" />
+    <ChoiceField Label="Unit" @bind-Value="gainUnit" Changed="Calculate">
+        <option value="@GainUnit.Dbi">@GainUnit.Dbi</option>
+        <option value="@GainUnit.Dbd">@GainUnit.Dbd</option>
+    </ChoiceField>
+    <NumberField Label="Cable loss (dB)" @bind-Text="cableLossText" Changed="Calculate" />
+    <NumberField Label="Margin (dB)" @bind-Text="marginText" Changed="Calculate" />
 </div>
 
 <div class="input-row">
-    <label>
-        Antenna VSWR
-        <input inputmode="decimal" @bind="antennaVswrText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <label>
-        Frequency (MHz, optional)
-        <input inputmode="decimal" @bind="frequencyText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
+    <NumberField Label="Antenna VSWR" @bind-Text="antennaVswrText" Changed="Calculate" />
+    <NumberField Label="Frequency (MHz, optional)" @bind-Text="frequencyText" Changed="Calculate" />
 </div>
 
 <p class="hint">
@@ -60,15 +33,12 @@
     and the compression of the amplifier. With the frequency, the card checks the field region at the distance.
 </p>
 
-<p role="status" class="message @(warningMessage is not null ? "warning" : null)">@(errorMessage ?? warningMessage)</p>
-
-@if (errorMessage is null)
-{
+<CardResults Of="this">
     <div class="result-groups">
         <ResultGroup Title="Field" Rows="fieldRows" />
         <ResultGroup Title="Amplifier output" Rows="powerRows" />
     </div>
-}
+</CardResults>
 
 @code {
 
@@ -88,13 +58,6 @@
 
     private List<ResultRow> fieldRows = [];
     private List<ResultRow> powerRows = [];
-    private string? errorMessage;
-    private string? warningMessage;
-
-    protected override void OnInitialized()
-    {
-        Calculate();
-    }
 
     /// <summary>
     /// The inputs after reading and checking, already converted into the units of the formula.
@@ -109,33 +72,22 @@
         double AntennaVswr,
         double? FrequencyHz);
 
-    private void Calculate()
+    protected override void Compute()
     {
-        ClearResults();
-
         if (TryReadInputs() is not Inputs inputs)
         {
             return;
         }
 
-        try
-        {
-            var power = RadiatedImmunityPower.ForTestLevel(
-                inputs.TestLevelVoltPerMeter, inputs.ModulationDepth, inputs.CableLossDb,
-                inputs.GainDbi, inputs.DistanceMeter, inputs.MarginDb, inputs.AntennaVswr);
+        var power = RadiatedImmunityPower.ForTestLevel(
+            inputs.TestLevelVoltPerMeter, inputs.ModulationDepth, inputs.CableLossDb,
+            inputs.GainDbi, inputs.DistanceMeter, inputs.MarginDb, inputs.AntennaVswr);
 
-            ShowResults(inputs.TestLevelVoltPerMeter, power);
+        FillResults(inputs.TestLevelVoltPerMeter, power);
 
-            if (inputs.FrequencyHz is double frequencyHz)
-            {
-                warningMessage = FieldRegionWarning.For(inputs.DistanceMeter, frequencyHz, antennaSizeMeter: null);
-            }
-        }
-        catch (ArgumentOutOfRangeException)
+        if (inputs.FrequencyHz is double frequencyHz)
         {
-            // Happens for extreme inputs like a cable loss of 1000 dB, where the power gets infinite.
-            ClearResults();
-            errorMessage = "The inputs are outside the range that can be calculated.";
+            warningMessage = FieldRegionWarning.For(inputs.DistanceMeter, frequencyHz, antennaSizeMeter: null);
         }
     }
 
@@ -190,7 +142,7 @@
                 return null;
             }
 
-            frequencyHz = UnitOption.ToSi(frequencyMhz, "MHz", UnitOption.Frequency);
+            frequencyHz = UnitOption.ToSi(frequencyMhz, "MHz", RfUnits.Frequency);
         }
 
         double gainDbi = GainUnit.ToDbi(gain, gainUnit);
@@ -203,7 +155,7 @@
     /// <summary>
     /// The power the amplifier should be rated for is marked as the result, because it is what the user is looking for.
     /// </summary>
-    private void ShowResults(double testLevelVoltPerMeter, RadiatedImmunityPower power)
+    private void FillResults(double testLevelVoltPerMeter, RadiatedImmunityPower power)
     {
         fieldRows.Add(ResultRow.WithPrefix(testLevelVoltPerMeter, "V/m", "Carrier"));
         // The field at the envelope peak is an RMS value over one RF period, like the test level.
@@ -228,17 +180,15 @@
         return LevelConverter.FromWatts(watts, LevelUnit.DecibelMilliwatt);
     }
 
-    private void ClearResults()
+    protected override void ClearResults()
     {
         fieldRows = [];
         powerRows = [];
-        errorMessage = null;
-        warningMessage = null;
     }
 
     // ---------- Sharing ----------
 
-    public ShareValues SaveInputs() => new()
+    public override ShareValues SaveInputs() => new()
     {
         ["testLevel"] = testLevelText,
         ["modulationDepth"] = modulationDepthText,
@@ -251,7 +201,7 @@
         ["frequency"] = frequencyText,
     };
 
-    public void LoadInputs(ShareValues values)
+    protected override void Load(ShareValues values)
     {
         testLevelText = values.Get("testLevel", testLevelText);
         modulationDepthText = values.Get("modulationDepth", modulationDepthText);
@@ -262,8 +212,5 @@
         marginText = values.Get("margin", marginText);
         antennaVswrText = values.Get("antennaVswr", antennaVswrText);
         frequencyText = values.Get("frequency", frequencyText);
-
-        Calculate();
-        StateHasChanged();
     }
 }

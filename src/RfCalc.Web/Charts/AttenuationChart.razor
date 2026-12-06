@@ -91,7 +91,7 @@
         bottomDb = Math.Min(bottomDb, -2 * stepDb);
 
         scale = new FrequencyChartScale(LowestDecade, HighestDecade, bottomDb, 0);
-        gridLines = scale.DecibelGridLines(stepDb);
+        gridLines = scale.LinearGridLines(stepDb);
         curvePoints = Curves.Select(DrawCurve).ToList();
 
         // One dot on every curve, so with two curves both values at the frequency are marked. A dot deeper

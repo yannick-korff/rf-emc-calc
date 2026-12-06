@@ -1,4 +1,4 @@
-@implements IShareableCard
+@inherits CalculatorCard
 
 <p class="hint">
     Amplifier power for a conducted immunity test to IEC 61000-4-6 with a CDN. The test level U₀ is the open-circuit voltage
@@ -7,29 +7,14 @@
 </p>
 
 <div class="input-row">
-    <label>
-        Test level U₀ (V)
-        <input inputmode="decimal" @bind="testLevelText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <label>
-        AM depth (%)
-        <input inputmode="decimal" @bind="modulationDepthText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
+    <NumberField Label="Test level U₀ (V)" @bind-Text="testLevelText" Changed="Calculate" />
+    <NumberField Label="AM depth (%)" @bind-Text="modulationDepthText" Changed="Calculate" />
 </div>
 
 <div class="input-row">
-    <label>
-        Attenuator (dB)
-        <input inputmode="decimal" @bind="attenuatorText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <label>
-        Margin (dB)
-        <input inputmode="decimal" @bind="marginText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <label>
-        EUT impedance (Ω)
-        <input inputmode="decimal" list="eut-impedance-presets" @bind="eutImpedanceText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
+    <NumberField Label="Attenuator (dB)" @bind-Text="attenuatorText" Changed="Calculate" />
+    <NumberField Label="Margin (dB)" @bind-Text="marginText" Changed="Calculate" />
+    <NumberField Label="EUT impedance (Ω)" @bind-Text="eutImpedanceText" List="eut-impedance-presets" Changed="Calculate" />
 </div>
 
 <datalist id="eut-impedance-presets">
@@ -44,16 +29,13 @@
     a lower one gets less voltage, but more current.
 </p>
 
-<p class="message" role="status">@errorMessage</p>
-
-@if (errorMessage is null)
-{
+<CardResults Of="this">
     <div class="result-groups">
         <ResultGroup Title="Calibration (carrier)" Rows="calibrationRows" />
         <ResultGroup Title="@eutTitle" Rows="eutRows" />
         <ResultGroup Title="Amplifier output" Rows="powerRows" />
     </div>
-}
+</CardResults>
 
 @code {
     // ---------- Inputs ----------
@@ -70,17 +52,9 @@
     private List<ResultRow> eutRows = [];
     private List<ResultRow> powerRows = [];
     private string eutTitle = "";
-    private string? errorMessage;
 
-    protected override void OnInitialized()
+    protected override void Compute()
     {
-        Calculate();
-    }
-
-    private void Calculate()
-    {
-        ClearResults();
-
         if (!NumberFormatting.TryParsePositive(testLevelText, out double testLevelVolt))
         {
             errorMessage = "The test level must be a number greater than zero, for example 3 or 10 V.";
@@ -112,24 +86,15 @@
             return;
         }
 
-        try
-        {
-            var power = ConductedImmunityPower.ForTestLevel(testLevelVolt, modulationDepthPercent / 100, attenuatorDb, marginDb);
-            ShowResults(testLevelVolt, power);
-            ShowEut(testLevelVolt, eutImpedanceOhm);
-        }
-        catch (ArgumentOutOfRangeException)
-        {
-            // Happens for extreme inputs like an attenuator of 1000 dB, where the power gets infinite.
-            ClearResults();
-            errorMessage = "The inputs are outside the range that can be calculated.";
-        }
+        var power = ConductedImmunityPower.ForTestLevel(testLevelVolt, modulationDepthPercent / 100, attenuatorDb, marginDb);
+        FillResults(testLevelVolt, power);
+        ShowEut(testLevelVolt, eutImpedanceOhm);
     }
 
     /// <summary>
     /// The power the amplifier should be rated for is marked as the result, because it is what the user is looking for.
     /// </summary>
-    private void ShowResults(double testLevelVolt, ConductedImmunityPower power)
+    private void FillResults(double testLevelVolt, ConductedImmunityPower power)
     {
         calibrationRows.Add(ResultRow.WithPrefix(testLevelVolt, "V", "U₀ open circuit"));
         calibrationRows.Add(ResultRow.WithPrefix(power.CalibrationVoltageVolt, "V", "At 50 Ω receiver"));
@@ -164,17 +129,16 @@
         return LevelConverter.FromVolts(volts, LevelUnit.DecibelMicrovolt, impedanceOhm: 50);
     }
 
-    private void ClearResults()
+    protected override void ClearResults()
     {
         calibrationRows = [];
         eutRows = [];
         powerRows = [];
-        errorMessage = null;
     }
 
     // ---------- Sharing ----------
 
-    public ShareValues SaveInputs() => new()
+    public override ShareValues SaveInputs() => new()
     {
         ["testLevel"] = testLevelText,
         ["modulationDepth"] = modulationDepthText,
@@ -183,15 +147,12 @@
         ["eutImpedance"] = eutImpedanceText,
     };
 
-    public void LoadInputs(ShareValues values)
+    protected override void Load(ShareValues values)
     {
         testLevelText = values.Get("testLevel", testLevelText);
         modulationDepthText = values.Get("modulationDepth", modulationDepthText);
         attenuatorText = values.Get("attenuator", attenuatorText);
         marginText = values.Get("margin", marginText);
         eutImpedanceText = values.Get("eutImpedance", eutImpedanceText);
-
-        Calculate();
-        StateHasChanged();
     }
 }

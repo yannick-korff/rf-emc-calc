@@ -15,13 +15,6 @@ public class FilterTests
     // ---------- RC filter ----------
 
     [Fact]
-    public void OneKiloohmAnd100NanofaradHaveTheCornerAt1Point59Kilohertz()
-    {
-        Assert.Equal(1591.55, RcFilter.CornerFrequencyHz(1e3, 100e-9), 1e-2);
-        Assert.Equal(100e-9, RcFilter.CapacitanceFaradForCorner(1591.549, 1e3), 1e-12);
-    }
-
-    [Fact]
     public void AnRcLowPassHas3DecibelAtTheCornerAnd20DecibelPerDecadeAbove()
     {
         Assert.Equal(3.0103, RcFilter.AttenuationDb(FilterType.LowPass, 1e3, 1e3), 1e-4);

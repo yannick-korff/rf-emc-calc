@@ -1,4 +1,4 @@
-@implements IShareableCard
+@inherits CalculatorCard
 
 <p class="hint">
     Converts voltage, power and current levels across a resistive impedance.
@@ -6,56 +6,34 @@
 </p>
 
 <div class="input-row">
-    <label>
-        Value
-        <input inputmode="decimal" @bind="valueText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
+    <NumberField Label="Value" @bind-Text="valueText" Changed="Calculate" />
 
-    <label>
-        Unit
-        <select @bind="valueUnit" @bind:after="Calculate">
-            @foreach (Quantity quantity in Enum.GetValues<Quantity>())
-            {
-                <optgroup label="@quantity">
-                    @foreach (LevelUnit unit in LevelUnit.All.Where(unit => unit.Quantity == quantity))
-                    {
-                        <option value="@unit.Symbol">@unit.Symbol</option>
-                    }
-                </optgroup>
-            }
-        </select>
-    </label>
+    <ChoiceField Label="Unit" @bind-Value="valueUnit" Changed="Calculate">
+        @foreach (Quantity quantity in Enum.GetValues<Quantity>())
+        {
+            <optgroup label="@quantity">
+                @foreach (LevelUnit unit in LevelUnit.All.Where(unit => unit.Quantity == quantity))
+                {
+                    <option value="@unit.Symbol">@unit.Symbol</option>
+                }
+            </optgroup>
+        }
+    </ChoiceField>
 
-    <label>
-        Impedance (Ω)
-        <input inputmode="decimal" list="impedance-presets" @bind="impedanceText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
+    <NumberField Label="Impedance (Ω)" @bind-Text="impedanceText" List="impedance-presets" Changed="Calculate" />
 </div>
 
 <div class="input-row">
-    <label class="checkbox">
-        <input type="checkbox" @bind="isAmplitudeModulated" @bind:after="Calculate" />
-        Amplitude modulation
-    </label>
-    <label>
-        Modulation depth (%)
-        <input inputmode="decimal" disabled="@(!isAmplitudeModulated)"
-               @bind="modulationDepthText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <label>
-        Value is
-        <select disabled="@(!isAmplitudeModulated)" @bind="inputBasis" @bind:after="Calculate">
-            <option value="@InputBasis.Carrier">Carrier</option>
-            <option value="@InputBasis.Average">Average power</option>
-            <option value="@InputBasis.PeakEnvelope">PEP</option>
-        </select>
-    </label>
+    <CheckField Label="Amplitude modulation" @bind-Value="isAmplitudeModulated" Changed="Calculate" />
+    <NumberField Label="Modulation depth (%)" @bind-Text="modulationDepthText" Disabled="@(!isAmplitudeModulated)" Changed="Calculate" />
+    <ChoiceField Label="Value is" @bind-Value="inputBasis" Disabled="@(!isAmplitudeModulated)" Changed="Calculate">
+        <option value="@InputBasis.Carrier">Carrier</option>
+        <option value="@InputBasis.Average">Average power</option>
+        <option value="@InputBasis.PeakEnvelope">PEP</option>
+    </ChoiceField>
 </div>
 
-<p class="message" role="status">@errorMessage</p>
-
-@if (errorMessage is null)
-{
+<CardResults Of="this">
     <div class="result-groups">
         @foreach (Quantity quantity in Enum.GetValues<Quantity>())
         {
@@ -78,7 +56,7 @@
     </p>
 
     <AmWaveformChart CarrierRmsVolt="chartCarrierVolts" ModulationDepth="chartModulationDepth" />
-}
+</CardResults>
 
 @code {
     /// <summary>
@@ -107,21 +85,13 @@
     private List<ResultRow> peakRows = [];
     private List<ResultRow> averageRows = [];
     private string peakTitle = "";
-    private string? errorMessage;
 
     // The last valid carrier and modulation, for the time waveform.
     private double chartCarrierVolts;
     private double chartModulationDepth;
 
-    protected override void OnInitialized()
+    protected override void Compute()
     {
-        Calculate();
-    }
-
-    private void Calculate()
-    {
-        ClearResults();
-
         LevelUnit inputUnit = LevelUnit.FromSymbol(valueUnit);
 
         if (!TryReadInputs(inputUnit, out double value, out double impedanceOhm, out double modulationDepth))
@@ -264,7 +234,7 @@
         averageRows.Add(ResultRow.InDecibel(averageDbm, "dBm", "Average", InputMark(isAverageEntered && EnteredQuantity == Quantity.Power)));
     }
 
-    private void ClearResults()
+    protected override void ClearResults()
     {
         foreach (Quantity quantity in Enum.GetValues<Quantity>())
         {
@@ -273,12 +243,11 @@
 
         peakRows = [];
         averageRows = [];
-        errorMessage = null;
     }
 
     // ---------- Sharing ----------
 
-    public ShareValues SaveInputs() => new()
+    public override ShareValues SaveInputs() => new()
     {
         ["value"] = valueText,
         ["unit"] = valueUnit,
@@ -288,7 +257,7 @@
         ["valueIs"] = inputBasis.ToString(),
     };
 
-    public void LoadInputs(ShareValues values)
+    protected override void Load(ShareValues values)
     {
         valueText = values.Get("value", valueText);
         valueUnit = values.GetLevelUnit("unit", valueUnit, LevelUnit.All);
@@ -296,8 +265,5 @@
         isAmplitudeModulated = values.GetBool("amplitudeModulation", isAmplitudeModulated);
         modulationDepthText = values.Get("modulationDepth", modulationDepthText);
         inputBasis = values.GetEnum("valueIs", inputBasis);
-
-        Calculate();
-        StateHasChanged();
     }
 }

@@ -1,4 +1,4 @@
-@implements IShareableCard
+@inherits CalculatorCard
 
 <p class="hint">
     D is the largest dimension of the antenna, for a device under test including its cables.
@@ -8,29 +8,15 @@
 </p>
 
 <div class="input-row">
-    <label>
-        Frequency
-        <input inputmode="decimal" @bind="frequencyText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <UnitSelect Units="UnitOption.Frequency" @bind-Value="frequencyUnit" @bind-Value:after="Calculate" />
-    <label>
-        Antenna size D
-        <input inputmode="decimal" @bind="antennaSizeText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <UnitSelect Units="UnitOption.Length" @bind-Value="antennaSizeUnit" @bind-Value:after="Calculate" />
+    <NumberField Label="Frequency" @bind-Text="frequencyText" Units="RfUnits.Frequency" @bind-Unit="frequencyUnit" Changed="Calculate" />
+    <NumberField Label="Antenna size D" @bind-Text="antennaSizeText" Units="RfUnits.Length" @bind-Unit="antennaSizeUnit" Changed="Calculate" />
 </div>
 
 <div class="input-row">
-    <label>
-        Distance (m, optional, for the check)
-        <input inputmode="decimal" @bind="distanceText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
+    <NumberField Label="Distance (m, optional, for the check)" @bind-Text="distanceText" Changed="Calculate" />
 </div>
 
-<p role="status" class="message @(warningMessage is not null ? "warning" : null)">@(errorMessage ?? warningMessage)</p>
-
-@if (errorMessage is null)
-{
+<CardResults Of="this">
     <div class="result-groups">
         <ResultGroup Title="Limits" Rows="limitRows" />
     </div>
@@ -42,7 +28,7 @@
     {
         <p class="formula">@regionText</p>
     }
-}
+</CardResults>
 
 @code {
     // ---------- Inputs ----------
@@ -57,8 +43,6 @@
 
     private List<ResultRow> limitRows = [];
     private string? regionText;
-    private string? errorMessage;
-    private string? warningMessage;
 
     // The last valid limits and the optional distance, for the chart of the field regions.
     private double chartWavelengthMeter;
@@ -67,15 +51,8 @@
     private double chartFarFieldStartMeter;
     private double? chartDistanceMeter;
 
-    protected override void OnInitialized()
+    protected override void Compute()
     {
-        Calculate();
-    }
-
-    private void Calculate()
-    {
-        ClearResults();
-
         if (!InputReader.TryReadPositive(frequencyText, "frequency", out double frequency, out errorMessage))
         {
             return;
@@ -86,38 +63,29 @@
             return;
         }
 
-        try
-        {
-            double frequencyHz = UnitOption.ToSi(frequency, frequencyUnit, UnitOption.Frequency);
-            double antennaSizeMeter = UnitOption.ToSi(antennaSize, antennaSizeUnit, UnitOption.Length);
-            double wavelengthMeter = Wavelength.InFreeSpaceMeter(frequencyHz);
+        double frequencyHz = UnitOption.ToSi(frequency, frequencyUnit, RfUnits.Frequency);
+        double antennaSizeMeter = UnitOption.ToSi(antennaSize, antennaSizeUnit, RfUnits.Length);
+        double wavelengthMeter = Wavelength.InFreeSpaceMeter(frequencyHz);
 
-            double reactiveLimit = FarField.ReactiveNearFieldLimitMeter(antennaSizeMeter, wavelengthMeter);
-            double fraunhoferDistance = FarField.FraunhoferDistanceMeter(antennaSizeMeter, wavelengthMeter);
-            double farFieldStart = FarField.FarFieldStartDistanceMeter(antennaSizeMeter, wavelengthMeter);
+        double reactiveLimit = FarField.ReactiveNearFieldLimitMeter(antennaSizeMeter, wavelengthMeter);
+        double fraunhoferDistance = FarField.FraunhoferDistanceMeter(antennaSizeMeter, wavelengthMeter);
+        double farFieldStart = FarField.FarFieldStartDistanceMeter(antennaSizeMeter, wavelengthMeter);
 
-            // A large antenna has a larger reactive near field than λ/2π, so the label names the formula that decides.
-            bool isLargeAntenna = reactiveLimit > FarField.ReactiveNearFieldLimitMeter(wavelengthMeter);
-            string reactiveLabel = isLargeAntenna ? "0.62·√(D³/λ)" : "λ/2π";
+        // A large antenna has a larger reactive near field than λ/2π, so the label names the formula that decides.
+        bool isLargeAntenna = reactiveLimit > FarField.ReactiveNearFieldLimitMeter(wavelengthMeter);
+        string reactiveLabel = isLargeAntenna ? "0.62·√(D³/λ)" : "λ/2π";
 
-            limitRows.Add(ResultRow.WithPrefix(reactiveLimit, "m", $"Reactive to {reactiveLabel}"));
-            limitRows.Add(ResultRow.WithPrefix(wavelengthMeter, "m", "λ"));
-            limitRows.Add(ResultRow.WithPrefix(fraunhoferDistance, "m", "2·D²/λ"));
-            limitRows.Add(ResultRow.WithPrefix(farFieldStart, "m", "Far field from", mark: RowMark.Result));
+        limitRows.Add(ResultRow.WithPrefix(reactiveLimit, "m", $"Reactive to {reactiveLabel}"));
+        limitRows.Add(ResultRow.WithPrefix(wavelengthMeter, "m", "λ"));
+        limitRows.Add(ResultRow.WithPrefix(fraunhoferDistance, "m", "2·D²/λ"));
+        limitRows.Add(ResultRow.WithPrefix(farFieldStart, "m", "Far field from", mark: RowMark.Result));
 
-            chartWavelengthMeter = wavelengthMeter;
-            chartReactiveLimitMeter = reactiveLimit;
-            chartReactiveLabel = reactiveLabel;
-            chartFarFieldStartMeter = farFieldStart;
+        chartWavelengthMeter = wavelengthMeter;
+        chartReactiveLimitMeter = reactiveLimit;
+        chartReactiveLabel = reactiveLabel;
+        chartFarFieldStartMeter = farFieldStart;
 
-            DescribeDistance(frequencyHz, antennaSizeMeter);
-        }
-        catch (ArgumentOutOfRangeException)
-        {
-            // Happens for extreme inputs like 1e300 GHz, where the frequency in Hz gets infinite.
-            ClearResults();
-            errorMessage = "The inputs are outside the range that can be calculated.";
-        }
+        DescribeDistance(frequencyHz, antennaSizeMeter);
     }
 
     /// <summary>
@@ -152,18 +120,16 @@
         };
     }
 
-    private void ClearResults()
+    protected override void ClearResults()
     {
         limitRows = [];
         regionText = null;
         chartDistanceMeter = null;
-        errorMessage = null;
-        warningMessage = null;
     }
 
     // ---------- Sharing ----------
 
-    public ShareValues SaveInputs() => new()
+    public override ShareValues SaveInputs() => new()
     {
         ["frequency"] = frequencyText,
         ["frequencyUnit"] = frequencyUnit,
@@ -172,15 +138,12 @@
         ["distance"] = distanceText,
     };
 
-    public void LoadInputs(ShareValues values)
+    protected override void Load(ShareValues values)
     {
         frequencyText = values.Get("frequency", frequencyText);
-        frequencyUnit = values.GetUnit("frequencyUnit", frequencyUnit, UnitOption.Frequency);
+        frequencyUnit = values.GetUnit("frequencyUnit", frequencyUnit, RfUnits.Frequency);
         antennaSizeText = values.Get("antennaSize", antennaSizeText);
-        antennaSizeUnit = values.GetUnit("antennaSizeUnit", antennaSizeUnit, UnitOption.Length);
+        antennaSizeUnit = values.GetUnit("antennaSizeUnit", antennaSizeUnit, RfUnits.Length);
         distanceText = values.Get("distance", distanceText);
-
-        Calculate();
-        StateHasChanged();
     }
 }

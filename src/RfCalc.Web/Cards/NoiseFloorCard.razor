@@ -1,4 +1,4 @@
-@implements IShareableCard
+@inherits CalculatorCard
 
 <p class="hint">
     Noise floor = −174 dBm/Hz + 10·lg(B) + NF, at 290 K and 50 Ω. B is the noise bandwidth. The CISPR bandwidths
@@ -9,60 +9,33 @@
 </p>
 
 <div class="input-row">
-    <label>
-        CISPR band
-        <select value="@selectedBand" @onchange="SelectBand">
-            <option value="">other</option>
-            @foreach (CisprBand band in CisprBands)
-            {
-                <option value="@band.Name">@band.Name: @band.Text @band.Unit</option>
-            }
-        </select>
-    </label>
-    <label>
-        RBW
-        <input inputmode="decimal" @bind="bandwidthText" @bind:event="oninput" @bind:after="OnBandwidthChanged" />
-    </label>
-    <UnitSelect Units="UnitOption.Frequency" @bind-Value="bandwidthUnit" @bind-Value:after="OnBandwidthChanged" />
+    <ChoiceField Label="CISPR band" Value="selectedBand" ValueChanged="(string band) => SelectBand(band)">
+        <option value="">other</option>
+        @foreach (CisprBand band in CisprBands)
+        {
+            <option value="@band.Name">@band.Name: @band.Text @band.Unit</option>
+        }
+    </ChoiceField>
+    <NumberField Label="RBW" @bind-Text="bandwidthText" Units="RfUnits.Frequency" @bind-Unit="bandwidthUnit" Changed="OnBandwidthChanged" />
 </div>
 
 <div class="input-row">
-    <label>
-        Receiver NF (dB)
-        <input inputmode="decimal" @bind="receiverNoiseFigureText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <label>
-        Loss in front (dB)
-        <input inputmode="decimal" @bind="inputLossText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
+    <NumberField Label="Receiver NF (dB)" @bind-Text="receiverNoiseFigureText" Changed="Calculate" />
+    <NumberField Label="Loss in front (dB)" @bind-Text="inputLossText" Changed="Calculate" />
 </div>
 
 <div class="input-row">
-    <label class="checkbox">
-        <input type="checkbox" @bind="hasPreamplifier" @bind:after="Calculate" />
-        Preamplifier
-    </label>
-    <label>
-        Preamp gain (dB)
-        <input inputmode="decimal" disabled="@(!hasPreamplifier)"
-               @bind="preampGainText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <label>
-        Preamp NF (dB)
-        <input inputmode="decimal" disabled="@(!hasPreamplifier)"
-               @bind="preampNoiseFigureText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
+    <CheckField Label="Preamplifier" @bind-Value="hasPreamplifier" Changed="Calculate" />
+    <NumberField Label="Preamp gain (dB)" @bind-Text="preampGainText" Disabled="@(!hasPreamplifier)" Changed="Calculate" />
+    <NumberField Label="Preamp NF (dB)" @bind-Text="preampNoiseFigureText" Disabled="@(!hasPreamplifier)" Changed="Calculate" />
 </div>
 
-<p class="message" role="status">@errorMessage</p>
-
-@if (errorMessage is null)
-{
+<CardResults Of="this">
     <div class="result-groups">
         <ResultGroup Title="Noise floor" Rows="floorRows" />
         <ResultGroup Title="Details" Rows="detailRows" />
     </div>
-}
+</CardResults>
 
 @code {
     /// <summary>
@@ -98,9 +71,9 @@
     /// <summary>
     /// Fills in the bandwidth of the chosen band. "other" keeps the entered bandwidth.
     /// </summary>
-    private void SelectBand(ChangeEventArgs change)
+    private void SelectBand(string name)
     {
-        selectedBand = change.Value as string ?? "";
+        selectedBand = name;
 
         foreach (CisprBand band in CisprBands)
         {
@@ -135,49 +108,35 @@
 
     private List<ResultRow> floorRows = [];
     private List<ResultRow> detailRows = [];
-    private string? errorMessage;
 
-    protected override void OnInitialized()
-    {
-        Calculate();
-    }
-
-    private void Calculate()
+    protected override void ClearResults()
     {
         floorRows = [];
         detailRows = [];
-        errorMessage = null;
+    }
 
+    protected override void Compute()
+    {
         if (!InputReader.TryReadPositive(bandwidthText, "RBW", out double bandwidth, out errorMessage))
         {
             return;
         }
 
-        try
+        if (!TryReadNoiseFigure(receiverNoiseFigureText, "receiver", out double receiverNoiseFigureDb)
+            || !TryReadSystemNoiseFigure(receiverNoiseFigureDb, out double chainNoiseFigureDb))
         {
-            if (!TryReadNoiseFigure(receiverNoiseFigureText, "receiver", out double receiverNoiseFigureDb)
-                || !TryReadSystemNoiseFigure(receiverNoiseFigureDb, out double chainNoiseFigureDb))
-            {
-                return;
-            }
-
-            if (!NumberFormatting.TryParse(inputLossText, out double inputLossDb) || inputLossDb < 0)
-            {
-                errorMessage = "The loss in front must be a number of at least 0 dB. Use 0 without a cable.";
-                return;
-            }
-
-            double systemNoiseFigureDb = ThermalNoise.WithInputLossDb(chainNoiseFigureDb, inputLossDb);
-            double bandwidthHz = UnitOption.ToSi(bandwidth, bandwidthUnit, UnitOption.Frequency);
-            ShowResults(bandwidthHz, systemNoiseFigureDb);
+            return;
         }
-        catch (ArgumentOutOfRangeException)
+
+        if (!NumberFormatting.TryParse(inputLossText, out double inputLossDb) || inputLossDb < 0)
         {
-            // Happens for extreme inputs like 1e308 GHz or a noise figure of 1e300 dB, which overflow to infinity.
-            floorRows = [];
-            detailRows = [];
-            errorMessage = "The inputs are outside the range that can be calculated.";
+            errorMessage = "The loss in front must be a number of at least 0 dB. Use 0 without a cable.";
+            return;
         }
+
+        double systemNoiseFigureDb = ThermalNoise.WithInputLossDb(chainNoiseFigureDb, inputLossDb);
+        double bandwidthHz = UnitOption.ToSi(bandwidth, bandwidthUnit, RfUnits.Frequency);
+        FillResults(bandwidthHz, systemNoiseFigureDb);
     }
 
     // ---------- Reading the inputs ----------
@@ -230,7 +189,7 @@
     /// The noise floor refers to the input of the chain: to the input of the loss in front, or without a loss,
     /// to the input of the preamplifier or the receiver.
     /// </summary>
-    private void ShowResults(double bandwidthHz, double systemNoiseFigureDb)
+    private void FillResults(double bandwidthHz, double systemNoiseFigureDb)
     {
         double noiseFloorDbm = ThermalNoise.NoiseFloorDbm(bandwidthHz, systemNoiseFigureDb);
         double noiseFloorDbuV = LevelConverter.Convert(
@@ -247,7 +206,7 @@
 
     // ---------- Sharing ----------
 
-    public ShareValues SaveInputs() => new()
+    public override ShareValues SaveInputs() => new()
     {
         ["bandwidth"] = bandwidthText,
         ["bandwidthUnit"] = bandwidthUnit,
@@ -258,18 +217,15 @@
         ["preampNoiseFigure"] = preampNoiseFigureText,
     };
 
-    public void LoadInputs(ShareValues values)
+    protected override void Load(ShareValues values)
     {
         bandwidthText = values.Get("bandwidth", bandwidthText);
-        bandwidthUnit = values.GetUnit("bandwidthUnit", bandwidthUnit, UnitOption.Frequency);
+        bandwidthUnit = values.GetUnit("bandwidthUnit", bandwidthUnit, RfUnits.Frequency);
         selectedBand = CurrentBand;
         receiverNoiseFigureText = values.Get("noiseFigure", receiverNoiseFigureText);
         inputLossText = values.Get("inputLoss", inputLossText);
         hasPreamplifier = values.GetBool("preamp", hasPreamplifier);
         preampGainText = values.Get("preampGain", preampGainText);
         preampNoiseFigureText = values.Get("preampNoiseFigure", preampNoiseFigureText);
-
-        Calculate();
-        StateHasChanged();
     }
 }

@@ -1,4 +1,4 @@
-@implements IShareableCard
+@inherits CalculatorCard
 
 @using System.Numerics
 
@@ -9,32 +9,16 @@
 </p>
 
 <div class="input-row">
-    <label>
-        Load R (Ω)
-        <input inputmode="decimal" @bind="loadResistanceText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <label>
-        Load jX (Ω)
-        <input inputmode="decimal" @bind="loadReactanceText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <label>
-        Source Z₀ (Ω)
-        <input inputmode="decimal" list="impedance-presets" @bind="sourceResistanceText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
+    <NumberField Label="Load R (Ω)" @bind-Text="loadResistanceText" Changed="Calculate" />
+    <NumberField Label="Load jX (Ω)" @bind-Text="loadReactanceText" Changed="Calculate" />
+    <NumberField Label="Source Z₀ (Ω)" @bind-Text="sourceResistanceText" List="impedance-presets" Changed="Calculate" />
 </div>
 
 <div class="input-row">
-    <label>
-        Frequency
-        <input inputmode="decimal" @bind="frequencyText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <UnitSelect Units="UnitOption.Frequency" @bind-Value="frequencyUnit" @bind-Value:after="Calculate" />
+    <NumberField Label="Frequency" @bind-Text="frequencyText" Units="RfUnits.Frequency" @bind-Unit="frequencyUnit" Changed="Calculate" />
 </div>
 
-<p class="message" role="status">@errorMessage</p>
-
-@if (errorMessage is null)
-{
+<CardResults Of="this">
     @if (isAlreadyMatched)
     {
         <p class="formula">The load already equals the source, so no network is needed.</p>
@@ -54,7 +38,7 @@
             a shunt element along a circle of constant conductance. The open dot is the point after the first element.
         </p>
     }
-}
+</CardResults>
 
 @code {
     // ---------- Inputs ----------
@@ -73,21 +57,17 @@
     private Complex? loadReflection;
     private List<SmithChart.SmithPath> smithPaths = [];
     private bool isAlreadyMatched;
-    private string? errorMessage;
 
-    protected override void OnInitialized()
-    {
-        Calculate();
-    }
-
-    private void Calculate()
+    protected override void ClearResults()
     {
         solutionRows = [];
         smithPaths = [];
         loadReflection = null;
         isAlreadyMatched = false;
-        errorMessage = null;
+    }
 
+    protected override void Compute()
+    {
         if (!NumberFormatting.TryParse(loadResistanceText, out double loadResistanceOhm)
             || !NumberFormatting.TryParse(loadReactanceText, out double loadReactanceOhm)
             || !LMatchingNetwork.CanMatch(loadResistanceOhm, loadReactanceOhm))
@@ -106,26 +86,17 @@
             return;
         }
 
-        try
+        double frequencyHz = UnitOption.ToSi(frequency, frequencyUnit, RfUnits.Frequency);
+        IReadOnlyList<LMatchingSolution> solutions = LMatchingNetwork.Design(loadResistanceOhm, loadReactanceOhm, sourceResistanceOhm);
+
+        foreach (LMatchingSolution solution in solutions)
         {
-            double frequencyHz = UnitOption.ToSi(frequency, frequencyUnit, UnitOption.Frequency);
-            IReadOnlyList<LMatchingSolution> solutions = LMatchingNetwork.Design(loadResistanceOhm, loadReactanceOhm, sourceResistanceOhm);
-
-            foreach (LMatchingSolution solution in solutions)
-            {
-                solutionRows.Add(DescribeSolution(solution, frequencyHz, loadResistanceOhm, loadReactanceOhm));
-            }
-
-            DrawPaths(solutions, loadResistanceOhm, loadReactanceOhm, sourceResistanceOhm);
-
-            isAlreadyMatched = solutionRows.All(rows => rows.Count == 0);
+            solutionRows.Add(DescribeSolution(solution, frequencyHz, loadResistanceOhm, loadReactanceOhm));
         }
-        catch (ArgumentOutOfRangeException)
-        {
-            // Happens for extreme inputs like 1e308 GHz, which become infinity in Hz.
-            solutionRows = [];
-            errorMessage = "The inputs are outside the range that can be calculated.";
-        }
+
+        DrawPaths(solutions, loadResistanceOhm, loadReactanceOhm, sourceResistanceOhm);
+
+        isAlreadyMatched = solutionRows.All(rows => rows.Count == 0);
     }
 
     /// <summary>
@@ -206,7 +177,7 @@
 
     // ---------- Sharing ----------
 
-    public ShareValues SaveInputs() => new()
+    public override ShareValues SaveInputs() => new()
     {
         ["loadResistance"] = loadResistanceText,
         ["loadReactance"] = loadReactanceText,
@@ -215,15 +186,12 @@
         ["frequencyUnit"] = frequencyUnit,
     };
 
-    public void LoadInputs(ShareValues values)
+    protected override void Load(ShareValues values)
     {
         loadResistanceText = values.Get("loadResistance", loadResistanceText);
         loadReactanceText = values.Get("loadReactance", loadReactanceText);
         sourceResistanceText = values.Get("sourceResistance", sourceResistanceText);
         frequencyText = values.Get("frequency", frequencyText);
-        frequencyUnit = values.GetUnit("frequencyUnit", frequencyUnit, UnitOption.Frequency);
-
-        Calculate();
-        StateHasChanged();
+        frequencyUnit = values.GetUnit("frequencyUnit", frequencyUnit, RfUnits.Frequency);
     }
 }

@@ -1,4 +1,4 @@
-@implements IShareableCard
+@inherits CalculatorCard
 
 <p class="hint">
     A π or T pad of three resistors. It attenuates by a fixed amount and is matched to Z₁ at the input and Z₂ at the output.
@@ -7,47 +7,26 @@
 </p>
 
 <div class="input-row">
-    <label>
-        Attenuation (dB)
-        <input inputmode="decimal" @bind="attenuationText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <label>
-        Input Z₁ (Ω)
-        <input inputmode="decimal" list="impedance-presets" @bind="impedanceText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <label>
-        Output Z₂ (Ω)
-        <input inputmode="decimal" list="impedance-presets" placeholder="= Z₁" @bind="outputImpedanceText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
+    <NumberField Label="Attenuation (dB)" @bind-Text="attenuationText" Changed="Calculate" />
+    <NumberField Label="Input Z₁ (Ω)" @bind-Text="impedanceText" List="impedance-presets" Changed="Calculate" />
+    <NumberField Label="Output Z₂ (Ω)" @bind-Text="outputImpedanceText" List="impedance-presets" Placeholder="= Z₁" Changed="Calculate" />
 </div>
 
 <div class="input-row">
-    <label>
-        Form
-        <select @bind="topology" @bind:after="Calculate">
-            <option value="@PadTopology.Pi">π pad</option>
-            <option value="@PadTopology.Tee">T pad</option>
-        </select>
-    </label>
-    <label>
-        Standard values
-        <select @bind="series" @bind:after="Calculate">
-            <option value="@ESeries.E24">E24 (5 %)</option>
-            <option value="@ESeries.E96">E96 (1 %)</option>
-        </select>
-    </label>
-    <label>
-        Input power (W)
-        <input inputmode="decimal" placeholder="optional" @bind="inputPowerText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
+    <ChoiceField Label="Form" @bind-Value="topology" Changed="Calculate">
+        <option value="@PadTopology.Pi">π pad</option>
+        <option value="@PadTopology.Tee">T pad</option>
+    </ChoiceField>
+    <ChoiceField Label="Standard values" @bind-Value="series" Changed="Calculate">
+        <option value="@ESeries.E24">E24 (5 %)</option>
+        <option value="@ESeries.E96">E96 (1 %)</option>
+    </ChoiceField>
+    <NumberField Label="Input power (W)" @bind-Text="inputPowerText" Placeholder="optional" Changed="Calculate" />
 </div>
 
 <pre class="schematic">@(topology == PadTopology.Pi ? PiSchematic : TeeSchematic)</pre>
 
-<p class="message" role="status">@errorMessage</p>
-
-@if (errorMessage is null)
-{
+<CardResults Of="this">
     <div class="result-groups">
         <ResultGroup Title="Exact" Rows="exactRows" />
         <ResultGroup Title="@($"With {series} values")" Rows="standardRows" />
@@ -57,7 +36,7 @@
             <ResultGroup Title="Power (exact pad)" Rows="powerRows" />
         }
     </div>
-}
+</CardResults>
 
 @code {
     private const string PiSchematic =
@@ -90,20 +69,16 @@
     private List<ResultRow> exactRows = [];
     private List<ResultRow> standardRows = [];
     private List<ResultRow> powerRows = [];
-    private string? errorMessage;
 
-    protected override void OnInitialized()
-    {
-        Calculate();
-    }
-
-    private void Calculate()
+    protected override void ClearResults()
     {
         exactRows = [];
         standardRows = [];
         powerRows = [];
-        errorMessage = null;
+    }
 
+    protected override void Compute()
+    {
         if (!NumberFormatting.TryParsePositive(attenuationText, out double attenuationDb))
         {
             errorMessage = "The attenuation must be a number greater than 0 dB.";
@@ -135,46 +110,35 @@
             inputPowerWatt = power;
         }
 
-        try
+        double minimumDb = AttenuatorPad.MinimumAttenuationDb(inputImpedanceOhm, outputImpedanceOhm);
+
+        if (attenuationDb <= minimumDb)
         {
-            double minimumDb = AttenuatorPad.MinimumAttenuationDb(inputImpedanceOhm, outputImpedanceOhm);
-
-            if (attenuationDb <= minimumDb)
-            {
-                errorMessage = $"Between {NumberFormatting.FormatInput(inputImpedanceOhm)} Ω and {NumberFormatting.FormatInput(outputImpedanceOhm)} Ω, "
-                    + $"a pad needs more than the minimum loss of {NumberFormatting.Format(minimumDb, Scale.Logarithmic)} dB.";
-                return;
-            }
-
-            PadResistors exact = AttenuatorPad.Design(topology, attenuationDb, inputImpedanceOhm, outputImpedanceOhm);
-            var standard = new PadResistors(
-                topology,
-                StandardValue.Nearest(exact.InputOhm, series),
-                StandardValue.Nearest(exact.MiddleOhm, series),
-                StandardValue.Nearest(exact.OutputOhm, series));
-
-            AddResistorRows(exactRows, exact);
-
-            if (minimumDb > 0)
-            {
-                exactRows.Add(ResultRow.InDecibel(minimumDb, "dB", "Minimum loss"));
-            }
-
-            AddResistorRows(standardRows, standard);
-            AddCheckRows(standard, inputImpedanceOhm, outputImpedanceOhm);
-
-            if (inputPowerWatt is double inputPower)
-            {
-                AddPowerRows(exact, inputPower, outputImpedanceOhm);
-            }
+            errorMessage = $"Between {NumberFormatting.FormatInput(inputImpedanceOhm)} Ω and {NumberFormatting.FormatInput(outputImpedanceOhm)} Ω, "
+                + $"a pad needs more than the minimum loss of {NumberFormatting.Format(minimumDb, Scale.Logarithmic)} dB.";
+            return;
         }
-        catch (ArgumentOutOfRangeException)
+
+        PadResistors exact = AttenuatorPad.Design(topology, attenuationDb, inputImpedanceOhm, outputImpedanceOhm);
+        var standard = new PadResistors(
+            topology,
+            StandardValue.Nearest(exact.InputOhm, series),
+            StandardValue.Nearest(exact.MiddleOhm, series),
+            StandardValue.Nearest(exact.OutputOhm, series));
+
+        AddResistorRows(exactRows, exact);
+
+        if (minimumDb > 0)
         {
-            // Happens for extreme inputs above about 3000 dB, where the power ratio overflows.
-            exactRows = [];
-            standardRows = [];
-            powerRows = [];
-            errorMessage = "The inputs are outside the range that can be calculated.";
+            exactRows.Add(ResultRow.InDecibel(minimumDb, "dB", "Minimum loss"));
+        }
+
+        AddResistorRows(standardRows, standard);
+        AddCheckRows(standard, inputImpedanceOhm, outputImpedanceOhm);
+
+        if (inputPowerWatt is double inputPower)
+        {
+            AddPowerRows(exact, inputPower, outputImpedanceOhm);
         }
     }
 
@@ -227,7 +191,7 @@
 
     // ---------- Sharing ----------
 
-    public ShareValues SaveInputs() => new()
+    public override ShareValues SaveInputs() => new()
     {
         ["attenuation"] = attenuationText,
         ["impedance"] = impedanceText,
@@ -237,7 +201,7 @@
         ["series"] = series.ToString(),
     };
 
-    public void LoadInputs(ShareValues values)
+    protected override void Load(ShareValues values)
     {
         attenuationText = values.Get("attenuation", attenuationText);
         impedanceText = values.Get("impedance", impedanceText);
@@ -245,8 +209,5 @@
         inputPowerText = values.Get("inputPower", inputPowerText);
         topology = values.GetEnum("topology", topology);
         series = values.GetEnum("series", series, [ESeries.E24, ESeries.E96]);
-
-        Calculate();
-        StateHasChanged();
     }
 }

@@ -1,4 +1,4 @@
-@implements IShareableCard
+@inherits CalculatorCard
 
 <p class="hint">
     Butterworth or Chebyshev LC ladder fed from Z₀. The load is Z₀ too, except for a Chebyshev of even order.
@@ -8,51 +8,32 @@
 </p>
 
 <div class="input-row">
-    <label>
-        Type
-        <select @bind="filterType" @bind:after="Calculate">
-            <option value="@FilterType.LowPass">Low-pass</option>
-            <option value="@FilterType.HighPass">High-pass</option>
-            <option value="@FilterType.BandPass">Band-pass</option>
-            <option value="@FilterType.BandStop">Band-stop</option>
-        </select>
-    </label>
-    <label>
-        Response
-        <select @bind="response" @bind:after="Calculate">
-            <option value="@FilterResponse.Butterworth">Butterworth</option>
-            <option value="@FilterResponse.Chebyshev">Chebyshev</option>
-        </select>
-    </label>
-    <label>
-        Order
-        <select @bind="order" @bind:after="Calculate">
-            @for (int value = 1; value <= LadderFilter.MaximumOrder; value++)
-            {
-                <option value="@value">@value</option>
-            }
-        </select>
-    </label>
-    <label>
-        First
-        <select @bind="firstElement" @bind:after="Calculate">
-            <option value="@ElementPosition.Shunt">shunt</option>
-            <option value="@ElementPosition.Series">series</option>
-        </select>
-    </label>
+    <ChoiceField Label="Type" @bind-Value="filterType" Changed="Calculate">
+        <option value="@FilterType.LowPass">Low-pass</option>
+        <option value="@FilterType.HighPass">High-pass</option>
+        <option value="@FilterType.BandPass">Band-pass</option>
+        <option value="@FilterType.BandStop">Band-stop</option>
+    </ChoiceField>
+    <ChoiceField Label="Response" @bind-Value="response" Changed="Calculate">
+        <option value="@FilterResponse.Butterworth">Butterworth</option>
+        <option value="@FilterResponse.Chebyshev">Chebyshev</option>
+    </ChoiceField>
+    <ChoiceField Label="Order" @bind-Value="order" Changed="Calculate">
+        @for (int value = 1; value <= LadderFilter.MaximumOrder; value++)
+        {
+            <option value="@value">@value</option>
+        }
+    </ChoiceField>
+    <ChoiceField Label="First" @bind-Value="firstElement" Changed="Calculate">
+        <option value="@ElementPosition.Shunt">shunt</option>
+        <option value="@ElementPosition.Series">series</option>
+    </ChoiceField>
 </div>
 
 @* At most three fields per row, so the rows stay tidy in a narrow card. *@
 <div class="input-row">
-    <label>
-        <SubscriptText Text="@(IsBandFilter ? "Center f₀" : "Corner f_c")" />
-        <input inputmode="decimal" @bind="frequencyText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <UnitSelect Units="UnitOption.Frequency" @bind-Value="frequencyUnit" @bind-Value:after="Calculate" />
-    <label>
-        Impedance Z₀ (Ω)
-        <input inputmode="decimal" list="impedance-presets" @bind="impedanceText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
+    <NumberField Label="@(IsBandFilter ? "Center f₀" : "Corner f_c")" @bind-Text="frequencyText" Units="RfUnits.Frequency" @bind-Unit="frequencyUnit" Changed="Calculate" />
+    <NumberField Label="Impedance Z₀ (Ω)" @bind-Text="impedanceText" List="impedance-presets" Changed="Calculate" />
 </div>
 
 @if (IsBandFilter || response == FilterResponse.Chebyshev)
@@ -60,50 +41,38 @@
     <div class="input-row">
         @if (IsBandFilter)
         {
-            <label>
-                Bandwidth B
-                <input inputmode="decimal" @bind="bandwidthText" @bind:event="oninput" @bind:after="Calculate" />
-            </label>
-            <UnitSelect Units="UnitOption.Frequency" @bind-Value="bandwidthUnit" @bind-Value:after="Calculate" />
+            <NumberField Label="Bandwidth B" @bind-Text="bandwidthText" Units="RfUnits.Frequency" @bind-Unit="bandwidthUnit" Changed="Calculate" />
         }
         @if (response == FilterResponse.Chebyshev)
         {
-            <label>
-                Ripple (dB)
-                <input inputmode="decimal" @bind="rippleText" @bind:event="oninput" @bind:after="Calculate" />
-            </label>
+            <NumberField Label="Ripple (dB)" @bind-Text="rippleText" Changed="Calculate" />
         }
     </div>
 }
 
 <div class="input-row">
-    <label>
-        Needed (dB)
-        <input inputmode="decimal" @bind="neededAttenuationText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <label>
-        At
-        <input inputmode="decimal" @bind="neededFrequencyText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <UnitSelect Units="UnitOption.Frequency" @bind-Value="neededFrequencyUnit" @bind-Value:after="Calculate" />
+    <NumberField Label="Needed (dB)" @bind-Text="neededAttenuationText" Changed="Calculate" />
+    <NumberField Label="At" @bind-Text="neededFrequencyText" Units="RfUnits.Frequency" @bind-Unit="neededFrequencyUnit" Changed="Calculate" />
 </div>
 
-<p role="status" class="message @(warningMessage is not null ? "warning" : null)">@(errorMessage ?? warningMessage)</p>
+<CardMessage Error="@errorMessage" Warning="@warningMessage" />
 
-@if (errorMessage is null && design is not null)
+@if (ShowResults && design is not null)
 {
-    <div class="result-groups">
-        <ResultGroup Title="From source to load" Rows="elementRows" IsWide="true" />
+    <div class="@ResultsClass">
+        <div class="result-groups">
+            <ResultGroup Title="From source to load" Rows="elementRows" IsWide="true" />
 
-        @if (orderRows.Count > 0)
-        {
-            <ResultGroup Title="Required order" Rows="orderRows" />
-        }
+            @if (orderRows.Count > 0)
+            {
+                <ResultGroup Title="Required order" Rows="orderRows" />
+            }
+        </div>
+
+        <AttenuationChart Curves="curves" LowestDecade="lowestDecade" HighestDecade="highestDecade"
+                          Markers="frequencyMarkers" DotFrequencyHz="neededFrequencyHz" DotLabel="Needed attenuation at"
+                          Description="Attenuation of the LC filter over the frequency." />
     </div>
-
-    <AttenuationChart Curves="curves" LowestDecade="lowestDecade" HighestDecade="highestDecade"
-                      Markers="frequencyMarkers" DotFrequencyHz="neededFrequencyHz" DotLabel="Needed attenuation at"
-                      Description="Attenuation of the LC filter over the frequency." />
 }
 
 @code {
@@ -133,8 +102,6 @@
     private List<ResultRow> elementRows = [];
     private List<ResultRow> orderRows = [];
     private double? neededFrequencyHz;
-    private string? errorMessage;
-    private string? warningMessage;
 
     // ---------- Chart ----------
 
@@ -143,40 +110,25 @@
     private double lowestDecade;
     private double highestDecade;
 
-    protected override void OnInitialized()
-    {
-        Calculate();
-    }
-
-    private void Calculate()
+    protected override void ClearResults()
     {
         design = null;
         elementRows = [];
         orderRows = [];
         neededFrequencyHz = null;
-        errorMessage = null;
-        warningMessage = null;
+    }
 
+    protected override void Compute()
+    {
         if (TryReadSpec() is not LadderFilterSpec spec)
         {
             return;
         }
 
-        try
-        {
-            design = LadderFilter.Design(spec);
-            ShowBranches(design);
-            ShowRequiredOrder(spec);
-            PrepareChart(spec, design);
-        }
-        catch (ArgumentOutOfRangeException)
-        {
-            // Happens for extreme inputs like 1e308 GHz, which become infinity in Hz.
-            design = null;
-            elementRows = [];
-            orderRows = [];
-            errorMessage = "The inputs are outside the range that can be calculated.";
-        }
+        design = LadderFilter.Design(spec);
+        ShowBranches(design);
+        ShowRequiredOrder(spec);
+        PrepareChart(spec, design);
     }
 
     // ---------- Reading the inputs ----------
@@ -189,7 +141,7 @@
             return null;
         }
 
-        double frequencyHz = UnitOption.ToSi(frequency, frequencyUnit, UnitOption.Frequency);
+        double frequencyHz = UnitOption.ToSi(frequency, frequencyUnit, RfUnits.Frequency);
         double bandwidthHz = 0;
 
         if (IsBandFilter)
@@ -199,7 +151,7 @@
                 return null;
             }
 
-            bandwidthHz = UnitOption.ToSi(bandwidth, bandwidthUnit, UnitOption.Frequency);
+            bandwidthHz = UnitOption.ToSi(bandwidth, bandwidthUnit, RfUnits.Frequency);
         }
 
         if (!NumberFormatting.TryParsePositive(impedanceText, out double impedanceOhm))
@@ -284,7 +236,7 @@
             return;
         }
 
-        double neededHz = UnitOption.ToSi(neededFrequency, neededFrequencyUnit, UnitOption.Frequency);
+        double neededHz = UnitOption.ToSi(neededFrequency, neededFrequencyUnit, RfUnits.Frequency);
 
         // An extreme value like 1e308 GHz is infinite in Hz. It only gives a warning, and the design stays.
         if (!double.IsFinite(neededHz))
@@ -361,7 +313,7 @@
 
     // ---------- Sharing ----------
 
-    public ShareValues SaveInputs() => new()
+    public override ShareValues SaveInputs() => new()
     {
         ["type"] = filterType.ToString(),
         ["response"] = response.ToString(),
@@ -378,23 +330,20 @@
         ["neededFrequencyUnit"] = neededFrequencyUnit,
     };
 
-    public void LoadInputs(ShareValues values)
+    protected override void Load(ShareValues values)
     {
         filterType = values.GetEnum("type", filterType);
         response = values.GetEnum("response", response);
         order = values.GetInt("order", order, 1, LadderFilter.MaximumOrder);
         firstElement = values.GetEnum("first", firstElement);
         frequencyText = values.Get("frequency", frequencyText);
-        frequencyUnit = values.GetUnit("frequencyUnit", frequencyUnit, UnitOption.Frequency);
+        frequencyUnit = values.GetUnit("frequencyUnit", frequencyUnit, RfUnits.Frequency);
         bandwidthText = values.Get("bandwidth", bandwidthText);
-        bandwidthUnit = values.GetUnit("bandwidthUnit", bandwidthUnit, UnitOption.Frequency);
+        bandwidthUnit = values.GetUnit("bandwidthUnit", bandwidthUnit, RfUnits.Frequency);
         impedanceText = values.Get("impedance", impedanceText);
         rippleText = values.Get("ripple", rippleText);
         neededAttenuationText = values.Get("neededAttenuation", neededAttenuationText);
         neededFrequencyText = values.Get("neededFrequency", neededFrequencyText);
-        neededFrequencyUnit = values.GetUnit("neededFrequencyUnit", neededFrequencyUnit, UnitOption.Frequency);
-
-        Calculate();
-        StateHasChanged();
+        neededFrequencyUnit = values.GetUnit("neededFrequencyUnit", neededFrequencyUnit, RfUnits.Frequency);
     }
 }

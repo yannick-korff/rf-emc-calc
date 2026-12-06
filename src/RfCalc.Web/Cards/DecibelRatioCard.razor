@@ -1,4 +1,4 @@
-@implements IShareableCard
+@inherits CalculatorCard
 
 <p class="hint">
     Power ratios use 10·lg. Ratios of voltage, current or field strength use 20·lg.
@@ -7,29 +7,20 @@
 </p>
 
 <div class="input-row">
-    <label>
-        Input
-        <select @bind="inputKind" @bind:after="OnInputKindChanged">
-            <option value="@InputKind.Decibel">dB</option>
-            <option value="@InputKind.PowerRatio">Power ratio</option>
-            <option value="@InputKind.AmplitudeRatio">Voltage or current ratio</option>
-        </select>
-    </label>
-    <label>
-        Value
-        <input inputmode="decimal" @bind="valueText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
+    <ChoiceField Label="Input" @bind-Value="inputKind" Changed="OnInputKindChanged">
+        <option value="@InputKind.Decibel">dB</option>
+        <option value="@InputKind.PowerRatio">Power ratio</option>
+        <option value="@InputKind.AmplitudeRatio">Voltage or current ratio</option>
+    </ChoiceField>
+    <NumberField Label="Value" @bind-Text="valueText" Changed="Calculate" />
 </div>
 
-<p class="message" role="status">@errorMessage</p>
-
-@if (errorMessage is null)
-{
+<CardResults Of="this">
     <div class="result-groups">
         <ResultGroup Title="Ratio" Rows="ratioRows" />
         <ResultGroup Title="Percent" Rows="percentRows" />
     </div>
-}
+</CardResults>
 
 @code {
     private enum InputKind
@@ -53,12 +44,6 @@
 
     private List<ResultRow> ratioRows = [];
     private List<ResultRow> percentRows = [];
-    private string? errorMessage;
-
-    protected override void OnInitialized()
-    {
-        Calculate();
-    }
 
     /// <summary>
     /// When the input kind changes, the current value is written into the input field in the
@@ -85,10 +70,8 @@
         Calculate();
     }
 
-    private void Calculate()
+    protected override void Compute()
     {
-        ClearResults();
-
         if (!NumberFormatting.TryParse(valueText, out double value))
         {
             errorMessage = "Please enter a number.";
@@ -101,35 +84,26 @@
             return;
         }
 
-        try
+        double decibel = inputKind switch
         {
-            double decibel = inputKind switch
-            {
-                InputKind.PowerRatio => Decibel.FromPowerRatio(value),
-                InputKind.AmplitudeRatio => Decibel.FromAmplitudeRatio(value),
-                _ => value,
-            };
+            InputKind.PowerRatio => Decibel.FromPowerRatio(value),
+            InputKind.AmplitudeRatio => Decibel.FromAmplitudeRatio(value),
+            _ => value,
+        };
 
-            ShowResults(decibel);
+        FillResults(decibel);
 
-            // Only a value that could be calculated is carried over to another input kind.
-            if (errorMessage is null)
-            {
-                currentDecibel = decibel;
-            }
-        }
-        catch (ArgumentOutOfRangeException)
+        // Only a value that could be calculated is carried over to another input kind.
+        if (errorMessage is null)
         {
-            // Happens for extreme inputs, where a ratio overflows to infinity or underflows to zero.
-            ClearResults();
-            errorMessage = "The inputs are outside the range that can be calculated.";
+            currentDecibel = decibel;
         }
     }
 
     /// <summary>
     /// The row that matches the input is marked as the input.
     /// </summary>
-    private void ShowResults(double decibel)
+    private void FillResults(double decibel)
     {
         double powerRatio = Decibel.ToPowerRatio(decibel);
         double amplitudeRatio = Decibel.ToAmplitudeRatio(decibel);
@@ -151,27 +125,23 @@
 
     private RowMark InputMark(InputKind kind) => kind == inputKind ? RowMark.Input : RowMark.None;
 
-    private void ClearResults()
+    protected override void ClearResults()
     {
         ratioRows = [];
         percentRows = [];
-        errorMessage = null;
     }
 
     // ---------- Sharing ----------
 
-    public ShareValues SaveInputs() => new()
+    public override ShareValues SaveInputs() => new()
     {
         ["kind"] = inputKind.ToString(),
         ["value"] = valueText,
     };
 
-    public void LoadInputs(ShareValues values)
+    protected override void Load(ShareValues values)
     {
         inputKind = values.GetEnum("kind", inputKind);
         valueText = values.Get("value", valueText);
-
-        Calculate();
-        StateHasChanged();
     }
 }

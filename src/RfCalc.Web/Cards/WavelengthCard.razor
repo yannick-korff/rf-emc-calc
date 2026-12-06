@@ -1,4 +1,4 @@
-@implements IShareableCard
+@inherits CalculatorCard
 
 <p class="hint">
     Converts between frequency and wavelength in free space or in a cable.
@@ -6,71 +6,45 @@
 </p>
 
 <div class="input-row">
-    <label>
-        Direction
-        <select @bind="direction" @bind:after="Calculate">
-            <option value="@Direction.FrequencyToWavelength">Frequency → wavelength</option>
-            <option value="@Direction.WavelengthToFrequency">Length → frequency, delay</option>
-        </select>
-    </label>
-    <label>
-        Medium
-        <select @bind="medium" @bind:after="Calculate">
-            <option value="@Medium.FreeSpace">Free space</option>
-            <option value="@Medium.Cable">Cable</option>
-        </select>
-    </label>
+    <ChoiceField Label="Direction" @bind-Value="direction" Changed="Calculate">
+        <option value="@Direction.FrequencyToWavelength">Frequency → wavelength</option>
+        <option value="@Direction.WavelengthToFrequency">Length → frequency, delay</option>
+    </ChoiceField>
+    <ChoiceField Label="Medium" @bind-Value="medium" Changed="Calculate">
+        <option value="@Medium.FreeSpace">Free space</option>
+        <option value="@Medium.Cable">Cable</option>
+    </ChoiceField>
 </div>
 
 @if (direction == Direction.FrequencyToWavelength)
 {
     <div class="input-row">
-        <label>
-            Frequency
-            <input inputmode="decimal" @bind="frequencyText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <UnitSelect Units="UnitOption.Frequency" @bind-Value="frequencyUnit" @bind-Value:after="Calculate" />
+        <NumberField Label="Frequency" @bind-Text="frequencyText" Units="RfUnits.Frequency" @bind-Unit="frequencyUnit" Changed="Calculate" />
     </div>
 }
 else
 {
     <div class="input-row">
-        <label>
-            Length
-            <input inputmode="decimal" @bind="lengthText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <UnitSelect Units="UnitOption.Length" @bind-Value="lengthUnit" @bind-Value:after="Calculate" />
+        <NumberField Label="Length" @bind-Text="lengthText" Units="RfUnits.Length" @bind-Unit="lengthUnit" Changed="Calculate" />
     </div>
 }
 
 @if (medium == Medium.Cable)
 {
     <div class="input-row">
-        <label class="wide">
-            Cable
-            <select @bind="selectedCableName" @bind:after="ApplyCablePreset">
-                @foreach (CablePreset preset in CablePreset.All)
-                {
-                    <option value="@preset.Name">@preset.Name</option>
-                }
-                <option value="@CustomCableName">@CustomCableName</option>
-            </select>
-        </label>
-        <label>
-            Velocity factor
-            <input inputmode="decimal" @bind="velocityFactorText" @bind:event="oninput" @bind:after="OnVelocityFactorChanged" />
-        </label>
-        <label>
-            <SubscriptText Text="Permittivity ε_r" />
-            <input inputmode="decimal" @bind="permittivityText" @bind:event="oninput" @bind:after="OnPermittivityChanged" />
-        </label>
+        <ChoiceField Label="Cable" @bind-Value="selectedCableName" LabelClass="wide" Changed="ApplyCablePreset">
+            @foreach (CablePreset preset in CablePreset.All)
+            {
+                <option value="@preset.Name">@preset.Name</option>
+            }
+            <option value="@CustomCableName">@CustomCableName</option>
+        </ChoiceField>
+        <NumberField Label="Velocity factor" @bind-Text="velocityFactorText" Changed="OnVelocityFactorChanged" />
+        <NumberField Label="Permittivity ε_r" @bind-Text="permittivityText" Changed="OnPermittivityChanged" />
     </div>
 }
 
-<p class="message" role="status">@errorMessage</p>
-
-@if (errorMessage is null)
-{
+<CardResults Of="this">
     @if (direction == Direction.WavelengthToFrequency)
     {
         <p class="hint">Frequency at which the length equals λ, λ/2 or λ/4, and the time the wave needs for the length.</p>
@@ -84,7 +58,7 @@ else
             <ResultGroup Title="@cableTitle" Rows="cableRows" />
         }
     </div>
-}
+</CardResults>
 
 @code {
     private enum Direction
@@ -133,14 +107,35 @@ else
     private List<ResultRow> freeSpaceRows = [];
     private List<ResultRow> cableRows = [];
     private string cableTitle = "";
-    private string? errorMessage;
 
     protected override void OnInitialized()
     {
-        ApplyCablePreset();
+        TakeCablePreset();
+        base.OnInitialized();
     }
 
+    // The three handlers of the cable inputs. Each first lets the other cable field follow, then calculates.
+    // Load uses the same steps without calculating, because CalculatorCard calculates after it.
+
     private void ApplyCablePreset()
+    {
+        TakeCablePreset();
+        Calculate();
+    }
+
+    private void OnVelocityFactorChanged()
+    {
+        FollowVelocityFactor();
+        Calculate();
+    }
+
+    private void OnPermittivityChanged()
+    {
+        FollowPermittivity();
+        Calculate();
+    }
+
+    private void TakeCablePreset()
     {
         if (selectedCableName != CustomCableName)
         {
@@ -149,11 +144,9 @@ else
             velocityFactorText = NumberFormatting.FormatInput(preset.VelocityFactor);
             permittivityText = NumberFormatting.FormatInput(VelocityFactor.ToRelativePermittivity(preset.VelocityFactor));
         }
-
-        Calculate();
     }
 
-    private void OnVelocityFactorChanged()
+    private void FollowVelocityFactor()
     {
         selectedCableName = CustomCableName;
         isPermittivityEntered = false;
@@ -163,11 +156,9 @@ else
         {
             permittivityText = NumberFormatting.FormatInput(VelocityFactor.ToRelativePermittivity(velocityFactor));
         }
-
-        Calculate();
     }
 
-    private void OnPermittivityChanged()
+    private void FollowPermittivity()
     {
         selectedCableName = CustomCableName;
         isPermittivityEntered = true;
@@ -177,16 +168,16 @@ else
         {
             velocityFactorText = NumberFormatting.FormatInput(VelocityFactor.FromRelativePermittivity(permittivity));
         }
-
-        Calculate();
     }
 
-    private void Calculate()
+    protected override void ClearResults()
     {
         freeSpaceRows = [];
         cableRows = [];
-        errorMessage = null;
+    }
 
+    protected override void Compute()
+    {
         // In free space, the cable inputs are hidden and not checked. The cable results
         // are calculated with VF = 1 then, but they are not shown.
         double velocityFactor = 1;
@@ -198,23 +189,13 @@ else
 
         cableTitle = $"In cable (VF {NumberFormatting.FormatInput(velocityFactor)})";
 
-        try
+        if (direction == Direction.FrequencyToWavelength)
         {
-            if (direction == Direction.FrequencyToWavelength)
-            {
-                CalculateWavelengths(velocityFactor);
-            }
-            else
-            {
-                CalculateFrequencies(velocityFactor);
-            }
+            CalculateWavelengths(velocityFactor);
         }
-        catch (ArgumentOutOfRangeException)
+        else
         {
-            // Happens for extreme inputs like 1e300 GHz, which become infinity in Hz.
-            freeSpaceRows = [];
-            cableRows = [];
-            errorMessage = "The inputs are outside the range that can be calculated.";
+            CalculateFrequencies(velocityFactor);
         }
     }
 
@@ -252,7 +233,7 @@ else
             return;
         }
 
-        double frequencyHz = UnitOption.ToSi(frequency, frequencyUnit, UnitOption.Frequency);
+        double frequencyHz = UnitOption.ToSi(frequency, frequencyUnit, RfUnits.Frequency);
         double freeSpaceWavelength = Wavelength.InFreeSpaceMeter(frequencyHz);
         double cableWavelength = Wavelength.InCableMeter(frequencyHz, velocityFactor);
 
@@ -270,7 +251,7 @@ else
             return;
         }
 
-        double lengthMeter = UnitOption.ToSi(length, lengthUnit, UnitOption.Length);
+        double lengthMeter = UnitOption.ToSi(length, lengthUnit, RfUnits.Length);
 
         foreach ((string label, double divisor) in WavelengthFractions)
         {
@@ -290,7 +271,7 @@ else
 
     // ---------- Sharing ----------
 
-    public ShareValues SaveInputs()
+    public override ShareValues SaveInputs()
     {
         var values = new ShareValues
         {
@@ -317,35 +298,33 @@ else
         return values;
     }
 
-    public void LoadInputs(ShareValues values)
+    protected override void Load(ShareValues values)
     {
         direction = values.GetEnum("direction", direction);
         medium = values.GetEnum("medium", medium);
         frequencyText = values.Get("frequency", frequencyText);
-        frequencyUnit = values.GetUnit("frequencyUnit", frequencyUnit, UnitOption.Frequency);
+        frequencyUnit = values.GetUnit("frequencyUnit", frequencyUnit, RfUnits.Frequency);
         lengthText = values.Get("length", lengthText);
-        lengthUnit = values.GetUnit("lengthUnit", lengthUnit, UnitOption.Length);
+        lengthUnit = values.GetUnit("lengthUnit", lengthUnit, RfUnits.Length);
 
         IEnumerable<string> cableNames = CablePreset.All.Select(cable => cable.Name).Append(CustomCableName);
         selectedCableName = values.GetOneOf("cable", selectedCableName, cableNames);
 
         // A preset brings its own velocity factor. A custom cable takes the velocity factor or the
-        // permittivity from the link, and the other one follows. Both methods calculate the results.
+        // permittivity from the link, and the other one follows.
         if (selectedCableName == CustomCableName && values.Has("permittivity"))
         {
             permittivityText = values.Get("permittivity", permittivityText);
-            OnPermittivityChanged();
+            FollowPermittivity();
         }
         else if (selectedCableName == CustomCableName)
         {
             velocityFactorText = values.Get("velocityFactor", velocityFactorText);
-            OnVelocityFactorChanged();
+            FollowVelocityFactor();
         }
         else
         {
-            ApplyCablePreset();
+            TakeCablePreset();
         }
-
-        StateHasChanged();
     }
 }

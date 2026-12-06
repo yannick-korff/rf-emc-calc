@@ -1,4 +1,4 @@
-@implements IShareableCard
+@inherits CalculatorCard
 
 <p class="hint">
     AF is the field strength at the antenna divided by the voltage at its output. It assumes a plane wave from the main beam,
@@ -6,60 +6,39 @@
 </p>
 
 <div class="input-row">
-    <label>
-        Direction
-        <select @bind="direction" @bind:after="Calculate">
-            <option value="@Direction.GainToAntennaFactor">Gain → antenna factor</option>
-            <option value="@Direction.AntennaFactorToGain">Antenna factor → gain</option>
-        </select>
-    </label>
+    <ChoiceField Label="Direction" @bind-Value="direction" Changed="Calculate">
+        <option value="@Direction.GainToAntennaFactor">Gain → antenna factor</option>
+        <option value="@Direction.AntennaFactorToGain">Antenna factor → gain</option>
+    </ChoiceField>
 </div>
 
 <div class="input-row">
     @if (direction == Direction.GainToAntennaFactor)
     {
-        <label>
-            Gain
-            <input inputmode="decimal" @bind="gainText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <label>
-            Unit
-            <select @bind="gainUnit" @bind:after="Calculate">
-                <option value="@GainUnit.Dbi">@GainUnit.Dbi</option>
-                <option value="@GainUnit.Dbd">@GainUnit.Dbd</option>
-            </select>
-        </label>
+        <NumberField Label="Gain" @bind-Text="gainText" Changed="Calculate" />
+        <ChoiceField Label="Unit" @bind-Value="gainUnit" Changed="Calculate">
+            <option value="@GainUnit.Dbi">@GainUnit.Dbi</option>
+            <option value="@GainUnit.Dbd">@GainUnit.Dbd</option>
+        </ChoiceField>
     }
     else
     {
-        <label>
-            Antenna factor (dB/m)
-            <input inputmode="decimal" @bind="antennaFactorText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
+        <NumberField Label="Antenna factor (dB/m)" @bind-Text="antennaFactorText" Changed="Calculate" />
     }
 </div>
 
 <div class="input-row">
-    <label>
-        Frequency (MHz)
-        <input inputmode="decimal" @bind="frequencyText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <label>
-        Impedance (Ω)
-        <input inputmode="decimal" list="impedance-presets" @bind="impedanceText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
+    <NumberField Label="Frequency (MHz)" @bind-Text="frequencyText" Changed="Calculate" />
+    <NumberField Label="Impedance (Ω)" @bind-Text="impedanceText" List="impedance-presets" Changed="Calculate" />
 </div>
 
-<p class="message" role="status">@errorMessage</p>
-
-@if (errorMessage is null)
-{
+<CardResults Of="this">
     <div class="result-groups">
         <ResultGroup Title="Antenna factor" Rows="antennaFactorRows" />
         <ResultGroup Title="Gain" Rows="gainRows" />
         <ResultGroup Title="Wavelength" Rows="wavelengthRows" />
     </div>
-}
+</CardResults>
 
 @code {
     private enum Direction
@@ -83,55 +62,38 @@
     private List<ResultRow> antennaFactorRows = [];
     private List<ResultRow> gainRows = [];
     private List<ResultRow> wavelengthRows = [];
-    private string? errorMessage;
 
-    protected override void OnInitialized()
+    protected override void Compute()
     {
-        Calculate();
-    }
-
-    private void Calculate()
-    {
-        ClearResults();
-
-        try
+        if (!TryReadFrequencyAndImpedance(out double frequencyHz, out double impedanceOhm))
         {
-            if (!TryReadFrequencyAndImpedance(out double frequencyHz, out double impedanceOhm))
+            return;
+        }
+
+        double gainDbi;
+        double antennaFactorDb;
+
+        if (direction == Direction.GainToAntennaFactor)
+        {
+            if (!TryReadGain(out gainDbi))
             {
                 return;
             }
 
-            double gainDbi;
-            double antennaFactorDb;
-
-            if (direction == Direction.GainToAntennaFactor)
-            {
-                if (!TryReadGain(out gainDbi))
-                {
-                    return;
-                }
-
-                antennaFactorDb = AntennaFactor.FromGainDbi(frequencyHz, gainDbi, impedanceOhm);
-            }
-            else
-            {
-                if (!NumberFormatting.TryParse(antennaFactorText, out antennaFactorDb))
-                {
-                    errorMessage = "The antenna factor must be a number in dB/m.";
-                    return;
-                }
-
-                gainDbi = AntennaFactor.ToGainDbi(frequencyHz, antennaFactorDb, impedanceOhm);
-            }
-
-            ShowResults(antennaFactorDb, gainDbi, frequencyHz);
+            antennaFactorDb = AntennaFactor.FromGainDbi(frequencyHz, gainDbi, impedanceOhm);
         }
-        catch (ArgumentOutOfRangeException)
+        else
         {
-            // Happens for extreme values like a frequency of 1e303 MHz, which is infinite in Hz.
-            ClearResults();
-            errorMessage = "The inputs are outside the range that can be calculated.";
+            if (!NumberFormatting.TryParse(antennaFactorText, out antennaFactorDb))
+            {
+                errorMessage = "The antenna factor must be a number in dB/m.";
+                return;
+            }
+
+            gainDbi = AntennaFactor.ToGainDbi(frequencyHz, antennaFactorDb, impedanceOhm);
         }
+
+        FillResults(antennaFactorDb, gainDbi, frequencyHz);
     }
 
     // ---------- Reading the inputs ----------
@@ -153,7 +115,7 @@
             return false;
         }
 
-        frequencyHz = UnitOption.ToSi(frequencyMhz, "MHz", UnitOption.Frequency);
+        frequencyHz = UnitOption.ToSi(frequencyMhz, "MHz", RfUnits.Frequency);
         return true;
     }
 
@@ -175,7 +137,7 @@
     /// <summary>
     /// The value that the user is looking for is marked as the result.
     /// </summary>
-    private void ShowResults(double antennaFactorDb, double gainDbi, double frequencyHz)
+    private void FillResults(double antennaFactorDb, double gainDbi, double frequencyHz)
     {
         bool isAntennaFactorSearched = direction == Direction.GainToAntennaFactor;
         bool isGainSearched = direction == Direction.AntennaFactorToGain;
@@ -193,17 +155,16 @@
         wavelengthRows.Add(ResultRow.WithPrefix(wavelength / 2, "m", "λ/2"));
     }
 
-    private void ClearResults()
+    protected override void ClearResults()
     {
         antennaFactorRows = [];
         gainRows = [];
         wavelengthRows = [];
-        errorMessage = null;
     }
 
     // ---------- Sharing ----------
 
-    public ShareValues SaveInputs() => new()
+    public override ShareValues SaveInputs() => new()
     {
         ["direction"] = direction.ToString(),
         ["gain"] = gainText,
@@ -213,7 +174,7 @@
         ["impedance"] = impedanceText,
     };
 
-    public void LoadInputs(ShareValues values)
+    protected override void Load(ShareValues values)
     {
         direction = values.GetEnum("direction", direction);
         gainText = values.Get("gain", gainText);
@@ -221,8 +182,5 @@
         antennaFactorText = values.Get("antennaFactor", antennaFactorText);
         frequencyText = values.Get("frequency", frequencyText);
         impedanceText = values.Get("impedance", impedanceText);
-
-        Calculate();
-        StateHasChanged();
     }
 }

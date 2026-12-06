@@ -1,4 +1,4 @@
-@implements IShareableCard
+@inherits CalculatorCard
 
 <p class="hint">
     Friis equation for two antennas in free space, in each other's main beam: FSPL = 20·lg(4π·d/λ).
@@ -7,53 +7,27 @@
 </p>
 
 <div class="input-row">
-    <label>
-        Frequency
-        <input inputmode="decimal" @bind="frequencyText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <UnitSelect Units="UnitOption.Frequency" @bind-Value="frequencyUnit" @bind-Value:after="Calculate" />
-    <label>
-        Distance
-        <input inputmode="decimal" @bind="distanceText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <UnitSelect Units="UnitOption.Length" @bind-Value="distanceUnit" @bind-Value:after="Calculate" />
+    <NumberField Label="Frequency" @bind-Text="frequencyText" Units="RfUnits.Frequency" @bind-Unit="frequencyUnit" Changed="Calculate" />
+    <NumberField Label="Distance" @bind-Text="distanceText" Units="RfUnits.Length" @bind-Unit="distanceUnit" Changed="Calculate" />
 </div>
 
 <div class="input-row">
-    <label>
-        Transmit power (dBm)
-        <input inputmode="decimal" @bind="transmitPowerText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <label>
-        Tx gain (dBi)
-        <input inputmode="decimal" @bind="transmitGainText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <label>
-        Rx gain (dBi)
-        <input inputmode="decimal" @bind="receiveGainText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
+    <NumberField Label="Transmit power (dBm)" @bind-Text="transmitPowerText" Changed="Calculate" />
+    <NumberField Label="Tx gain (dBi)" @bind-Text="transmitGainText" Changed="Calculate" />
+    <NumberField Label="Rx gain (dBi)" @bind-Text="receiveGainText" Changed="Calculate" />
 </div>
 
 <div class="input-row">
-    <label>
-        Other losses (dB)
-        <input inputmode="decimal" @bind="otherLossText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <label>
-        Larger antenna D (m, optional)
-        <input inputmode="decimal" @bind="antennaSizeText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
+    <NumberField Label="Other losses (dB)" @bind-Text="otherLossText" Changed="Calculate" />
+    <NumberField Label="Larger antenna D (m, optional)" @bind-Text="antennaSizeText" Changed="Calculate" />
 </div>
 
-<p role="status" class="message @(warningMessage is not null ? "warning" : null)">@(errorMessage ?? warningMessage)</p>
-
-@if (errorMessage is null)
-{
+<CardResults Of="this">
     <div class="result-groups">
         <ResultGroup Title="Path loss" Rows="lossRows" />
         <ResultGroup Title="Received power" Rows="receivedRows" />
     </div>
-}
+</CardResults>
 
 @code {
     // ---------- Inputs ----------
@@ -74,14 +48,7 @@
 
     private List<ResultRow> lossRows = [];
     private List<ResultRow> receivedRows = [];
-    private string? errorMessage;
-    private string? warningMessage;
     private bool isAntennaSizeInvalid;
-
-    protected override void OnInitialized()
-    {
-        Calculate();
-    }
 
     /// <summary>
     /// The inputs after reading and checking, already converted into Hz and m.
@@ -95,38 +62,27 @@
         double OtherLossDb,
         double? AntennaSizeMeter);
 
-    private void Calculate()
+    protected override void Compute()
     {
-        ClearResults();
-
         if (TryReadInputs() is not Inputs inputs)
         {
             return;
         }
 
-        try
-        {
-            double pathLossDb = PathLoss.FreeSpaceDb(inputs.DistanceMeter, inputs.FrequencyHz);
-            double receivedPowerDbm = PathLoss.ReceivedPowerDbm(
-                inputs.TransmitPowerDbm, inputs.TransmitGainDbi, inputs.ReceiveGainDbi, pathLossDb) - inputs.OtherLossDb;
+        double pathLossDb = PathLoss.FreeSpaceDb(inputs.DistanceMeter, inputs.FrequencyHz);
+        double receivedPowerDbm = PathLoss.ReceivedPowerDbm(
+            inputs.TransmitPowerDbm, inputs.TransmitGainDbi, inputs.ReceiveGainDbi, pathLossDb) - inputs.OtherLossDb;
 
-            lossRows.Add(ResultRow.InDecibel(pathLossDb, "dB", "FSPL", mark: RowMark.Result));
-            lossRows.Add(ResultRow.WithPrefix(Wavelength.InFreeSpaceMeter(inputs.FrequencyHz), "m", "λ"));
+        lossRows.Add(ResultRow.InDecibel(pathLossDb, "dB", "FSPL", mark: RowMark.Result));
+        lossRows.Add(ResultRow.WithPrefix(Wavelength.InFreeSpaceMeter(inputs.FrequencyHz), "m", "λ"));
 
-            receivedRows.Add(ResultRow.InDecibel(receivedPowerDbm, "dBm"));
-            receivedRows.Add(ResultRow.WithPrefix(LevelConverter.ToWatts(receivedPowerDbm, LevelUnit.DecibelMilliwatt), "W"));
+        receivedRows.Add(ResultRow.InDecibel(receivedPowerDbm, "dBm"));
+        receivedRows.Add(ResultRow.WithPrefix(LevelConverter.ToWatts(receivedPowerDbm, LevelUnit.DecibelMilliwatt), "W"));
 
-            string? regionWarning = FieldRegionWarning.For(inputs.DistanceMeter, inputs.FrequencyHz, inputs.AntennaSizeMeter);
-            warningMessage = isAntennaSizeInvalid
-                ? $"The antenna size must be a number greater than zero, so the far-field check takes a small antenna. {regionWarning}".TrimEnd()
-                : regionWarning;
-        }
-        catch (ArgumentOutOfRangeException)
-        {
-            // Happens for extreme inputs like 1e300 GHz, where the frequency in Hz gets infinite.
-            ClearResults();
-            errorMessage = "The inputs are outside the range that can be calculated.";
-        }
+        string? regionWarning = FieldRegionWarning.For(inputs.DistanceMeter, inputs.FrequencyHz, inputs.AntennaSizeMeter);
+        warningMessage = isAntennaSizeInvalid
+            ? $"The antenna size must be a number greater than zero, so the far-field check takes a small antenna. {regionWarning}".TrimEnd()
+            : regionWarning;
     }
 
     // ---------- Reading the inputs ----------
@@ -171,8 +127,8 @@
         }
 
         return new Inputs(
-            UnitOption.ToSi(frequency, frequencyUnit, UnitOption.Frequency),
-            UnitOption.ToSi(distance, distanceUnit, UnitOption.Length),
+            UnitOption.ToSi(frequency, frequencyUnit, RfUnits.Frequency),
+            UnitOption.ToSi(distance, distanceUnit, RfUnits.Length),
             transmitPowerDbm,
             transmitGainDbi,
             receiveGainDbi,
@@ -180,17 +136,15 @@
             antennaSizeMeter);
     }
 
-    private void ClearResults()
+    protected override void ClearResults()
     {
         lossRows = [];
         receivedRows = [];
-        errorMessage = null;
-        warningMessage = null;
     }
 
     // ---------- Sharing ----------
 
-    public ShareValues SaveInputs() => new()
+    public override ShareValues SaveInputs() => new()
     {
         ["frequency"] = frequencyText,
         ["frequencyUnit"] = frequencyUnit,
@@ -203,19 +157,16 @@
         ["antennaSize"] = antennaSizeText,
     };
 
-    public void LoadInputs(ShareValues values)
+    protected override void Load(ShareValues values)
     {
         frequencyText = values.Get("frequency", frequencyText);
-        frequencyUnit = values.GetUnit("frequencyUnit", frequencyUnit, UnitOption.Frequency);
+        frequencyUnit = values.GetUnit("frequencyUnit", frequencyUnit, RfUnits.Frequency);
         distanceText = values.Get("distance", distanceText);
-        distanceUnit = values.GetUnit("distanceUnit", distanceUnit, UnitOption.Length);
+        distanceUnit = values.GetUnit("distanceUnit", distanceUnit, RfUnits.Length);
         transmitPowerText = values.Get("transmitPower", transmitPowerText);
         transmitGainText = values.Get("transmitGain", transmitGainText);
         receiveGainText = values.Get("receiveGain", receiveGainText);
         otherLossText = values.Get("otherLoss", otherLossText);
         antennaSizeText = values.Get("antennaSize", antennaSizeText);
-
-        Calculate();
-        StateHasChanged();
     }
 }

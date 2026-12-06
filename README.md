@@ -41,26 +41,7 @@ All results can be copied with a click. A decimal comma is accepted as well as a
 
 ### Navigation
 
-The bar at the top shows the path of the selected card, for example `~/rf-emc-calc/filters/lc-filter`. Every card has its own link, like `…/rf-emc-calc/#lc-filter`, which opens the page directly at that card. The buttons at the top right of each card do the following:
-
-- `link`: Copies the link to the card.
-- `share`: Copies a link that also holds all inputs of the card, for example `…/#lc-filter?type=BandPass&response=Chebyshev&order=3&frequency=433…`. Whoever opens it sees the same calculation. Every input has a name in the link, so old links still work when a card gets a new input. A missing or invalid value keeps the value that the card has at that moment, which is its default on a freshly opened page.
-- `☆`: Pins the card to the top of the page. The pinned cards are only saved in the own browser.
-
-A click into a card or on one of its buttons selects it. The selected card keeps a green border, also after a link, a jump or the search, and `j`, `l` and the arrow keys go on from it.
-
-The address in the browser always names the selected card, for example `…/#l-matching`, no matter how it was selected. A shared link with inputs fills in its card and then also shows only the card. Scrolling does not change the address.
-
-| Key | Action |
-|---|---|
-| `/` or Ctrl+K | Search the calculators |
-| `1` … `7` | Jump to a group: levels, lines, filters, matching, fields, emission, immunity |
-| `j` / `l` | Previous / next card, like on YouTube |
-| ← ↑ / → ↓ | Previous / next card. In input fields and in the search, the arrow keys keep their usual function. |
-| `?` | List of the shortcuts |
-| Esc | Close the search or the list |
-
-On touch devices like phones and tablets, the buttons at the bottom right open the search and the groups. This depends on the input, not on the width of the window.
+The bar at the top shows the path of the selected card, for example `~/rf-emc-calc/filters/lc-filter`, and every card has its own link, like `…/rf-emc-calc/#lc-filter`. The keys `1` … `7` jump to the groups levels, lines, filters, matching, fields, emission and immunity. The buttons of the cards, the other keys and the use on a phone are the same in all calculators and are described in [calc-kit](https://github.com/yannick-korff/calc-kit#navigation).
 
 ## Formulas
 
@@ -428,11 +409,7 @@ The amplitudes $`c_n`$ are peak values, while the calculator shows RMS values as
 
 ## Conventions
 
-EE Calc follows the same rules, so both tools look and work alike.
-
-- **Marked results:** A green, bold row with a "›" in front is the answer of the card, for example the needed amplifier power. A converter like the level converter has no single answer, so nothing is green there. The row that repeats the entered value is muted and tagged "input".
-- **Labels:** An input shows its name and, if the hint or a formula of the card uses it, its symbol, for example "Inductance L". A fixed unit follows in brackets, for example "Cable loss (dB)". If a select box next to the field sets the unit, the label has none. "optional" goes last into the brackets. An index is lowered, as in f<sub>c</sub>. In the code, it is written with "_", as in "Corner f_c", and `SubscriptText` lowers it in labels and result tables. A hint is HTML and uses `<sub>` directly. Error messages are plain text, so they name the quantity in words.
-- **Shared links:** The inputs use whole words in camelCase, for example `loadResistance`, and the unit of a field adds `Unit`, as in `frequencyUnit`. A select box stores the name of its option, for example `BandPass`. Symbols like `f` or `l` are not used, because they are ambiguous.
+RF EMC Calc follows the [shared conventions](https://github.com/yannick-korff/calc-kit#conventions) of the calculators: marked results, labels, shared links, number input and results. EE Calc follows them as well, so both tools look and work alike.
 
 ## Project structure
 
@@ -449,14 +426,15 @@ src/
     Emission/             emission measurement, trapezoid spectrum
     Immunity/             radiated and conducted immunity test power
   RfCalc.Web/             Blazor WebAssembly user interface
+    CalculatorApp.cs      name, texts and the catalog of all cards, in the order of the page
     Cards/                one component per calculator
-    Charts/               the charts and their common frequency axis
-    Components/           shared parts of the cards: result tables, unit select boxes
-    Inputs/               reading and formatting numbers, units
-    Navigation/           catalog of the cards, jumps, links
-    Sharing/              the inputs of a card in a shared link
-    Layout/, Pages/       page frame, navigation bar, start page
-    wwwroot/              own styles, scripts and index.html
+    Charts/               the charts of the RF and EMC cards
+    Inputs/               the unit lists (RfUnits), gain units
+    Sharing/              level units in a shared link
+    Layout/               datalists that several cards share
+    wwwroot/              own styles, icons and index.html
+lib/
+  calc-kit/               the shared base of the calculators, a git submodule (see Development)
 tests/
   RfCalc.Core.Tests/      xUnit tests against known reference values
   RfCalc.Web.Tests/       bUnit tests that render every card
@@ -467,13 +445,23 @@ The folders of RfCalc.Core follow the groups on the page. They all share the nam
 
 The user interface only reads the inputs, calls the formulas in RfCalc.Core and formats the results.
 
-The look comes from the shared [terminal style](https://github.com/yannick-korff/terminal-style), which other apps use as well. `index.html` loads it from https://yannick-korff.github.io/terminal-style/v1/terminal.css before the own `app.css`. The shared style holds the colors of both themes, the font, the header and footer, the cards, the input fields, the messages and the touch rules. `app.css` only holds what no other app needs, like the masonry layout, the navigation bar, the result tables and the charts. It uses the shared variables, for example `var(--accent)`.
+Everything that the calculators share comes from [calc-kit](https://github.com/yannick-korff/calc-kit), which sits in `lib/calc-kit` as a git submodule: the formula helpers (decibel, standard values, complex numbers, constants), the card base with its error and share handling, reading and formatting of numbers, the navigation, the layout, the start page, the general charts, `calc-kit.css` and the scripts, and the shared tests in `CalcKit.Testing`. `CalculatorApp.cs` hands the name, the texts and the card catalog to it. A change of the base is made in calc-kit and then taken over here by updating the submodule.
 
-On a wide screen, `js/masonry.js` places every card into the column that ends highest, so cards of different heights stack without gaps. Tall cards are marked with `isWide` in the catalog. They take two columns, and their content flows in two columns inside, so they get about half as high. The order of the cards stays the same, so a small gap can remain above a wide card.
+The look comes from the shared [terminal style](https://github.com/yannick-korff/terminal-style), which other apps use as well. `index.html` loads it from https://yannick-korff.github.io/terminal-style/v1/terminal.css before `calc-kit.css` from calc-kit and the own `app.css`. The shared style holds the colors of both themes, the font, the header and footer, the cards, the input fields, the messages and the touch rules. `calc-kit.css` holds what all calculators share but no other app needs, like the masonry layout, the navigation bar, the result tables, the complex inputs and the charts. `app.css` only holds the rules of the own cards and charts. It uses the shared variables, for example `var(--accent)`.
+
+On a wide screen, `js/masonry.js` of calc-kit places every card into the column that ends highest, so cards of different heights stack without gaps. Tall cards are marked with `isWide` in the catalog. They take two columns, and their content flows in two columns inside, so they get about half as high. The order of the cards stays the same, so a small gap can remain above a wide card.
 
 ## Development
 
 The .NET 10 SDK is needed, in the version from `global.json` or a newer patch of it. The build on GitHub uses the same version. The app is started locally with:
+
+The shared base is a git submodule, so the repository is cloned with it:
+
+```bash
+git clone --recurse-submodules https://github.com/yannick-korff/rf-emc-calc
+```
+
+In a clone without it, `git submodule update --init` fetches it. To build against another copy of calc-kit, for example a working copy with changes that are not committed yet, the environment variable `CalcKitRoot` names its folder, with a slash at the end.
 
 ```bash
 dotnet run --project src/RfCalc.Web
@@ -489,15 +477,11 @@ dotnet test RfCalc.slnx
 
 The tests check the formulas against textbook values, for example 0 dBm at 50 Ω = 106.99 dBµV or VSWR 2 = 9.54 dB return loss.
 
-A second test project renders every calculator card with bUnit. It checks that changed inputs come back from a shared link and that hostile values in a link, like `1e308` or `abc`, break no card. A new card is tested this way without writing a new test. A test of the page checks that every card has the title from the catalog as its heading.
+A second test project renders every calculator card with bUnit, with the generic tests of calc-kit (`CalcKit.Testing`). It checks that changed inputs come back from a shared link and that hostile values in a link, like `1e308` or `abc`, break no card. A new card is tested this way without writing a new test. A test of the page checks that every card has the title from the catalog as its heading.
 
 ## Deployment
 
-Every push to the branch main runs the unit tests. If all tests pass, the app is built and published to GitHub Pages. Pull requests are tested, but not published.
-
-The workflow is defined in `.github/workflows/pages.yml`. For the first deployment, GitHub Pages has to be enabled once in the repository under **Settings → Pages → Source: GitHub Actions**.
-
-A change of the shared terminal style is published in its own repository and reaches this app without a new deployment, after up to 10 minutes of caching. A change that needs both, for example a new shared class that `app.css` builds on, is published in the terminal style first.
+Every push to the branch main runs the tests and, if they pass, publishes the app to GitHub Pages, with the shared workflow of calc-kit (see [Deployment](https://github.com/yannick-korff/calc-kit#deployment)).
 
 ## Limitations
 

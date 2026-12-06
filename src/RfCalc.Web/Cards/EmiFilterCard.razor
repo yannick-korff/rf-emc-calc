@@ -1,4 +1,4 @@
-@implements IShareableCard
+@inherits CalculatorCard
 
 <p class="hint">
     Idealized estimate for a mains filter with a current-compensated choke, X and Y capacitors.
@@ -11,32 +11,19 @@
 <pre class="schematic">@(xCapacitors == XCapacitors.BothSides ? BothSidesSchematic : MainsSideSchematic)</pre>
 
 <div class="input-row">
-    <label>
-        <SubscriptText Text="Choke L_CM" />
-        <input inputmode="decimal" @bind="chokeText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <UnitSelect Units="UnitOption.Inductance" @bind-Value="chokeUnit" @bind-Value:after="Calculate" />
-    <label>
-        <SubscriptText Text="Leakage (% of L_CM)" />
-        <input inputmode="decimal" @bind="leakagePercentText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
+    <NumberField Label="Choke L_CM" @bind-Text="chokeText" Units="RfUnits.Inductance" @bind-Unit="chokeUnit" Changed="Calculate" />
+    <NumberField Label="Leakage (% of L_CM)" @bind-Text="leakagePercentText" Changed="Calculate" />
 </div>
 
 <div class="input-row">
-    <label class="wide">
-        Leakage given
-        <select @bind="leakageBasis" @bind:after="Calculate">
-            <option value="@LeakageBasis.WholeLoop">for the whole loop</option>
-            <option value="@LeakageBasis.PerWinding">for each winding alone</option>
-        </select>
-    </label>
-    <label class="wide">
-        Cx at
-        <select @bind="xCapacitors" @bind:after="Calculate">
-            <option value="@XCapacitors.BothSides">both sides</option>
-            <option value="@XCapacitors.MainsSide">mains side</option>
-        </select>
-    </label>
+    <ChoiceField Label="Leakage given" @bind-Value="leakageBasis" LabelClass="wide" Changed="Calculate">
+        <option value="@LeakageBasis.WholeLoop">for the whole loop</option>
+        <option value="@LeakageBasis.PerWinding">for each winding alone</option>
+    </ChoiceField>
+    <ChoiceField Label="Cx at" @bind-Value="xCapacitors" LabelClass="wide" Changed="Calculate">
+        <option value="@XCapacitors.BothSides">both sides</option>
+        <option value="@XCapacitors.MainsSide">mains side</option>
+    </ChoiceField>
 </div>
 
 <p class="hint">
@@ -45,43 +32,19 @@
 </p>
 
 <div class="input-row">
-    <label>
-        Cx (each)
-        <input inputmode="decimal" @bind="xCapacitanceText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <UnitSelect Units="UnitOption.Capacitance" @bind-Value="xCapacitanceUnit" @bind-Value:after="Calculate" />
-    <label>
-        Cy (each)
-        <input inputmode="decimal" @bind="yCapacitanceText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <UnitSelect Units="UnitOption.Capacitance" @bind-Value="yCapacitanceUnit" @bind-Value:after="Calculate" />
+    <NumberField Label="Cx (each)" @bind-Text="xCapacitanceText" Units="RfUnits.Capacitance" @bind-Unit="xCapacitanceUnit" Changed="Calculate" />
+    <NumberField Label="Cy (each)" @bind-Text="yCapacitanceText" Units="RfUnits.Capacitance" @bind-Unit="yCapacitanceUnit" Changed="Calculate" />
 </div>
 
 <div class="input-row">
-    <label>
-        Check at
-        <input inputmode="decimal" @bind="checkFrequencyText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <UnitSelect Units="UnitOption.Frequency" @bind-Value="checkFrequencyUnit" @bind-Value:after="Calculate" />
+    <NumberField Label="Check at" @bind-Text="checkFrequencyText" Units="RfUnits.Frequency" @bind-Unit="checkFrequencyUnit" Changed="Calculate" />
 </div>
 
 <div class="input-row">
-    <label>
-        Mains (V)
-        <input inputmode="decimal" @bind="mainsVoltageText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <label>
-        Mains (Hz)
-        <input inputmode="decimal" @bind="mainsFrequencyText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <label>
-        Discharge to (V)
-        <input inputmode="decimal" @bind="safeVoltageText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <label>
-        Within (s)
-        <input inputmode="decimal" @bind="dischargeTimeText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
+    <NumberField Label="Mains (V)" @bind-Text="mainsVoltageText" Changed="Calculate" />
+    <NumberField Label="Mains (Hz)" @bind-Text="mainsFrequencyText" Changed="Calculate" />
+    <NumberField Label="Discharge to (V)" @bind-Text="safeVoltageText" Changed="Calculate" />
+    <NumberField Label="Within (s)" @bind-Text="dischargeTimeText" Changed="Calculate" />
 </div>
 
 <p class="hint">
@@ -90,10 +53,7 @@
     without a load. With an open neutral, the load pulls N up to L, and both Cy carry the leakage current.
 </p>
 
-<p class="message" role="status">@errorMessage</p>
-
-@if (errorMessage is null)
-{
+<CardResults Of="this">
     <div class="result-groups">
         <ResultGroup Title="Corners" Rows="cornerRows" />
         <ResultGroup Title="@attenuationTitle" Rows="attenuationRows" />
@@ -103,7 +63,7 @@
     <AttenuationChart Curves="curves" LowestDecade="lowestDecade" HighestDecade="highestDecade"
                       Markers="cornerMarkers" DotFrequencyHz="checkFrequencyHz" DotLabel="Check frequency"
                       Description="Idealized common-mode and differential-mode attenuation of the line filter." />
-}
+</CardResults>
 
 @code {
     // The ")" on the N line is a crossing without a connection: the upper Cy goes from L to PE.
@@ -167,7 +127,6 @@
     private List<ResultRow> attenuationRows = [];
     private List<ResultRow> safetyRows = [];
     private string attenuationTitle = "";
-    private string? errorMessage;
 
     // ---------- Chart ----------
 
@@ -182,22 +141,19 @@
     /// </summary>
     private const double HighestChartDecade = 8;
 
-    protected override void OnInitialized()
-    {
-        Calculate();
-    }
-
-    private void Calculate()
+    protected override void ClearResults()
     {
         cornerRows = [];
         attenuationRows = [];
         safetyRows = [];
-        errorMessage = null;
+    }
 
-        if (!InputReader.TryReadPositive(chokeText, chokeUnit, UnitOption.Inductance, "choke inductance", out double chokeHenry, out errorMessage)
-            || !InputReader.TryReadPositive(xCapacitanceText, xCapacitanceUnit, UnitOption.Capacitance, "X capacitance", out double xFarad, out errorMessage)
-            || !InputReader.TryReadPositive(yCapacitanceText, yCapacitanceUnit, UnitOption.Capacitance, "Y capacitance", out double yFarad, out errorMessage)
-            || !InputReader.TryReadPositive(checkFrequencyText, checkFrequencyUnit, UnitOption.Frequency, "check frequency", out checkFrequencyHz, out errorMessage))
+    protected override void Compute()
+    {
+        if (!InputReader.TryReadPositive(chokeText, chokeUnit, RfUnits.Inductance, "choke inductance", out double chokeHenry, out errorMessage)
+            || !InputReader.TryReadPositive(xCapacitanceText, xCapacitanceUnit, RfUnits.Capacitance, "X capacitance", out double xFarad, out errorMessage)
+            || !InputReader.TryReadPositive(yCapacitanceText, yCapacitanceUnit, RfUnits.Capacitance, "Y capacitance", out double yFarad, out errorMessage)
+            || !InputReader.TryReadPositive(checkFrequencyText, checkFrequencyUnit, RfUnits.Frequency, "check frequency", out checkFrequencyHz, out errorMessage))
         {
             return;
         }
@@ -223,29 +179,18 @@
             return;
         }
 
-        try
-        {
-            // The differential-mode current flows through both windings in series, so a leakage per winding counts twice.
-            double enteredLeakageHenry = chokeHenry * leakagePercent / 100;
-            double leakageHenry = leakageBasis == LeakageBasis.PerWinding ? 2 * enteredLeakageHenry : enteredLeakageHenry;
-            double commonModeCornerHz = EmiLineFilter.CommonModeCornerHz(chokeHenry, yFarad);
+        // The differential-mode current flows through both windings in series, so a leakage per winding counts twice.
+        double enteredLeakageHenry = chokeHenry * leakagePercent / 100;
+        double leakageHenry = leakageBasis == LeakageBasis.PerWinding ? 2 * enteredLeakageHenry : enteredLeakageHenry;
+        double commonModeCornerHz = EmiLineFilter.CommonModeCornerHz(chokeHenry, yFarad);
 
-            // Only the Cx at the mains side, where the LISN is the high impedance, forms the low-pass with the
-            // leakage inductance. A Cx at the device side faces the low impedance of the bulk capacitor and adds little.
-            double differentialModeCornerHz = EmiLineFilter.DifferentialModeCornerHz(leakageHenry, xFarad);
+        // Only the Cx at the mains side, where the LISN is the high impedance, forms the low-pass with the
+        // leakage inductance. A Cx at the device side faces the low impedance of the bulk capacitor and adds little.
+        double differentialModeCornerHz = EmiLineFilter.DifferentialModeCornerHz(leakageHenry, xFarad);
 
-            ShowCorners(commonModeCornerHz, differentialModeCornerHz);
-            ShowSafety(mainsVoltage, mainsFrequencyHz, yFarad, xFarad, safeVoltage, dischargeTimeSecond);
-            PrepareChart(commonModeCornerHz, differentialModeCornerHz);
-        }
-        catch (ArgumentOutOfRangeException)
-        {
-            // Happens for extreme inputs like 1e308 µF, which become infinity in farad.
-            cornerRows = [];
-            attenuationRows = [];
-            safetyRows = [];
-            errorMessage = "The inputs are outside the range that can be calculated.";
-        }
+        ShowCorners(commonModeCornerHz, differentialModeCornerHz);
+        ShowSafety(mainsVoltage, mainsFrequencyHz, yFarad, xFarad, safeVoltage, dischargeTimeSecond);
+        PrepareChart(commonModeCornerHz, differentialModeCornerHz);
     }
 
 
@@ -300,7 +245,7 @@
 
     // ---------- Sharing ----------
 
-    public ShareValues SaveInputs() => new()
+    public override ShareValues SaveInputs() => new()
     {
         ["choke"] = chokeText,
         ["chokeUnit"] = chokeUnit,
@@ -319,25 +264,22 @@
         ["dischargeTime"] = dischargeTimeText,
     };
 
-    public void LoadInputs(ShareValues values)
+    protected override void Load(ShareValues values)
     {
         chokeText = values.Get("choke", chokeText);
-        chokeUnit = values.GetUnit("chokeUnit", chokeUnit, UnitOption.Inductance);
+        chokeUnit = values.GetUnit("chokeUnit", chokeUnit, RfUnits.Inductance);
         leakagePercentText = values.Get("leakage", leakagePercentText);
         leakageBasis = values.GetEnum("leakageBasis", leakageBasis);
         xCapacitanceText = values.Get("xCapacitance", xCapacitanceText);
-        xCapacitanceUnit = values.GetUnit("xCapacitanceUnit", xCapacitanceUnit, UnitOption.Capacitance);
+        xCapacitanceUnit = values.GetUnit("xCapacitanceUnit", xCapacitanceUnit, RfUnits.Capacitance);
         xCapacitors = values.GetEnum("xAt", xCapacitors);
         yCapacitanceText = values.Get("yCapacitance", yCapacitanceText);
-        yCapacitanceUnit = values.GetUnit("yCapacitanceUnit", yCapacitanceUnit, UnitOption.Capacitance);
+        yCapacitanceUnit = values.GetUnit("yCapacitanceUnit", yCapacitanceUnit, RfUnits.Capacitance);
         checkFrequencyText = values.Get("checkFrequency", checkFrequencyText);
-        checkFrequencyUnit = values.GetUnit("checkFrequencyUnit", checkFrequencyUnit, UnitOption.Frequency);
+        checkFrequencyUnit = values.GetUnit("checkFrequencyUnit", checkFrequencyUnit, RfUnits.Frequency);
         mainsVoltageText = values.Get("mainsVoltage", mainsVoltageText);
         mainsFrequencyText = values.Get("mainsFrequency", mainsFrequencyText);
         safeVoltageText = values.Get("safeVoltage", safeVoltageText);
         dischargeTimeText = values.Get("dischargeTime", dischargeTimeText);
-
-        Calculate();
-        StateHasChanged();
     }
 }

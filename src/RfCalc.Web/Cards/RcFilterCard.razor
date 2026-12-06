@@ -1,4 +1,4 @@
-@implements IShareableCard
+@inherits CalculatorCard
 
 <p class="hint">
     First-order RC low-pass or high-pass. f<sub>c</sub> = 1/(2π·R·C) is the 3 dB point. Outside the passband,
@@ -8,20 +8,14 @@
 </p>
 
 <div class="input-row">
-    <label>
-        Type
-        <select @bind="filterType" @bind:after="Calculate">
-            <option value="@FilterType.LowPass">Low-pass</option>
-            <option value="@FilterType.HighPass">High-pass</option>
-        </select>
-    </label>
-    <label>
-        Direction
-        <select @bind="direction" @bind:after="Calculate">
-            <option value="@Direction.FrequencyToComponents">Corner frequency → C</option>
-            <option value="@Direction.ComponentsToFrequency">R, C → corner frequency</option>
-        </select>
-    </label>
+    <ChoiceField Label="Type" @bind-Value="filterType" Changed="Calculate">
+        <option value="@FilterType.LowPass">Low-pass</option>
+        <option value="@FilterType.HighPass">High-pass</option>
+    </ChoiceField>
+    <ChoiceField Label="Direction" @bind-Value="direction" Changed="Calculate">
+        <option value="@Direction.FrequencyToComponents">Corner frequency → C</option>
+        <option value="@Direction.ComponentsToFrequency">R, C → corner frequency</option>
+    </ChoiceField>
 </div>
 
 <pre class="schematic">@(filterType == FilterType.LowPass ? LowPassSchematic : HighPassSchematic)</pre>
@@ -29,59 +23,33 @@
 <div class="input-row">
     @if (direction == Direction.FrequencyToComponents)
     {
-        <label>
-            <SubscriptText Text="Corner f_c" />
-            <input inputmode="decimal" @bind="cornerText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <UnitSelect Units="UnitOption.Frequency" @bind-Value="cornerUnit" @bind-Value:after="Calculate" />
+        <NumberField Label="Corner f_c" @bind-Text="cornerText" Units="RfUnits.Frequency" @bind-Unit="cornerUnit" Changed="Calculate" />
     }
-    <label>
-        Resistance R
-        <input inputmode="decimal" @bind="resistanceText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <UnitSelect Units="UnitOption.Resistance" @bind-Value="resistanceUnit" @bind-Value:after="Calculate" />
+    <NumberField Label="Resistance R" @bind-Text="resistanceText" Units="RfUnits.Resistance" @bind-Unit="resistanceUnit" Changed="Calculate" />
 </div>
 
 <div class="input-row">
-    <label>
-        <SubscriptText Text="Load R_L (optional)" />
-        <input inputmode="decimal" @bind="loadText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <UnitSelect Units="UnitOption.Resistance" @bind-Value="loadUnit" @bind-Value:after="Calculate" />
+    <NumberField Label="Load R_L (optional)" @bind-Text="loadText" Units="RfUnits.Resistance" @bind-Unit="loadUnit" Changed="Calculate" />
     @if (direction == Direction.FrequencyToComponents)
     {
-        <label>
-            Standard values
-            <select @bind="series" @bind:after="Calculate">
-                <option value="@ESeries.E6">E6 (20 %)</option>
-                <option value="@ESeries.E12">E12 (10 %)</option>
-                <option value="@ESeries.E24">E24 (5 %)</option>
-                <option value="@ESeries.E96">E96 (1 %)</option>
-            </select>
-        </label>
+        <ChoiceField Label="Standard values" @bind-Value="series" Changed="Calculate">
+            <option value="@ESeries.E6">E6 (20 %)</option>
+            <option value="@ESeries.E12">E12 (10 %)</option>
+            <option value="@ESeries.E24">E24 (5 %)</option>
+            <option value="@ESeries.E96">E96 (1 %)</option>
+        </ChoiceField>
     }
     else
     {
-        <label>
-            Capacitance C
-            <input inputmode="decimal" @bind="capacitanceText" @bind:event="oninput" @bind:after="Calculate" />
-        </label>
-        <UnitSelect Units="UnitOption.Capacitance" @bind-Value="capacitanceUnit" @bind-Value:after="Calculate" />
+        <NumberField Label="Capacitance C" @bind-Text="capacitanceText" Units="RfUnits.Capacitance" @bind-Unit="capacitanceUnit" Changed="Calculate" />
     }
 </div>
 
 <div class="input-row">
-    <label>
-        Attenuation at
-        <input inputmode="decimal" @bind="checkFrequencyText" @bind:event="oninput" @bind:after="Calculate" />
-    </label>
-    <UnitSelect Units="UnitOption.Frequency" @bind-Value="checkFrequencyUnit" @bind-Value:after="Calculate" />
+    <NumberField Label="Attenuation at" @bind-Text="checkFrequencyText" Units="RfUnits.Frequency" @bind-Unit="checkFrequencyUnit" Changed="Calculate" />
 </div>
 
-<p class="message" role="status">@errorMessage</p>
-
-@if (errorMessage is null)
-{
+<CardResults Of="this">
     <div class="result-groups">
         <ResultGroup Title="Filter" Rows="filterRows" />
     </div>
@@ -92,7 +60,7 @@
                           Markers="cornerMarkers" DotFrequencyHz="chartCheckFrequencyHz" DotLabel="Attenuation at"
                           Description="Attenuation of the RC filter over the frequency." />
     }
-}
+</CardResults>
 
 @code {
     private enum Direction
@@ -137,7 +105,6 @@
     // ---------- Results ----------
 
     private List<ResultRow> filterRows = [];
-    private string? errorMessage;
 
     // ---------- Chart ----------
 
@@ -149,19 +116,16 @@
     private double highestDecade;
     private double chartCheckFrequencyHz;
 
-    protected override void OnInitialized()
-    {
-        Calculate();
-    }
-
-    private void Calculate()
+    protected override void ClearResults()
     {
         filterRows = [];
         curves = [];
-        errorMessage = null;
+    }
 
-        if (!InputReader.TryReadPositive(resistanceText, resistanceUnit, UnitOption.Resistance, "R", out double resistanceOhm, out errorMessage)
-            || !InputReader.TryReadPositive(checkFrequencyText, checkFrequencyUnit, UnitOption.Frequency, "frequency for the attenuation", out double checkFrequencyHz, out errorMessage))
+    protected override void Compute()
+    {
+        if (!InputReader.TryReadPositive(resistanceText, resistanceUnit, RfUnits.Resistance, "R", out double resistanceOhm, out errorMessage)
+            || !InputReader.TryReadPositive(checkFrequencyText, checkFrequencyUnit, RfUnits.Frequency, "frequency for the attenuation", out double checkFrequencyHz, out errorMessage))
         {
             return;
         }
@@ -170,7 +134,7 @@
 
         if (!string.IsNullOrWhiteSpace(loadText))
         {
-            if (!InputReader.TryReadPositive(loadText, loadUnit, UnitOption.Resistance, "load resistance", out double load, out errorMessage))
+            if (!InputReader.TryReadPositive(loadText, loadUnit, RfUnits.Resistance, "load resistance", out double load, out errorMessage))
             {
                 return;
             }
@@ -178,39 +142,29 @@
             loadOhm = load;
         }
 
-        try
+        double effectiveOhm = FirstOrderCorner.LoadedResistanceOhm(resistanceOhm, loadOhm);
+        double passbandLossDb = RcFilter.PassbandLossDb(filterType, resistanceOhm, loadOhm);
+
+        double? cornerHz = direction == Direction.FrequencyToComponents
+            ? DesignCapacitor(effectiveOhm)
+            : AnalyzeComponents(effectiveOhm);
+
+        if (cornerHz is null)
         {
-            double effectiveOhm = RcFilter.EffectiveResistanceOhm(resistanceOhm, loadOhm);
-            double passbandLossDb = RcFilter.PassbandLossDb(filterType, resistanceOhm, loadOhm);
-
-            double? cornerHz = direction == Direction.FrequencyToComponents
-                ? DesignCapacitor(effectiveOhm)
-                : AnalyzeComponents(effectiveOhm);
-
-            if (cornerHz is null)
-            {
-                return;
-            }
-
-            if (loadOhm is not null)
-            {
-                filterRows.Add(ResultRow.WithPrefix(effectiveOhm, "Ω", "R ∥ R_L"));
-                filterRows.Add(ResultRow.InDecibel(passbandLossDb, "dB", "Passband loss"));
-            }
-
-            (string value, string unit) = NumberFormatting.FormatWithPrefix(checkFrequencyHz, "Hz");
-            double attenuationDb = passbandLossDb + RcFilter.AttenuationDb(filterType, checkFrequencyHz, cornerHz.Value);
-            filterRows.Add(ResultRow.InDecibel(attenuationDb, "dB", $"At {value} {unit}"));
-
-            PrepareChart(cornerHz.Value, checkFrequencyHz, passbandLossDb);
+            return;
         }
-        catch (ArgumentOutOfRangeException)
+
+        if (loadOhm is not null)
         {
-            // Happens for extreme inputs like 1e308 MHz, which become infinity in Hz.
-            filterRows = [];
-            curves = [];
-            errorMessage = "The inputs are outside the range that can be calculated.";
+            filterRows.Add(ResultRow.WithPrefix(effectiveOhm, "Ω", "R ∥ R_L"));
+            filterRows.Add(ResultRow.InDecibel(passbandLossDb, "dB", "Passband loss"));
         }
+
+        (string value, string unit) = NumberFormatting.FormatWithPrefix(checkFrequencyHz, "Hz");
+        double attenuationDb = passbandLossDb + RcFilter.AttenuationDb(filterType, checkFrequencyHz, cornerHz.Value);
+        filterRows.Add(ResultRow.InDecibel(attenuationDb, "dB", $"At {value} {unit}"));
+
+        PrepareChart(cornerHz.Value, checkFrequencyHz, passbandLossDb);
     }
 
     /// <summary>
@@ -236,14 +190,14 @@
     /// </summary>
     private double? DesignCapacitor(double resistanceOhm)
     {
-        if (!InputReader.TryReadPositive(cornerText, cornerUnit, UnitOption.Frequency, "corner frequency", out double cornerHz, out errorMessage))
+        if (!InputReader.TryReadPositive(cornerText, cornerUnit, RfUnits.Frequency, "corner frequency", out double cornerHz, out errorMessage))
         {
             return null;
         }
 
-        double exactFarad = RcFilter.CapacitanceFaradForCorner(cornerHz, resistanceOhm);
+        double exactFarad = FirstOrderCorner.CapacitanceFaradFor(cornerHz, resistanceOhm);
         double standardFarad = StandardValue.Nearest(exactFarad, series);
-        double realCornerHz = RcFilter.CornerFrequencyHz(resistanceOhm, standardFarad);
+        double realCornerHz = FirstOrderCorner.FromRcHz(resistanceOhm, standardFarad);
 
         filterRows.Add(ResultRow.WithPrefix(exactFarad, "F", "C exact"));
         filterRows.Add(ResultRow.WithPrefix(standardFarad, "F", $"C {series}", mark: RowMark.Result));
@@ -257,12 +211,12 @@
     /// </summary>
     private double? AnalyzeComponents(double resistanceOhm)
     {
-        if (!InputReader.TryReadPositive(capacitanceText, capacitanceUnit, UnitOption.Capacitance, "C", out double capacitanceFarad, out errorMessage))
+        if (!InputReader.TryReadPositive(capacitanceText, capacitanceUnit, RfUnits.Capacitance, "C", out double capacitanceFarad, out errorMessage))
         {
             return null;
         }
 
-        double cornerHz = RcFilter.CornerFrequencyHz(resistanceOhm, capacitanceFarad);
+        double cornerHz = FirstOrderCorner.FromRcHz(resistanceOhm, capacitanceFarad);
         filterRows.Add(ResultRow.WithPrefix(cornerHz, "Hz", "Corner f_c", mark: RowMark.Result));
 
         return cornerHz;
@@ -271,7 +225,7 @@
 
     // ---------- Sharing ----------
 
-    public ShareValues SaveInputs() => new()
+    public override ShareValues SaveInputs() => new()
     {
         ["type"] = filterType.ToString(),
         ["direction"] = direction.ToString(),
@@ -288,23 +242,20 @@
         ["checkFrequencyUnit"] = checkFrequencyUnit,
     };
 
-    public void LoadInputs(ShareValues values)
+    protected override void Load(ShareValues values)
     {
         filterType = values.GetEnum("type", filterType, [FilterType.LowPass, FilterType.HighPass]);
         direction = values.GetEnum("direction", direction);
         cornerText = values.Get("corner", cornerText);
-        cornerUnit = values.GetUnit("cornerUnit", cornerUnit, UnitOption.Frequency);
+        cornerUnit = values.GetUnit("cornerUnit", cornerUnit, RfUnits.Frequency);
         resistanceText = values.Get("resistance", resistanceText);
-        resistanceUnit = values.GetUnit("resistanceUnit", resistanceUnit, UnitOption.Resistance);
+        resistanceUnit = values.GetUnit("resistanceUnit", resistanceUnit, RfUnits.Resistance);
         loadText = values.Get("load", loadText);
-        loadUnit = values.GetUnit("loadUnit", loadUnit, UnitOption.Resistance);
+        loadUnit = values.GetUnit("loadUnit", loadUnit, RfUnits.Resistance);
         capacitanceText = values.Get("capacitance", capacitanceText);
-        capacitanceUnit = values.GetUnit("capacitanceUnit", capacitanceUnit, UnitOption.Capacitance);
+        capacitanceUnit = values.GetUnit("capacitanceUnit", capacitanceUnit, RfUnits.Capacitance);
         series = values.GetEnum("series", series);
         checkFrequencyText = values.Get("checkFrequency", checkFrequencyText);
-        checkFrequencyUnit = values.GetUnit("checkFrequencyUnit", checkFrequencyUnit, UnitOption.Frequency);
-
-        Calculate();
-        StateHasChanged();
+        checkFrequencyUnit = values.GetUnit("checkFrequencyUnit", checkFrequencyUnit, RfUnits.Frequency);
     }
 }
