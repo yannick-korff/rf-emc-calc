@@ -2,7 +2,7 @@
 
 RF EMC Calc is a calculator for common RF and EMC conversions. It is written in C# with Blazor WebAssembly and runs entirely in the browser, so no installation and no server are needed.
 
-**Live version:** https://yannick-korff.github.io/rf-emc-calc/
+**Live version:** https://yannickkorff.de/rf-emc-calc/
 
 In the following, the available calculators, the formulas used and the structure of the project are described. The last sections explain how the project is built and where the limits of the calculations are.
 
@@ -447,7 +447,7 @@ The user interface only reads the inputs, calls the formulas in RfCalc.Core and 
 
 Everything that the calculators share comes from [calc-kit](https://github.com/yannick-korff/calc-kit), which sits in `lib/calc-kit` as a git submodule: the formula helpers (decibel, standard values, complex numbers, constants), the card base with its error and share handling, reading and formatting of numbers, the navigation, the layout, the start page, the general charts, `calc-kit.css` and the scripts, and the shared tests in `CalcKit.Testing`. `CalculatorApp.cs` hands the name, the texts and the card catalog to it. A change of the base is made in calc-kit and then taken over here by updating the submodule.
 
-The look comes from the shared [terminal style](https://github.com/yannick-korff/terminal-style), which other apps use as well. `index.html` loads it from https://yannick-korff.github.io/terminal-style/v1/terminal.css before `calc-kit.css` from calc-kit and the own `app.css`. The shared style holds the colors of both themes, the font, the header and footer, the cards, the input fields, the messages and the touch rules. `calc-kit.css` holds what all calculators share but no other app needs, like the masonry layout, the navigation bar, the result tables, the complex inputs and the charts. `app.css` only holds the rules of the own cards and charts. It uses the shared variables, for example `var(--accent)`.
+The look comes from the shared [terminal style](https://github.com/yannick-korff/terminal-style), which other apps use as well. `index.html` loads it from https://yannickkorff.de/terminal-style/v1/terminal.css before `calc-kit.css` from calc-kit and the own `app.css`. The shared style holds the colors of both themes, the font, the header and footer, the cards, the input fields, the messages and the touch rules. `calc-kit.css` holds what all calculators share but no other app needs, like the masonry layout, the navigation bar, the result tables, the complex inputs and the charts. `app.css` only holds the rules of the own cards and charts. It uses the shared variables, for example `var(--accent)`.
 
 On a wide screen, `js/masonry.js` of calc-kit places every card into the column that ends highest, so cards of different heights stack without gaps. Tall cards are marked with `isWide` in the catalog. They take two columns, and their content flows in two columns inside, so they get about half as high. The order of the cards stays the same, so a small gap can remain above a wide card.
 
